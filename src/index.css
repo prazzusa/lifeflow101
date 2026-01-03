@@ -67,6 +67,11 @@
     --ring-finance: 45 86% 62%;
     --ring-focus: 168 45% 69%;
 
+    /* Fitness Action Colors */
+    --fitness: 220 80% 65%;
+    --fitness-workout: 223 100% 66%;
+    --fitness-weight: 243 87% 76%;
+
     /* Shadows */
     --shadow-soft: 0 4px 20px -4px hsl(220 20% 18% / 0.08);
     --shadow-card: 0 8px 32px -8px hsl(220 20% 18% / 0.12);
