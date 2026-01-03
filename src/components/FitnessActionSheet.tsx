@@ -1,5 +1,5 @@
 import { motion, AnimatePresence } from "framer-motion";
-import { Dumbbell, Apple, Scale, Lightbulb, ChevronRight } from "lucide-react";
+import { Dumbbell, Apple, Scale, ChevronRight } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { Drawer } from "vaul";
 
@@ -32,15 +32,6 @@ const actions = [
     bgColor: "bg-fitness-weight/10",
     iconColor: "text-fitness-weight",
     path: "/fitness/log-weight",
-  },
-  {
-    id: "insight",
-    icon: Lightbulb,
-    label: "View Insight",
-    bgColor: "bg-gradient-to-r from-warning to-destructive",
-    iconColor: "text-white",
-    isGradient: true,
-    path: "/fitness",
   },
 ];
 
@@ -88,16 +79,8 @@ export function FitnessActionSheet({ open, onOpenChange }: FitnessActionSheetPro
                     className="w-full flex items-center gap-4 p-4 rounded-2xl bg-white/70 dark:bg-card/70 hover:bg-white dark:hover:bg-card border border-border/50 shadow-sm transition-colors duration-150 min-h-[60px]"
                   >
                     {/* Icon Container */}
-                    <div 
-                      className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${
-                        action.isGradient 
-                          ? "bg-gradient-to-br from-warning to-pink-500" 
-                          : action.bgColor
-                      }`}
-                    >
-                      <Icon 
-                        className={`w-5 h-5 ${action.iconColor}`} 
-                      />
+                    <div className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${action.bgColor}`}>
+                      <Icon className={`w-5 h-5 ${action.iconColor}`} />
                     </div>
 
                     {/* Label */}
@@ -117,7 +100,7 @@ export function FitnessActionSheet({ open, onOpenChange }: FitnessActionSheetPro
           <motion.button
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            transition={{ delay: 0.25 }}
+            transition={{ delay: 0.2 }}
             whileTap={{ scale: 0.98 }}
             onClick={() => onOpenChange(false)}
             className="w-full mt-5 py-3.5 rounded-[14px] bg-primary/10 text-primary font-medium text-base hover:bg-primary/20 transition-colors duration-150"
