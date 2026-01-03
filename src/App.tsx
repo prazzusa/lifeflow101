@@ -12,6 +12,9 @@ import ScreenTimePage from "./pages/ScreenTimePage";
 import ReflectPage from "./pages/ReflectPage";
 import AddHabitPage from "./pages/AddHabitPage";
 import SettingsPage from "./pages/SettingsPage";
+import LogWorkoutPage from "./pages/LogWorkoutPage";
+import LogCardioPage from "./pages/LogCardioPage";
+import LogStrengthPage from "./pages/LogStrengthPage";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -38,6 +41,9 @@ const App = () => (
           <Route path="/reflect" element={<ReflectPage />} />
           <Route path="/add-habit" element={<AddHabitPage />} />
           <Route path="/settings" element={<SettingsPage />} />
+          <Route path="/fitness/log-workout" element={<LogWorkoutPage />} />
+          <Route path="/fitness/log-cardio" element={<LogCardioPage />} />
+          <Route path="/fitness/log-strength" element={<LogStrengthPage />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </BrowserRouter>
