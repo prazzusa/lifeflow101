@@ -61,7 +61,11 @@ export default {
         },
         // Life Ring segment colors
         habits: "hsl(var(--ring-habits))",
-        fitness: "hsl(var(--ring-fitness))",
+        fitness: {
+          DEFAULT: "hsl(var(--fitness))",
+          workout: "hsl(var(--fitness-workout))",
+          weight: "hsl(var(--fitness-weight))",
+        },
         finance: "hsl(var(--ring-finance))",
         focus: "hsl(var(--ring-focus))",
         sidebar: {
