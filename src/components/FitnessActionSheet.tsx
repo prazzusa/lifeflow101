@@ -63,11 +63,11 @@ export function FitnessActionSheet({ open, onOpenChange }: FitnessActionSheetPro
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent 
         side="bottom" 
-        className="rounded-t-[28px] px-5 pb-8 pt-3 border-0 bg-white dark:bg-card h-auto max-h-[55%]"
+        className="rounded-t-[28px] px-5 pb-8 pt-3 border-0 bg-gradient-to-b from-white to-secondary/30 dark:from-card dark:to-secondary/20"
       >
         {/* Grab Handle */}
         <div className="flex justify-center mb-4">
-          <div className="w-10 h-[5px] rounded-full bg-muted-foreground/30" />
+          <div className="w-10 h-[5px] rounded-full bg-primary/30" />
         </div>
 
         <SheetHeader className="mb-6">
@@ -99,7 +99,7 @@ export function FitnessActionSheet({ open, onOpenChange }: FitnessActionSheetPro
                   }}
                   whileTap={{ scale: 0.97 }}
                   onClick={() => handleActionTap(action.path)}
-                  className="w-full flex items-center gap-4 p-4 rounded-2xl bg-muted/50 hover:bg-muted transition-colors duration-150 min-h-[60px]"
+                  className="w-full flex items-center gap-4 p-4 rounded-2xl bg-white/70 dark:bg-card/70 hover:bg-white dark:hover:bg-card border border-border/50 shadow-sm transition-colors duration-150 min-h-[60px]"
                 >
                   {/* Icon Container */}
                   <div 
@@ -134,7 +134,7 @@ export function FitnessActionSheet({ open, onOpenChange }: FitnessActionSheetPro
           transition={{ delay: 0.25 }}
           whileTap={{ scale: 0.98 }}
           onClick={() => onOpenChange(false)}
-          className="w-full mt-5 py-3.5 rounded-[14px] bg-muted text-muted-foreground font-medium text-base hover:bg-muted/80 transition-colors duration-150"
+          className="w-full mt-5 py-3.5 rounded-[14px] bg-primary/10 text-primary font-medium text-base hover:bg-primary/20 transition-colors duration-150"
         >
           Cancel
         </motion.button>
