@@ -8,6 +8,7 @@ import OnboardingPage from "./pages/OnboardingPage";
 import HomePage from "./pages/HomePage";
 import FitnessPage from "./pages/FitnessPage";
 import FinancePage from "./pages/FinancePage";
+import InsightsPage from "./pages/InsightsPage";
 import ScreenTimePage from "./pages/ScreenTimePage";
 import ReflectPage from "./pages/ReflectPage";
 import AddHabitPage from "./pages/AddHabitPage";
@@ -40,6 +41,7 @@ const App = () => (
           <Route path="/" element={<ProtectedRoute><HomePage /></ProtectedRoute>} />
           <Route path="/fitness" element={<FitnessPage />} />
           <Route path="/finance" element={<FinancePage />} />
+          <Route path="/insights" element={<InsightsPage />} />
           <Route path="/screen-time" element={<ScreenTimePage />} />
           <Route path="/reflect" element={<ReflectPage />} />
           <Route path="/add-habit" element={<AddHabitPage />} />
