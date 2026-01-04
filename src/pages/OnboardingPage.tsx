@@ -1,5 +1,5 @@
 import { motion, AnimatePresence } from "framer-motion";
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { 
   ArrowLeft, ArrowRight, Check, Sparkles, 
@@ -7,7 +7,8 @@ import {
   Zap, Clock, Moon, Target, Smartphone,
   Focus, Calendar, TrendingUp, BookOpen,
   Flame, RefreshCw, Building2, Lightbulb,
-  Mail, Loader2, Coffee, Battery, Compass
+  Mail, Loader2, Coffee, Battery, Compass,
+  SkipForward
 } from "lucide-react";
 import { MobileLayout } from "@/components/ui/mobile-layout";
 import { supabase } from "@/integrations/supabase/client";
@@ -60,6 +61,20 @@ type StepType =
   | "encouragement"
   | "account";
 
+// Steps that can be skipped
+const SKIPPABLE_STEPS: StepType[] = [
+  "height",
+  "currentWeight", 
+  "targetWeight",
+  "activityLevel",
+  "personalHabits",
+  "professionalHabits",
+  "workStyle",
+  "energyPattern",
+];
+
+const STORAGE_KEY = "lifeflow_onboarding_progress";
+
 // Enhanced page transition variants
 const pageVariants = {
   initial: (direction: number) => ({
@@ -91,11 +106,41 @@ const pageVariants = {
   }),
 };
 
+// Save progress to localStorage
+function saveProgress(stepIndex: number, state: OnboardingState) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify({ stepIndex, state, savedAt: Date.now() }));
+}
+
+// Load progress from localStorage
+function loadProgress(): { stepIndex: number; state: OnboardingState } | null {
+  const saved = localStorage.getItem(STORAGE_KEY);
+  if (!saved) return null;
+  
+  try {
+    const parsed = JSON.parse(saved);
+    // Only restore if saved within last 24 hours
+    if (Date.now() - parsed.savedAt < 24 * 60 * 60 * 1000) {
+      return { stepIndex: parsed.stepIndex, state: parsed.state };
+    }
+  } catch (e) {
+    console.error("Failed to parse saved progress:", e);
+  }
+  return null;
+}
+
+// Clear progress from localStorage
+function clearProgress() {
+  localStorage.removeItem(STORAGE_KEY);
+}
+
 export default function OnboardingPage() {
   const navigate = useNavigate();
   const [stepIndex, setStepIndex] = useState(0);
   const [direction, setDirection] = useState(1);
   const [isLoading, setIsLoading] = useState(false);
+  const [showResumePrompt, setShowResumePrompt] = useState(false);
+  const [savedProgress, setSavedProgress] = useState<{ stepIndex: number; state: OnboardingState } | null>(null);
+  
   const [state, setState] = useState<OnboardingState>({
     focusAreas: [],
     fitnessGoal: null,
@@ -111,6 +156,37 @@ export default function OnboardingPage() {
     workStyle: null,
     energyPattern: null,
   });
+
+  // Check for saved progress on mount
+  useEffect(() => {
+    const progress = loadProgress();
+    if (progress && progress.stepIndex > 0) {
+      setSavedProgress(progress);
+      setShowResumePrompt(true);
+    }
+  }, []);
+
+  // Save progress on state/step change
+  useEffect(() => {
+    if (stepIndex > 0) {
+      saveProgress(stepIndex, state);
+    }
+  }, [stepIndex, state]);
+
+  // Handle resume
+  const handleResume = () => {
+    if (savedProgress) {
+      setStepIndex(savedProgress.stepIndex);
+      setState(savedProgress.state);
+    }
+    setShowResumePrompt(false);
+  };
+
+  // Handle start fresh
+  const handleStartFresh = () => {
+    clearProgress();
+    setShowResumePrompt(false);
+  };
 
   // Dynamically compute steps based on focus areas
   const steps: StepType[] = useMemo(() => {
@@ -149,6 +225,7 @@ export default function OnboardingPage() {
   const currentStep = steps[stepIndex];
   const totalSteps = steps.length;
   const progress = ((stepIndex + 1) / totalSteps) * 100;
+  const isSkippable = SKIPPABLE_STEPS.includes(currentStep);
 
   const canProceed = (): boolean => {
     switch (currentStep) {
@@ -204,6 +281,13 @@ export default function OnboardingPage() {
     }
   };
 
+  const handleSkip = () => {
+    if (stepIndex < totalSteps - 1) {
+      setDirection(1);
+      setStepIndex(stepIndex + 1);
+    }
+  };
+
   const handleBack = () => {
     if (stepIndex > 0) {
       setDirection(-1);
@@ -219,6 +303,7 @@ export default function OnboardingPage() {
       await saveProfileToDatabase(userId);
       localStorage.setItem("lifeflow_preferences", JSON.stringify(state));
       localStorage.setItem("lifeflow_onboarded", "true");
+      clearProgress(); // Clear saved progress on completion
       toast.success("Welcome to LifeFlow!");
       navigate("/");
     } catch (error) {
@@ -282,6 +367,66 @@ export default function OnboardingPage() {
     return "Continue";
   };
 
+  // Resume prompt modal
+  if (showResumePrompt) {
+    return (
+      <MobileLayout>
+        <div className="min-h-screen flex flex-col items-center justify-center px-8 bg-background">
+          <motion.div
+            initial={{ scale: 0.9, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            className="w-20 h-20 mx-auto mb-6 rounded-2xl gradient-primary flex items-center justify-center shadow-lg"
+          >
+            <Sparkles className="w-10 h-10 text-primary-foreground" />
+          </motion.div>
+          
+          <motion.h1
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.1 }}
+            className="text-2xl font-bold text-foreground text-center mb-2"
+          >
+            Welcome back!
+          </motion.h1>
+          
+          <motion.p
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.2 }}
+            className="text-muted-foreground text-center mb-8"
+          >
+            You have saved progress. Would you like to continue where you left off?
+          </motion.p>
+          
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.3 }}
+            className="w-full space-y-3"
+          >
+            <motion.button
+              whileHover={{ scale: 1.02 }}
+              whileTap={{ scale: 0.98 }}
+              onClick={handleResume}
+              className="w-full py-4 px-6 rounded-2xl gradient-primary text-primary-foreground text-lg font-semibold"
+            >
+              Continue Where I Left Off
+            </motion.button>
+            
+            <motion.button
+              whileHover={{ scale: 1.02 }}
+              whileTap={{ scale: 0.98 }}
+              onClick={handleStartFresh}
+              className="w-full py-4 px-6 rounded-2xl glass-card text-foreground text-lg font-medium"
+            >
+              Start Fresh
+            </motion.button>
+          </motion.div>
+        </div>
+      </MobileLayout>
+    );
+  }
+
   return (
     <MobileLayout>
       <div className="min-h-screen flex flex-col bg-background">
@@ -306,7 +451,20 @@ export default function OnboardingPage() {
                 {stepIndex + 1} of {totalSteps}
               </span>
 
-              <div className="w-10" />
+              {/* Skip button for optional steps */}
+              {isSkippable ? (
+                <motion.button
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
+                  onClick={handleSkip}
+                  className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground transition-colors"
+                >
+                  <span>Skip</span>
+                  <SkipForward className="w-4 h-4" />
+                </motion.button>
+              ) : (
+                <div className="w-10" />
+              )}
             </div>
             
             {/* Progress bar */}
