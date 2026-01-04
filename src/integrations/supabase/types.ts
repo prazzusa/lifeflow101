@@ -14,7 +14,69 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      profiles: {
+        Row: {
+          activity_level: string | null
+          commitment: string | null
+          created_at: string
+          current_weight_unit: string | null
+          current_weight_value: number | null
+          experience: string | null
+          fitness_goal: string | null
+          focus_areas: string[] | null
+          height_unit: string | null
+          height_value: number | null
+          id: string
+          personal_habits: string[] | null
+          professional_habits: string[] | null
+          target_weight_unit: string | null
+          target_weight_value: number | null
+          time_commitment: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          activity_level?: string | null
+          commitment?: string | null
+          created_at?: string
+          current_weight_unit?: string | null
+          current_weight_value?: number | null
+          experience?: string | null
+          fitness_goal?: string | null
+          focus_areas?: string[] | null
+          height_unit?: string | null
+          height_value?: number | null
+          id?: string
+          personal_habits?: string[] | null
+          professional_habits?: string[] | null
+          target_weight_unit?: string | null
+          target_weight_value?: number | null
+          time_commitment?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          activity_level?: string | null
+          commitment?: string | null
+          created_at?: string
+          current_weight_unit?: string | null
+          current_weight_value?: number | null
+          experience?: string | null
+          fitness_goal?: string | null
+          focus_areas?: string[] | null
+          height_unit?: string | null
+          height_value?: number | null
+          id?: string
+          personal_habits?: string[] | null
+          professional_habits?: string[] | null
+          target_weight_unit?: string | null
+          target_weight_value?: number | null
+          time_commitment?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
