@@ -41,6 +41,7 @@ const categories = [
   { id: "nutrition", label: "Nutrition", color: "hsl(32, 95%, 55%)" },
   { id: "weight", label: "Weight", color: "hsl(271, 91%, 65%)" },
   { id: "reminders", label: "Reminders", color: "hsl(330, 81%, 60%)" },
+  { id: "reflection", label: "Reflection", color: "hsl(45, 93%, 58%)" },
 ];
 
 // Mock chart data
@@ -80,6 +81,61 @@ const weightChartData = [
   { week: "W2", weight: 185.2 },
   { week: "W3", weight: 184.5 },
   { week: "W4", weight: 183.2 },
+];
+
+// Reminders data
+const remindersHeatmapData = [
+  { hour: "6AM", mon: 2, tue: 1, wed: 3, thu: 2, fri: 1, sat: 0, sun: 1 },
+  { hour: "9AM", mon: 4, tue: 5, wed: 4, thu: 3, fri: 4, sat: 2, sun: 2 },
+  { hour: "12PM", mon: 3, tue: 2, wed: 3, thu: 4, fri: 3, sat: 1, sun: 1 },
+  { hour: "3PM", mon: 2, tue: 3, wed: 2, thu: 2, fri: 2, sat: 3, sun: 2 },
+  { hour: "6PM", mon: 5, tue: 4, wed: 5, thu: 5, fri: 4, sat: 4, sun: 3 },
+  { hour: "9PM", mon: 3, tue: 2, wed: 2, thu: 3, fri: 1, sat: 2, sun: 1 },
+];
+
+const remindersTimeData = [
+  { time: "Morning", completed: 85, pending: 15 },
+  { time: "Afternoon", completed: 72, pending: 28 },
+  { time: "Evening", completed: 91, pending: 9 },
+];
+
+// Reflection data
+const reflectionMoodData = [
+  { mood: "Calm", value: 35, color: "hsl(200, 70%, 60%)" },
+  { mood: "Happy", value: 28, color: "hsl(45, 93%, 58%)" },
+  { mood: "Focused", value: 22, color: "hsl(142, 71%, 45%)" },
+  { mood: "Stressed", value: 10, color: "hsl(330, 81%, 60%)" },
+  { mood: "Tired", value: 5, color: "hsl(271, 91%, 65%)" },
+];
+
+const wordCloudData = [
+  { word: "grateful", size: 24, opacity: 1 },
+  { word: "productive", size: 20, opacity: 0.9 },
+  { word: "family", size: 18, opacity: 0.85 },
+  { word: "work", size: 22, opacity: 0.95 },
+  { word: "health", size: 19, opacity: 0.88 },
+  { word: "exercise", size: 16, opacity: 0.8 },
+  { word: "sleep", size: 17, opacity: 0.82 },
+  { word: "goals", size: 15, opacity: 0.75 },
+  { word: "peace", size: 14, opacity: 0.7 },
+  { word: "growth", size: 18, opacity: 0.85 },
+];
+
+const reflectionCalendarData = [
+  { day: 1, logged: true, mood: "calm" },
+  { day: 2, logged: true, mood: "happy" },
+  { day: 3, logged: false, mood: null },
+  { day: 4, logged: true, mood: "focused" },
+  { day: 5, logged: true, mood: "calm" },
+  { day: 6, logged: false, mood: null },
+  { day: 7, logged: true, mood: "happy" },
+  { day: 8, logged: true, mood: "stressed" },
+  { day: 9, logged: true, mood: "calm" },
+  { day: 10, logged: false, mood: null },
+  { day: 11, logged: true, mood: "focused" },
+  { day: 12, logged: true, mood: "happy" },
+  { day: 13, logged: true, mood: "calm" },
+  { day: 14, logged: false, mood: null },
 ];
 
 // Macro data for donut charts
@@ -631,6 +687,403 @@ function WeightInsights() {
   );
 }
 
+// Reminders Insights Component
+function RemindersInsights() {
+  const getHeatmapColor = (value: number) => {
+    if (value === 0) return "rgba(255,255,255,0.05)";
+    const opacity = Math.min(0.2 + (value / 5) * 0.6, 0.8);
+    return `hsl(330, 81%, 60%, ${opacity})`;
+  };
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 20 }}
+      animate={{ opacity: 1, y: 0 }}
+      className="space-y-4"
+    >
+      {/* Main Reminders Card */}
+      <motion.div
+        className="p-5 rounded-3xl border border-white/10 relative overflow-hidden"
+        style={{ 
+          background: "linear-gradient(135deg, hsl(330, 81%, 60%, 0.15) 0%, hsl(330, 81%, 60%, 0.05) 100%)",
+          borderColor: "hsl(330, 81%, 60%, 0.3)"
+        }}
+      >
+        {/* Glow effect */}
+        <div className="absolute top-0 right-0 w-40 h-40 bg-[hsl(330,81%,60%)] blur-3xl opacity-20" />
+        
+        <div className="relative">
+          <div className="flex items-center gap-2 mb-3">
+            <div className="w-8 h-8 rounded-lg bg-[hsl(330,81%,60%)]/20 flex items-center justify-center">
+              <Bell className="w-4 h-4 text-[hsl(330,81%,60%)]" />
+            </div>
+            <span className="text-[hsl(330,81%,60%)] font-semibold text-lg">Reminders</span>
+          </div>
+
+          <div className="flex items-center gap-4 mb-4">
+            <div>
+              <p className="text-white text-3xl font-bold">87%</p>
+              <p className="text-muted-foreground text-sm">Completion rate</p>
+            </div>
+            <div className="flex items-center gap-1">
+              <TrendingUp className="w-4 h-4 text-[hsl(142,71%,45%)]" />
+              <span className="text-[hsl(142,71%,45%)] font-semibold">+12%</span>
+              <span className="text-muted-foreground text-xs">vs last month</span>
+            </div>
+          </div>
+
+          {/* Completion Donut */}
+          <div className="flex justify-center mb-4">
+            <div style={{ width: 120, height: 120 }} className="relative">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={[
+                      { value: 87, fill: "hsl(330, 81%, 60%)" },
+                      { value: 13, fill: "rgba(255,255,255,0.1)" }
+                    ]}
+                    innerRadius={40}
+                    outerRadius={55}
+                    dataKey="value"
+                    startAngle={90}
+                    endAngle={-270}
+                    strokeWidth={0}
+                  >
+                  </Pie>
+                </PieChart>
+              </ResponsiveContainer>
+              <div className="absolute inset-0 flex flex-col items-center justify-center">
+                <span className="text-white font-bold text-xl">156</span>
+                <span className="text-muted-foreground text-xs">completed</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </motion.div>
+
+      {/* Time of Day Response Pattern */}
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.1 }}
+        className="p-5 rounded-3xl bg-gradient-to-br from-white/10 to-white/5 border border-white/10"
+      >
+        <h3 className="text-white font-semibold mb-4">Response by Time of Day</h3>
+        
+        <div className="space-y-3">
+          {remindersTimeData.map((item) => (
+            <div key={item.time} className="space-y-1">
+              <div className="flex justify-between text-sm">
+                <span className="text-muted-foreground">{item.time}</span>
+                <span className="text-white font-medium">{item.completed}%</span>
+              </div>
+              <div className="h-2 bg-white/10 rounded-full overflow-hidden">
+                <motion.div
+                  initial={{ width: 0 }}
+                  animate={{ width: `${item.completed}%` }}
+                  transition={{ duration: 0.8, delay: 0.2 }}
+                  className="h-full rounded-full"
+                  style={{ background: "linear-gradient(90deg, hsl(330, 81%, 60%), hsl(330, 81%, 70%))" }}
+                />
+              </div>
+            </div>
+          ))}
+        </div>
+      </motion.div>
+
+      {/* Heatmap Card */}
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.2 }}
+        className="p-5 rounded-3xl bg-gradient-to-br from-white/10 to-white/5 border border-white/10"
+      >
+        <h3 className="text-white font-semibold mb-4">Activity Heatmap</h3>
+        <p className="text-muted-foreground text-xs mb-4">Most active reminder times</p>
+        
+        <div className="overflow-x-auto">
+          <div className="min-w-[280px]">
+            {/* Day headers */}
+            <div className="grid grid-cols-8 gap-1 mb-2">
+              <div className="text-xs text-muted-foreground"></div>
+              {["M", "T", "W", "T", "F", "S", "S"].map((day, i) => (
+                <div key={i} className="text-xs text-muted-foreground text-center">{day}</div>
+              ))}
+            </div>
+            
+            {/* Heatmap rows */}
+            {remindersHeatmapData.map((row) => (
+              <div key={row.hour} className="grid grid-cols-8 gap-1 mb-1">
+                <div className="text-xs text-muted-foreground pr-1">{row.hour}</div>
+                {[row.mon, row.tue, row.wed, row.thu, row.fri, row.sat, row.sun].map((val, i) => (
+                  <motion.div
+                    key={i}
+                    initial={{ scale: 0 }}
+                    animate={{ scale: 1 }}
+                    transition={{ delay: 0.3 + i * 0.02 }}
+                    className="aspect-square rounded-md"
+                    style={{ background: getHeatmapColor(val) }}
+                    whileHover={{ scale: 1.2 }}
+                  />
+                ))}
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Legend */}
+        <div className="flex items-center justify-end gap-2 mt-3">
+          <span className="text-xs text-muted-foreground">Less</span>
+          <div className="flex gap-1">
+            {[0.1, 0.3, 0.5, 0.7, 0.9].map((opacity, i) => (
+              <div 
+                key={i}
+                className="w-3 h-3 rounded-sm"
+                style={{ background: `hsl(330, 81%, 60%, ${opacity})` }}
+              />
+            ))}
+          </div>
+          <span className="text-xs text-muted-foreground">More</span>
+        </div>
+      </motion.div>
+
+      {/* Quick Stats */}
+      <div className="grid grid-cols-2 gap-3">
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.3 }}
+          className="p-4 rounded-2xl bg-white/5 border border-white/10"
+        >
+          <Clock className="w-5 h-5 text-[hsl(330,81%,60%)] mb-2" />
+          <p className="text-white font-bold text-lg">2.3 min</p>
+          <p className="text-muted-foreground text-xs">Avg. response time</p>
+        </motion.div>
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.35 }}
+          className="p-4 rounded-2xl bg-white/5 border border-white/10"
+        >
+          <Bell className="w-5 h-5 text-[hsl(330,81%,60%)] mb-2" />
+          <p className="text-white font-bold text-lg">6 PM</p>
+          <p className="text-muted-foreground text-xs">Peak activity</p>
+        </motion.div>
+      </div>
+    </motion.div>
+  );
+}
+
+// Reflection Insights Component
+function ReflectionInsights() {
+  const moodColors: Record<string, string> = {
+    calm: "hsl(200, 70%, 60%)",
+    happy: "hsl(45, 93%, 58%)",
+    focused: "hsl(142, 71%, 45%)",
+    stressed: "hsl(330, 81%, 60%)",
+    tired: "hsl(271, 91%, 65%)",
+  };
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 20 }}
+      animate={{ opacity: 1, y: 0 }}
+      className="space-y-4"
+    >
+      {/* Main Reflection Card */}
+      <motion.div
+        className="p-5 rounded-3xl border border-white/10 relative overflow-hidden"
+        style={{ 
+          background: "linear-gradient(135deg, hsl(45, 93%, 58%, 0.15) 0%, hsl(45, 93%, 58%, 0.05) 100%)",
+          borderColor: "hsl(45, 93%, 58%, 0.3)"
+        }}
+      >
+        {/* Glow effect */}
+        <div className="absolute top-0 right-0 w-40 h-40 bg-[hsl(45,93%,58%)] blur-3xl opacity-20" />
+        
+        <div className="relative">
+          <div className="flex items-center gap-2 mb-3">
+            <div className="w-8 h-8 rounded-lg bg-[hsl(45,93%,58%)]/20 flex items-center justify-center">
+              <Sparkles className="w-4 h-4 text-[hsl(45,93%,58%)]" />
+            </div>
+            <span className="text-[hsl(45,93%,58%)] font-semibold text-lg">Reflection</span>
+          </div>
+
+          <p className="text-white/80 text-sm mb-1">
+            You logged <span className="text-white font-semibold">24 reflections</span> this month
+          </p>
+          <div className="flex items-center gap-1 mb-4">
+            <TrendingUp className="w-4 h-4 text-[hsl(142,71%,45%)]" />
+            <span className="text-[hsl(142,71%,45%)] font-semibold">+8</span>
+            <span className="text-muted-foreground text-sm">from last month</span>
+          </div>
+
+          {/* Mood Distribution Pie Chart */}
+          <div className="flex items-center justify-center gap-4">
+            <div style={{ width: 140, height: 140 }} className="relative">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={reflectionMoodData}
+                    innerRadius={35}
+                    outerRadius={60}
+                    dataKey="value"
+                    startAngle={90}
+                    endAngle={-270}
+                    strokeWidth={0}
+                  >
+                    {reflectionMoodData.map((entry, index) => (
+                      <Cell key={`cell-${index}`} fill={entry.color} />
+                    ))}
+                  </Pie>
+                </PieChart>
+              </ResponsiveContainer>
+              <div className="absolute inset-0 flex flex-col items-center justify-center">
+                <span className="text-2xl">😌</span>
+                <span className="text-white text-xs font-medium">Calm</span>
+              </div>
+            </div>
+            
+            {/* Legend */}
+            <div className="space-y-2">
+              {reflectionMoodData.slice(0, 4).map((item) => (
+                <div key={item.mood} className="flex items-center gap-2">
+                  <div className="w-2 h-2 rounded-full" style={{ background: item.color }} />
+                  <span className="text-muted-foreground text-xs">{item.mood}</span>
+                  <span className="text-white text-xs font-medium">{item.value}%</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </motion.div>
+
+      {/* Word Cloud Card */}
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.1 }}
+        className="p-5 rounded-3xl bg-gradient-to-br from-white/10 to-white/5 border border-white/10"
+      >
+        <h3 className="text-white font-semibold mb-4">Common Themes</h3>
+        
+        <div className="flex flex-wrap gap-2 justify-center py-4">
+          {wordCloudData.map((item, index) => (
+            <motion.span
+              key={item.word}
+              initial={{ opacity: 0, scale: 0 }}
+              animate={{ opacity: item.opacity, scale: 1 }}
+              transition={{ delay: 0.2 + index * 0.05 }}
+              className="px-3 py-1 rounded-full border border-white/10"
+              style={{ 
+                fontSize: item.size,
+                color: `rgba(255, 255, 255, ${item.opacity})`,
+                background: `hsl(45, 93%, 58%, ${item.opacity * 0.15})`
+              }}
+              whileHover={{ scale: 1.1 }}
+            >
+              {item.word}
+            </motion.span>
+          ))}
+        </div>
+      </motion.div>
+
+      {/* Calendar View Card */}
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.2 }}
+        className="p-5 rounded-3xl bg-gradient-to-br from-white/10 to-white/5 border border-white/10"
+      >
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="text-white font-semibold">December 2025</h3>
+          <div className="flex items-center gap-2">
+            <Calendar className="w-4 h-4 text-[hsl(45,93%,58%)]" />
+          </div>
+        </div>
+        
+        {/* Week days header */}
+        <div className="grid grid-cols-7 gap-2 mb-2">
+          {["S", "M", "T", "W", "T", "F", "S"].map((day, i) => (
+            <div key={i} className="text-xs text-muted-foreground text-center">{day}</div>
+          ))}
+        </div>
+        
+        {/* Calendar grid */}
+        <div className="grid grid-cols-7 gap-2">
+          {/* Empty cells for month start */}
+          {[...Array(1)].map((_, i) => (
+            <div key={`empty-${i}`} className="aspect-square" />
+          ))}
+          
+          {reflectionCalendarData.map((day) => (
+            <motion.div
+              key={day.day}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ delay: 0.3 + day.day * 0.02 }}
+              className={`aspect-square rounded-lg flex items-center justify-center text-xs font-medium relative ${
+                day.logged 
+                  ? "bg-[hsl(45,93%,58%)]/20 text-white" 
+                  : "bg-white/5 text-muted-foreground"
+              }`}
+              whileHover={{ scale: 1.1 }}
+            >
+              {day.day}
+              {day.logged && day.mood && (
+                <div 
+                  className="absolute -top-1 -right-1 w-2 h-2 rounded-full"
+                  style={{ background: moodColors[day.mood] || moodColors.calm }}
+                />
+              )}
+            </motion.div>
+          ))}
+        </div>
+
+        {/* Stats */}
+        <div className="flex items-center justify-between mt-4 pt-4 border-t border-white/10">
+          <div className="text-center">
+            <p className="text-white font-bold">10</p>
+            <p className="text-muted-foreground text-xs">Days logged</p>
+          </div>
+          <div className="text-center">
+            <p className="text-white font-bold">5</p>
+            <p className="text-muted-foreground text-xs">Day streak</p>
+          </div>
+          <div className="text-center">
+            <p className="text-white font-bold">71%</p>
+            <p className="text-muted-foreground text-xs">This month</p>
+          </div>
+        </div>
+      </motion.div>
+
+      {/* Top Mood Card */}
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.3 }}
+        className="p-5 rounded-3xl bg-gradient-to-br from-white/10 to-white/5 border border-white/10"
+      >
+        <h3 className="text-white font-semibold mb-3">Your Top Mood</h3>
+        
+        <div className="flex items-center gap-4">
+          <div className="w-16 h-16 rounded-2xl bg-[hsl(200,70%,60%)]/20 flex items-center justify-center">
+            <span className="text-3xl">😌</span>
+          </div>
+          <div>
+            <p className="text-white font-bold text-xl">Calm</p>
+            <p className="text-muted-foreground text-sm">35% of your reflections</p>
+            <div className="flex items-center gap-1 mt-1">
+              <TrendingUp className="w-3 h-3 text-[hsl(142,71%,45%)]" />
+              <span className="text-[hsl(142,71%,45%)] text-xs font-medium">+5% from last month</span>
+            </div>
+          </div>
+        </div>
+      </motion.div>
+    </motion.div>
+  );
+}
+
 // Habits Insights Component (existing content extracted)
 function HabitsInsights({ activeTimeFilter, setActiveTimeFilter }: { activeTimeFilter: string; setActiveTimeFilter: (filter: string) => void }) {
   return (
@@ -823,6 +1276,10 @@ export default function InsightsPage() {
         return <NutritionInsights />;
       case "weight":
         return <WeightInsights />;
+      case "reminders":
+        return <RemindersInsights />;
+      case "reflection":
+        return <ReflectionInsights />;
       default:
         return <HabitsInsights activeTimeFilter={activeTimeFilter} setActiveTimeFilter={setActiveTimeFilter} />;
     }
