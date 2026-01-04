@@ -7,9 +7,8 @@ import WelcomePage from "./pages/WelcomePage";
 import OnboardingPage from "./pages/OnboardingPage";
 import HomePage from "./pages/HomePage";
 import FitnessPage from "./pages/FitnessPage";
-import FinancePage from "./pages/FinancePage";
 import InsightsPage from "./pages/InsightsPage";
-import ScreenTimePage from "./pages/ScreenTimePage";
+import DiscoverPage from "./pages/DiscoverPage";
 import ReflectPage from "./pages/ReflectPage";
 import AddHabitPage from "./pages/AddHabitPage";
 import SettingsPage from "./pages/SettingsPage";
@@ -40,9 +39,8 @@ const App = () => (
           <Route path="/onboarding" element={<OnboardingPage />} />
           <Route path="/" element={<ProtectedRoute><HomePage /></ProtectedRoute>} />
           <Route path="/fitness" element={<FitnessPage />} />
-          <Route path="/finance" element={<FinancePage />} />
           <Route path="/insights" element={<InsightsPage />} />
-          <Route path="/screen-time" element={<ScreenTimePage />} />
+          <Route path="/discover" element={<DiscoverPage />} />
           <Route path="/reflect" element={<ReflectPage />} />
           <Route path="/add-habit" element={<AddHabitPage />} />
           <Route path="/settings" element={<SettingsPage />} />
