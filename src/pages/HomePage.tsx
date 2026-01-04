@@ -8,7 +8,8 @@ import { RemindersCard } from "@/components/RemindersCard";
 import { CompletedToday } from "@/components/CompletedToday";
 import { BottomNav } from "@/components/BottomNav";
 import { FloatingActionButton } from "@/components/FloatingActionButton";
-import { Bell, Sparkles } from "lucide-react";
+import { Bell, Sparkles, Dumbbell, Brain, Briefcase } from "lucide-react";
+import { useUserProfile } from "@/hooks/useUserProfile";
 
 interface Habit {
   id: string;
@@ -19,13 +20,71 @@ interface Habit {
   note?: string;
 }
 
-const defaultHabits: Habit[] = [
-  { id: "1", title: "Morning meditation", icon: "🧘", category: "personal", completed: false },
-  { id: "2", title: "Review weekly goals", icon: "📋", category: "professional", completed: false },
-  { id: "3", title: "30 min walk", icon: "🚶", category: "fitness", completed: false },
-  { id: "4", title: "Check budget", icon: "💰", category: "financial", completed: false },
-  { id: "5", title: "Read for 20 min", icon: "📚", category: "personal", completed: false },
-];
+// Generate habits based on user's focus areas and preferences
+function generatePersonalizedHabits(
+  focusAreas: string[],
+  personalHabits: string[],
+  professionalHabits: string[]
+): Habit[] {
+  const habits: Habit[] = [];
+  
+  // Personal habits based on selection
+  if (focusAreas.includes("personal")) {
+    if (personalHabits.includes("sleep")) {
+      habits.push({ id: "p1", title: "Wind down before bed", icon: "🌙", category: "personal", completed: false });
+    }
+    if (personalHabits.includes("morning")) {
+      habits.push({ id: "p2", title: "Morning routine", icon: "☀️", category: "personal", completed: false });
+    }
+    if (personalHabits.includes("stress")) {
+      habits.push({ id: "p3", title: "10 min meditation", icon: "🧘", category: "personal", completed: false });
+    }
+    if (personalHabits.includes("screentime")) {
+      habits.push({ id: "p4", title: "No screens after 9pm", icon: "📵", category: "personal", completed: false });
+    }
+    // Default personal habit if none selected
+    if (habits.filter(h => h.category === "personal").length === 0) {
+      habits.push({ id: "p0", title: "Daily reflection", icon: "📝", category: "personal", completed: false });
+    }
+  }
+  
+  // Fitness habits
+  if (focusAreas.includes("fitness")) {
+    habits.push({ id: "f1", title: "30 min movement", icon: "🏃", category: "fitness", completed: false });
+    habits.push({ id: "f2", title: "Drink 8 glasses water", icon: "💧", category: "fitness", completed: false });
+  }
+  
+  // Professional habits based on selection
+  if (focusAreas.includes("professional")) {
+    if (professionalHabits.includes("focus")) {
+      habits.push({ id: "w1", title: "Deep work session", icon: "🎯", category: "professional", completed: false });
+    }
+    if (professionalHabits.includes("schedule")) {
+      habits.push({ id: "w2", title: "Plan tomorrow", icon: "📋", category: "professional", completed: false });
+    }
+    if (professionalHabits.includes("goals")) {
+      habits.push({ id: "w3", title: "Review weekly goals", icon: "📈", category: "professional", completed: false });
+    }
+    if (professionalHabits.includes("skills")) {
+      habits.push({ id: "w4", title: "Learn something new", icon: "📚", category: "professional", completed: false });
+    }
+    // Default professional habit if none selected
+    if (habits.filter(h => h.category === "professional").length === 0) {
+      habits.push({ id: "w0", title: "Complete top priority", icon: "✅", category: "professional", completed: false });
+    }
+  }
+  
+  // If no focus areas selected, return default habits
+  if (habits.length === 0) {
+    return [
+      { id: "1", title: "Morning meditation", icon: "🧘", category: "personal", completed: false },
+      { id: "2", title: "30 min walk", icon: "🚶", category: "fitness", completed: false },
+      { id: "3", title: "Review goals", icon: "📋", category: "professional", completed: false },
+    ];
+  }
+  
+  return habits;
+}
 
 const categoryColors: Record<string, string> = {
   fitness: "hsl(142, 71%, 45%)",
@@ -41,7 +100,26 @@ function getGreeting() {
   return "Good evening";
 }
 
-function getMotivationalMessage() {
+function getMotivationalMessage(experience: string | null) {
+  // Personalize based on experience level
+  if (experience === "fresh") {
+    const messages = [
+      "Every expert was once a beginner.",
+      "Your journey starts with a single step.",
+      "New habits, new possibilities.",
+    ];
+    return messages[Math.floor(Math.random() * messages.length)];
+  }
+  
+  if (experience === "rebuilding") {
+    const messages = [
+      "Welcome back. You've got this.",
+      "Every day is a fresh start.",
+      "Consistency over perfection.",
+    ];
+    return messages[Math.floor(Math.random() * messages.length)];
+  }
+  
   const messages = [
     "Today is full of possibility.",
     "Small steps lead to big changes.",
@@ -53,10 +131,10 @@ function getMotivationalMessage() {
 }
 
 export default function HomePage() {
-  const [habits, setHabits] = useState<Habit[]>(() => {
-    const saved = localStorage.getItem("lifeflow_habits");
-    return saved ? JSON.parse(saved) : defaultHabits;
-  });
+  const { profile, isLoading, hasFitness, hasPersonal, hasProfessional } = useUserProfile();
+  
+  const [habits, setHabits] = useState<Habit[]>([]);
+  const [habitsInitialized, setHabitsInitialized] = useState(false);
 
   const [userName] = useState(() => {
     return localStorage.getItem("lifeflow_username") || "there";
@@ -64,9 +142,29 @@ export default function HomePage() {
 
   const [hasNotifications] = useState(true);
 
+  // Initialize habits based on profile
   useEffect(() => {
-    localStorage.setItem("lifeflow_habits", JSON.stringify(habits));
-  }, [habits]);
+    if (!isLoading && !habitsInitialized) {
+      const saved = localStorage.getItem("lifeflow_habits");
+      if (saved) {
+        setHabits(JSON.parse(saved));
+      } else {
+        const personalized = generatePersonalizedHabits(
+          profile.focusAreas,
+          profile.personalHabits,
+          profile.professionalHabits
+        );
+        setHabits(personalized);
+      }
+      setHabitsInitialized(true);
+    }
+  }, [isLoading, habitsInitialized, profile]);
+
+  useEffect(() => {
+    if (habitsInitialized && habits.length > 0) {
+      localStorage.setItem("lifeflow_habits", JSON.stringify(habits));
+    }
+  }, [habits, habitsInitialized]);
 
   const handleToggleComplete = (id: string) => {
     setHabits(prev => prev.map(h => 
@@ -82,17 +180,17 @@ export default function HomePage() {
     return Math.round((completed / categoryHabits.length) * 100);
   };
 
-  const habitsProgress = calculateProgress("personal") || 60;
-  const fitnessProgress = calculateProgress("fitness") || 40;
-  const financeProgress = calculateProgress("financial") || 75;
-  const focusProgress = calculateProgress("professional") || 50;
+  const habitsProgress = calculateProgress("personal") || (hasPersonal ? 0 : 60);
+  const fitnessProgress = calculateProgress("fitness") || (hasFitness ? 0 : 40);
+  const financeProgress = 0; // Finance not in focus areas yet
+  const focusProgress = calculateProgress("professional") || (hasProfessional ? 0 : 50);
 
-  // Convert habits for progress card (only incomplete ones shown in main list)
+  // Convert habits for progress card
   const habitProgressData = habits.map((h) => ({
     id: h.id,
     title: h.title,
     icon: h.icon,
-    progress: h.completed ? 100 : Math.floor(Math.random() * 60) + 20,
+    progress: h.completed ? 100 : 0,
     color: categoryColors[h.category],
     completed: h.completed,
   }));
@@ -106,6 +204,9 @@ export default function HomePage() {
       icon: h.icon,
       time: "Earlier today",
     }));
+
+  // Get active focus areas for display
+  const activeFocusAreas = profile.focusAreas.filter(Boolean);
 
   return (
     <MobileLayout>
@@ -126,7 +227,7 @@ export default function HomePage() {
             </h1>
           </div>
           <p className="text-[15px] text-muted-foreground mt-0.5">
-            {getMotivationalMessage()}
+            {getMotivationalMessage(profile.experience)}
           </p>
         </div>
         <motion.button
@@ -145,6 +246,35 @@ export default function HomePage() {
       </motion.header>
 
       <MobileContent className="space-y-5">
+        {/* Focus Areas Chips */}
+        {activeFocusAreas.length > 0 && (
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.05 }}
+            className="flex gap-2 flex-wrap"
+          >
+            {hasFitness && (
+              <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-fitness/10 text-fitness text-sm font-medium">
+                <Dumbbell className="w-3.5 h-3.5" />
+                <span>Fitness</span>
+              </div>
+            )}
+            {hasPersonal && (
+              <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-habits/10 text-habits text-sm font-medium">
+                <Brain className="w-3.5 h-3.5" />
+                <span>Personal</span>
+              </div>
+            )}
+            {hasProfessional && (
+              <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-finance/10 text-finance text-sm font-medium">
+                <Briefcase className="w-3.5 h-3.5" />
+                <span>Professional</span>
+              </div>
+            )}
+          </motion.div>
+        )}
+
         {/* Life Ring */}
         <motion.div
           initial={{ opacity: 0, scale: 0.9 }}
@@ -161,8 +291,8 @@ export default function HomePage() {
           <LifeRingLegend />
         </motion.div>
 
-        {/* Fitness Stats Bar */}
-        <FitnessStatsBar />
+        {/* Fitness Stats Bar - only show if fitness is a focus area */}
+        {hasFitness && <FitnessStatsBar />}
 
         {/* Today's Habits */}
         <HabitProgressCard 
