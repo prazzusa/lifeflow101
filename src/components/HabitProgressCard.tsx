@@ -1,5 +1,5 @@
-import { motion } from "framer-motion";
-import { ChevronRight } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
+import { ChevronRight, Check } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
 interface HabitProgress {
@@ -8,81 +8,120 @@ interface HabitProgress {
   icon: string;
   progress: number;
   color: string;
+  completed?: boolean;
 }
 
 interface HabitProgressCardProps {
   habits: HabitProgress[];
+  onToggleComplete?: (id: string) => void;
 }
 
-const categoryColors: Record<string, string> = {
-  fitness: "hsl(var(--success))",
-  personal: "hsl(var(--primary))",
-  financial: "hsl(var(--warning))",
-  professional: "hsl(var(--ring-focus))",
-};
+const categoryGradients = [
+  "from-[hsl(220,100%,60%)] to-[hsl(263,70%,50%)]",
+  "from-[hsl(142,71%,45%)] to-[hsl(168,70%,50%)]",
+  "from-[hsl(38,92%,50%)] to-[hsl(45,86%,55%)]",
+  "from-[hsl(263,70%,65%)] to-[hsl(280,70%,60%)]",
+];
 
-export function HabitProgressCard({ habits }: HabitProgressCardProps) {
+export function HabitProgressCard({ habits, onToggleComplete }: HabitProgressCardProps) {
   const navigate = useNavigate();
+  const incompleteHabits = habits.filter((h) => !h.completed);
 
   return (
     <motion.div
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay: 0.4 }}
-      className="bg-card/85 backdrop-blur-xl rounded-3xl p-4 shadow-[0_8px_24px_rgba(0,0,0,0.06)]"
+      className="bg-gradient-to-br from-card/90 to-card/70 backdrop-blur-xl rounded-3xl p-5 shadow-[0_8px_32px_rgba(0,0,0,0.3)] border border-border/30"
     >
       {/* Header */}
-      <div className="flex items-center justify-between mb-4">
-        <h3 className="text-base font-semibold text-foreground">Today's Habits</h3>
-        <span className="text-sm text-muted-foreground">
-          {habits.filter((h) => h.progress >= 100).length}/{habits.length}
+      <div className="flex items-center justify-between mb-5">
+        <h3 className="text-lg font-bold text-foreground bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent">
+          Today's Habits
+        </h3>
+        <span className="text-sm font-medium px-3 py-1 rounded-full bg-primary/20 text-primary">
+          {habits.filter((h) => h.completed).length}/{habits.length}
         </span>
       </div>
 
       {/* Habit rows */}
       <div className="space-y-3">
-        {habits.slice(0, 4).map((habit, index) => (
-          <motion.div
-            key={habit.id}
-            initial={{ opacity: 0, x: -20 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ delay: 0.5 + index * 0.1 }}
-            className="flex items-center gap-3"
-          >
-            {/* Icon */}
-            <div className="w-10 h-10 rounded-xl bg-muted/50 flex items-center justify-center text-xl shrink-0">
-              {habit.icon}
-            </div>
+        <AnimatePresence mode="popLayout">
+          {incompleteHabits.slice(0, 5).map((habit, index) => (
+            <motion.div
+              key={habit.id}
+              layout
+              initial={{ opacity: 0, x: -20 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: 100, scale: 0.8 }}
+              transition={{ delay: index * 0.05 }}
+              className="flex items-center gap-4 p-3 rounded-2xl bg-muted/30 hover:bg-muted/50 transition-colors group"
+            >
+              {/* Radio button */}
+              <motion.button
+                onClick={() => onToggleComplete?.(habit.id)}
+                whileTap={{ scale: 0.9 }}
+                className={`w-7 h-7 rounded-full border-2 flex items-center justify-center transition-all shrink-0 ${
+                  habit.completed 
+                    ? "bg-gradient-to-r from-success to-secondary border-success" 
+                    : "border-muted-foreground/50 hover:border-primary group-hover:border-primary/70"
+                }`}
+              >
+                {habit.completed && (
+                  <motion.div
+                    initial={{ scale: 0 }}
+                    animate={{ scale: 1 }}
+                    transition={{ type: "spring", stiffness: 500, damping: 30 }}
+                  >
+                    <Check className="w-4 h-4 text-white" />
+                  </motion.div>
+                )}
+              </motion.button>
 
-            {/* Content */}
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center justify-between mb-1">
-                <span className="text-sm font-medium text-foreground truncate">
-                  {habit.title}
-                </span>
-                <span className="text-xs text-muted-foreground ml-2">
-                  {habit.progress}%
-                </span>
+              {/* Icon with gradient background */}
+              <div className={`w-12 h-12 rounded-xl bg-gradient-to-br ${categoryGradients[index % categoryGradients.length]} flex items-center justify-center text-2xl shrink-0 shadow-lg`}>
+                {habit.icon}
               </div>
-              {/* Progress bar */}
-              <div className="h-2 bg-muted/50 rounded-full overflow-hidden">
-                <motion.div
-                  initial={{ width: 0 }}
-                  animate={{ width: `${Math.min(habit.progress, 100)}%` }}
-                  transition={{ duration: 0.8, delay: 0.6 + index * 0.1, ease: "easeOut" }}
-                  className="h-full rounded-full"
-                  style={{ backgroundColor: habit.color }}
-                />
+
+              {/* Content */}
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center justify-between mb-1.5">
+                  <span className="text-sm font-semibold text-foreground truncate">
+                    {habit.title}
+                  </span>
+                  <span className="text-xs font-medium text-muted-foreground ml-2 bg-muted/50 px-2 py-0.5 rounded-full">
+                    {habit.progress}%
+                  </span>
+                </div>
+                {/* Progress bar */}
+                <div className="h-2.5 bg-muted/50 rounded-full overflow-hidden">
+                  <motion.div
+                    initial={{ width: 0 }}
+                    animate={{ width: `${Math.min(habit.progress, 100)}%` }}
+                    transition={{ duration: 0.8, delay: 0.3 + index * 0.1, ease: "easeOut" }}
+                    className={`h-full rounded-full bg-gradient-to-r ${categoryGradients[index % categoryGradients.length]}`}
+                  />
+                </div>
               </div>
-            </div>
+            </motion.div>
+          ))}
+        </AnimatePresence>
+
+        {incompleteHabits.length === 0 && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            className="text-center py-6"
+          >
+            <p className="text-muted-foreground">All habits completed! 🎉</p>
           </motion.div>
-        ))}
+        )}
       </div>
 
       {/* More stats CTA */}
       <motion.button
         onClick={() => navigate("/reflect")}
-        className="w-full flex items-center justify-center gap-1 mt-4 pt-3 border-t border-border/50 text-sm font-medium text-primary hover:text-primary/80 transition-colors"
+        className="w-full flex items-center justify-center gap-1 mt-5 pt-4 border-t border-border/30 text-sm font-semibold text-primary hover:text-primary/80 transition-colors"
         whileTap={{ scale: 0.98 }}
       >
         More stats

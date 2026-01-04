@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
-import { Home, Activity, Wallet, Smartphone, Settings } from "lucide-react";
+import { Home, Activity, Wallet, Smartphone, MoreHorizontal } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { FitnessActionSheet } from "./FitnessActionSheet";
 
@@ -9,7 +9,7 @@ const navItems = [
   { path: "/fitness", icon: Activity, label: "Fitness", action: "sheet" },
   { path: "/finance", icon: Wallet, label: "Finance", action: "navigate" },
   { path: "/screen-time", icon: Smartphone, label: "Focus", action: "navigate" },
-  { path: "/settings", icon: Settings, label: "Settings", action: "navigate" },
+  { path: "/more", icon: MoreHorizontal, label: "More", action: "navigate" },
 ];
 
 export function BottomNav() {
@@ -25,14 +25,23 @@ export function BottomNav() {
     }
   };
 
+  const isActive = (item: typeof navItems[0]) => {
+    if (item.path === "/fitness") {
+      return location.pathname.startsWith("/fitness");
+    }
+    if (item.path === "/more") {
+      return location.pathname === "/more" || location.pathname === "/settings";
+    }
+    return location.pathname === item.path;
+  };
+
   return (
     <>
       <nav className="fixed bottom-0 left-0 right-0 z-40">
         <div className="max-w-[430px] mx-auto">
           <div className="glass-elevated mx-4 mb-4 rounded-2xl px-2 py-3 flex items-center justify-around">
             {navItems.map((item) => {
-              const isActive = location.pathname === item.path || 
-                (item.path === "/fitness" && location.pathname.startsWith("/fitness"));
+              const active = isActive(item);
               const Icon = item.icon;
 
               return (
@@ -44,19 +53,19 @@ export function BottomNav() {
                   <motion.div
                     whileTap={{ scale: 0.9 }}
                     className={`transition-colors duration-200 ${
-                      isActive ? "text-primary" : "text-muted-foreground"
+                      active ? "text-primary" : "text-muted-foreground"
                     }`}
                   >
                     <Icon className="w-6 h-6" />
                   </motion.div>
                   <span
                     className={`text-micro transition-colors duration-200 ${
-                      isActive ? "text-primary font-medium" : "text-muted-foreground"
+                      active ? "text-primary font-medium" : "text-muted-foreground"
                     }`}
                   >
                     {item.label}
                   </span>
-                  {isActive && (
+                  {active && (
                     <motion.div
                       layoutId="nav-indicator"
                       className="absolute -top-1 w-1 h-1 rounded-full bg-primary"

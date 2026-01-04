@@ -1,16 +1,16 @@
 import { motion } from "framer-motion";
 import { useState } from "react";
-import { ArrowLeft, Check } from "lucide-react";
+import { ArrowLeft, Check, FileText } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { MobileLayout, MobileContent } from "@/components/ui/mobile-layout";
 
 type Category = "personal" | "professional" | "fitness" | "financial";
 
-const categories: { id: Category; label: string; color: string }[] = [
-  { id: "personal", label: "Personal", color: "bg-habits" },
-  { id: "professional", label: "Professional", color: "bg-focus" },
-  { id: "fitness", label: "Fitness", color: "bg-fitness" },
-  { id: "financial", label: "Financial", color: "bg-finance" },
+const categories: { id: Category; label: string; color: string; gradient: string }[] = [
+  { id: "personal", label: "Personal", color: "bg-primary", gradient: "from-primary to-accent" },
+  { id: "professional", label: "Professional", color: "bg-accent", gradient: "from-accent to-primary" },
+  { id: "fitness", label: "Fitness", color: "bg-success", gradient: "from-success to-secondary" },
+  { id: "financial", label: "Financial", color: "bg-warning", gradient: "from-warning to-[hsl(45,86%,55%)]" },
 ];
 
 const suggestedHabits = [
@@ -25,6 +25,7 @@ const suggestedHabits = [
 export default function AddHabitPage() {
   const navigate = useNavigate();
   const [title, setTitle] = useState("");
+  const [note, setNote] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<Category>("personal");
   const [selectedIcon, setSelectedIcon] = useState("✨");
   const [frequency, setFrequency] = useState<"daily" | "weekly">("daily");
@@ -39,6 +40,7 @@ export default function AddHabitPage() {
       icon: selectedIcon,
       category: selectedCategory,
       completed: false,
+      note: note.trim() || undefined,
     });
     localStorage.setItem("lifeflow_habits", JSON.stringify(habits));
     navigate("/");
@@ -51,17 +53,23 @@ export default function AddHabitPage() {
   };
 
   const canSave = title.trim().length > 0;
+  const selectedCategoryData = categories.find(c => c.id === selectedCategory);
 
   return (
     <MobileLayout>
-      <div className="px-6 pt-4 pb-2 flex items-center gap-4">
-        <button
+      {/* Header */}
+      <div className="px-6 pt-4 pb-2 flex items-center gap-4 relative">
+        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-96 h-24 bg-gradient-to-b from-primary/20 to-transparent blur-3xl pointer-events-none" />
+        <motion.button
           onClick={() => navigate("/")}
-          className="w-10 h-10 rounded-full bg-muted flex items-center justify-center"
+          whileTap={{ scale: 0.95 }}
+          className="w-11 h-11 rounded-full bg-muted/50 border border-border/50 flex items-center justify-center backdrop-blur-sm"
         >
-          <ArrowLeft className="w-5 h-5 text-muted-foreground" />
-        </button>
-        <h1 className="text-title-lg text-foreground">New Habit</h1>
+          <ArrowLeft className="w-5 h-5 text-foreground" />
+        </motion.button>
+        <h1 className="text-xl font-bold text-foreground bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent">
+          New Habit
+        </h1>
       </div>
 
       <MobileContent>
@@ -71,13 +79,33 @@ export default function AddHabitPage() {
           animate={{ opacity: 1, y: 0 }}
           className="mb-6"
         >
-          <label className="text-caption font-medium text-foreground mb-2 block">Habit Name</label>
+          <label className="text-sm font-semibold text-foreground mb-2 block">Habit Name</label>
           <input
             type="text"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder="e.g., Morning meditation"
-            className="w-full px-4 py-4 rounded-2xl glass-card text-body text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
+            className="w-full px-4 py-4 rounded-2xl bg-muted/50 border border-border/50 text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary/50 transition-all"
+          />
+        </motion.div>
+
+        {/* Note Section */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.05 }}
+          className="mb-6"
+        >
+          <label className="text-sm font-semibold text-foreground mb-2 flex items-center gap-2">
+            <FileText className="w-4 h-4 text-primary" />
+            Note (optional)
+          </label>
+          <textarea
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            placeholder="Add details about this habit..."
+            rows={3}
+            className="w-full px-4 py-4 rounded-2xl bg-muted/50 border border-border/50 text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary/50 transition-all resize-none"
           />
         </motion.div>
 
@@ -88,20 +116,21 @@ export default function AddHabitPage() {
           transition={{ delay: 0.1 }}
           className="mb-6"
         >
-          <label className="text-caption font-medium text-foreground mb-2 block">Choose Icon</label>
+          <label className="text-sm font-semibold text-foreground mb-2 block">Choose Icon</label>
           <div className="flex flex-wrap gap-2">
             {icons.map((icon) => (
-              <button
+              <motion.button
                 key={icon}
                 onClick={() => setSelectedIcon(icon)}
+                whileTap={{ scale: 0.95 }}
                 className={`w-12 h-12 rounded-xl text-2xl flex items-center justify-center transition-all ${
                   selectedIcon === icon
-                    ? "glass-elevated border-2 border-primary"
-                    : "glass-card border-2 border-transparent"
+                    ? "bg-gradient-to-br from-primary/30 to-accent/30 border-2 border-primary shadow-lg shadow-primary/20"
+                    : "bg-muted/50 border-2 border-transparent hover:bg-muted"
                 }`}
               >
                 {icon}
-              </button>
+              </motion.button>
             ))}
           </div>
         </motion.div>
@@ -113,21 +142,24 @@ export default function AddHabitPage() {
           transition={{ delay: 0.2 }}
           className="mb-6"
         >
-          <label className="text-caption font-medium text-foreground mb-2 block">Category</label>
-          <div className="grid grid-cols-2 gap-2">
+          <label className="text-sm font-semibold text-foreground mb-2 block">Category</label>
+          <div className="grid grid-cols-2 gap-3">
             {categories.map((cat) => (
-              <button
+              <motion.button
                 key={cat.id}
                 onClick={() => setSelectedCategory(cat.id)}
-                className={`py-3 px-4 rounded-xl flex items-center gap-2 transition-all ${
+                whileTap={{ scale: 0.97 }}
+                className={`py-3 px-4 rounded-xl flex items-center gap-3 transition-all ${
                   selectedCategory === cat.id
-                    ? "glass-elevated border-2 border-primary"
-                    : "glass-card border-2 border-transparent"
+                    ? `bg-gradient-to-r ${cat.gradient} shadow-lg`
+                    : "bg-muted/50 border border-border/50 hover:bg-muted"
                 }`}
               >
-                <div className={`w-3 h-3 rounded-full ${cat.color}`} />
-                <span className="text-caption text-foreground">{cat.label}</span>
-              </button>
+                <div className={`w-4 h-4 rounded-full ${selectedCategory === cat.id ? 'bg-white/80' : cat.color}`} />
+                <span className={`text-sm font-medium ${selectedCategory === cat.id ? 'text-white' : 'text-foreground'}`}>
+                  {cat.label}
+                </span>
+              </motion.button>
             ))}
           </div>
         </motion.div>
@@ -139,20 +171,21 @@ export default function AddHabitPage() {
           transition={{ delay: 0.3 }}
           className="mb-6"
         >
-          <label className="text-caption font-medium text-foreground mb-2 block">Frequency</label>
-          <div className="flex gap-2">
+          <label className="text-sm font-semibold text-foreground mb-2 block">Frequency</label>
+          <div className="flex gap-3">
             {(["daily", "weekly"] as const).map((freq) => (
-              <button
+              <motion.button
                 key={freq}
                 onClick={() => setFrequency(freq)}
-                className={`flex-1 py-3 rounded-xl transition-all ${
+                whileTap={{ scale: 0.97 }}
+                className={`flex-1 py-3 rounded-xl transition-all font-medium ${
                   frequency === freq
-                    ? "glass-elevated border-2 border-primary"
-                    : "glass-card border-2 border-transparent"
+                    ? "bg-gradient-to-r from-primary to-accent text-white shadow-lg shadow-primary/30"
+                    : "bg-muted/50 border border-border/50 text-foreground hover:bg-muted"
                 }`}
               >
-                <span className="text-caption text-foreground capitalize">{freq}</span>
-              </button>
+                <span className="capitalize">{freq}</span>
+              </motion.button>
             ))}
           </div>
         </motion.div>
@@ -164,16 +197,17 @@ export default function AddHabitPage() {
           transition={{ delay: 0.4 }}
           className="mb-8"
         >
-          <label className="text-caption font-medium text-foreground mb-2 block">Suggestions</label>
+          <label className="text-sm font-semibold text-foreground mb-2 block">Suggestions</label>
           <div className="flex flex-wrap gap-2">
-            {suggestedHabits.map((habit) => (
-              <button
+            {suggestedHabits.map((habit, index) => (
+              <motion.button
                 key={habit.title}
                 onClick={() => handleSuggestion(habit)}
-                className="px-3 py-2 rounded-full glass-card text-micro text-muted-foreground hover:text-foreground transition-colors"
+                whileTap={{ scale: 0.95 }}
+                className="px-4 py-2.5 rounded-full bg-muted/50 border border-border/50 text-sm text-muted-foreground hover:text-foreground hover:bg-muted hover:border-primary/30 transition-all"
               >
                 {habit.icon} {habit.title}
-              </button>
+              </motion.button>
             ))}
           </div>
         </motion.div>
@@ -185,15 +219,18 @@ export default function AddHabitPage() {
           transition={{ delay: 0.5 }}
           onClick={handleSave}
           disabled={!canSave}
-          className={`w-full py-4 rounded-2xl text-body-lg font-semibold flex items-center justify-center gap-2 transition-all ${
+          whileTap={canSave ? { scale: 0.98 } : {}}
+          className={`w-full py-4 rounded-2xl text-base font-bold flex items-center justify-center gap-2 transition-all ${
             canSave
-              ? "gradient-primary text-primary-foreground shadow-lg"
+              ? `bg-gradient-to-r ${selectedCategoryData?.gradient || 'from-primary to-accent'} text-white shadow-lg shadow-primary/30`
               : "bg-muted text-muted-foreground"
           }`}
         >
           <Check className="w-5 h-5" />
           Add Habit
         </motion.button>
+
+        <div className="h-8" />
       </MobileContent>
     </MobileLayout>
   );

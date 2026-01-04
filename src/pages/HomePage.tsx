@@ -8,7 +8,7 @@ import { RemindersCard } from "@/components/RemindersCard";
 import { CompletedToday } from "@/components/CompletedToday";
 import { BottomNav } from "@/components/BottomNav";
 import { FloatingActionButton } from "@/components/FloatingActionButton";
-import { Bell } from "lucide-react";
+import { Bell, Sparkles } from "lucide-react";
 
 interface Habit {
   id: string;
@@ -16,6 +16,7 @@ interface Habit {
   icon: string;
   category: "personal" | "professional" | "fitness" | "financial";
   completed: boolean;
+  note?: string;
 }
 
 const defaultHabits: Habit[] = [
@@ -28,9 +29,9 @@ const defaultHabits: Habit[] = [
 
 const categoryColors: Record<string, string> = {
   fitness: "hsl(142, 71%, 45%)",
-  personal: "hsl(217, 91%, 60%)",
-  financial: "hsl(48, 96%, 53%)",
-  professional: "hsl(263, 70%, 76%)",
+  personal: "hsl(220, 100%, 60%)",
+  financial: "hsl(38, 92%, 50%)",
+  professional: "hsl(263, 70%, 65%)",
 };
 
 function getGreeting() {
@@ -67,6 +68,12 @@ export default function HomePage() {
     localStorage.setItem("lifeflow_habits", JSON.stringify(habits));
   }, [habits]);
 
+  const handleToggleComplete = (id: string) => {
+    setHabits(prev => prev.map(h => 
+      h.id === id ? { ...h, completed: !h.completed } : h
+    ));
+  };
+
   // Calculate progress for each category
   const calculateProgress = (category: string) => {
     const categoryHabits = habits.filter((h) => h.category === category);
@@ -80,13 +87,14 @@ export default function HomePage() {
   const financeProgress = calculateProgress("financial") || 75;
   const focusProgress = calculateProgress("professional") || 50;
 
-  // Convert habits for progress card
+  // Convert habits for progress card (only incomplete ones shown in main list)
   const habitProgressData = habits.map((h) => ({
     id: h.id,
     title: h.title,
     icon: h.icon,
     progress: h.completed ? 100 : Math.floor(Math.random() * 60) + 20,
     color: categoryColors[h.category],
+    completed: h.completed,
   }));
 
   // Completed items
@@ -101,28 +109,34 @@ export default function HomePage() {
 
   return (
     <MobileLayout>
-      {/* Custom Header */}
+      {/* Custom Header with gradient accent */}
       <motion.header
         initial={{ opacity: 0, y: -20 }}
         animate={{ opacity: 1, y: 0 }}
-        className="px-4 pt-safe-top pb-3 flex items-start justify-between"
+        className="px-4 pt-safe-top pb-3 flex items-start justify-between relative"
       >
-        <div>
-          <h1 className="text-[22px] font-semibold text-foreground leading-tight">
-            {getGreeting()}, {userName}
-          </h1>
+        {/* Background glow */}
+        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-96 h-32 bg-gradient-to-b from-primary/20 to-transparent blur-3xl pointer-events-none" />
+        
+        <div className="relative">
+          <div className="flex items-center gap-2 mb-1">
+            <Sparkles className="w-5 h-5 text-primary" />
+            <h1 className="text-[22px] font-bold text-foreground leading-tight">
+              {getGreeting()}, {userName}
+            </h1>
+          </div>
           <p className="text-[15px] text-muted-foreground mt-0.5">
             {getMotivationalMessage()}
           </p>
         </div>
         <motion.button
-          className="relative w-10 h-10 rounded-full bg-card flex items-center justify-center shadow-[0_4px_12px_rgba(0,0,0,0.08)]"
+          className="relative w-11 h-11 rounded-full bg-gradient-to-br from-card to-muted flex items-center justify-center shadow-[0_4px_16px_rgba(0,0,0,0.2)] border border-border/50"
           whileTap={{ scale: 0.95 }}
         >
-          <Bell className="w-5 h-5 text-muted-foreground" />
+          <Bell className="w-5 h-5 text-foreground" />
           {hasNotifications && (
             <motion.div
-              className="absolute top-2 right-2 w-2.5 h-2.5 rounded-full bg-[hsl(var(--stats-calories))]"
+              className="absolute top-2 right-2 w-3 h-3 rounded-full bg-gradient-to-r from-[hsl(var(--warning))] to-[hsl(var(--destructive))]"
               animate={{ scale: [1, 1.2, 1] }}
               transition={{ duration: 2, repeat: Infinity, repeatDelay: 6 }}
             />
@@ -151,7 +165,10 @@ export default function HomePage() {
         <FitnessStatsBar />
 
         {/* Today's Habits */}
-        <HabitProgressCard habits={habitProgressData} />
+        <HabitProgressCard 
+          habits={habitProgressData} 
+          onToggleComplete={handleToggleComplete}
+        />
 
         {/* Reminders */}
         <RemindersCard />
