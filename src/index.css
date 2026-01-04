@@ -62,15 +62,23 @@
     --gradient-warm: linear-gradient(135deg, hsl(25 60% 70%) 0%, hsl(45 86% 62%) 100%);
 
     /* Life Ring colors */
-    --ring-habits: 220 80% 65%;
-    --ring-fitness: 123 35% 62%;
-    --ring-finance: 45 86% 62%;
-    --ring-focus: 168 45% 69%;
+    --ring-habits: 217 91% 60%;
+    --ring-fitness: 142 71% 45%;
+    --ring-finance: 48 96% 53%;
+    --ring-focus: 263 70% 76%;
 
     /* Fitness Action Colors */
     --fitness: 220 80% 65%;
     --fitness-workout: 223 100% 66%;
     --fitness-weight: 243 87% 76%;
+
+    /* Stats colors */
+    --stats-calories: 25 95% 53%;
+    --stats-active: 217 91% 60%;
+    --stats-steps: 142 71% 45%;
+
+    /* Reminder colors */
+    --reminder-bg: 48 96% 89%;
 
     /* Shadows */
     --shadow-soft: 0 4px 20px -4px hsl(220 20% 18% / 0.08);
