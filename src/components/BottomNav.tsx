@@ -1,13 +1,13 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
-import { Home, Activity, Wallet, Smartphone, MoreHorizontal } from "lucide-react";
+import { Home, Activity, BarChart3, Smartphone, MoreHorizontal } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { FitnessActionSheet } from "./FitnessActionSheet";
 
 const navItems = [
   { path: "/", icon: Home, label: "Today", action: "navigate" },
   { path: "/fitness", icon: Activity, label: "Fitness", action: "sheet" },
-  { path: "/finance", icon: Wallet, label: "Finance", action: "navigate" },
+  { path: "/insights", icon: BarChart3, label: "Insight", action: "navigate" },
   { path: "/screen-time", icon: Smartphone, label: "Focus", action: "navigate" },
   { path: "/more", icon: MoreHorizontal, label: "More", action: "navigate" },
 ];
