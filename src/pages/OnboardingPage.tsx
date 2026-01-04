@@ -6,9 +6,12 @@ import {
   Dumbbell, Brain, Briefcase, Scale, Heart, 
   Zap, Clock, Moon, Target, Smartphone,
   Focus, Calendar, TrendingUp, BookOpen,
-  Flame, RefreshCw, Building2, Lightbulb
+  Flame, RefreshCw, Building2, Lightbulb,
+  Mail, Loader2
 } from "lucide-react";
 import { MobileLayout } from "@/components/ui/mobile-layout";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
 
 // Types
 type FocusArea = "fitness" | "personal" | "professional";
@@ -34,11 +37,44 @@ interface OnboardingState {
   commitment: Commitment | null;
 }
 
-const TOTAL_STEPS = 12;
+const TOTAL_STEPS = 13;
+
+// Enhanced page transition variants
+const pageVariants = {
+  initial: (direction: number) => ({
+    x: direction > 0 ? 100 : -100,
+    opacity: 0,
+    scale: 0.95,
+  }),
+  animate: {
+    x: 0,
+    opacity: 1,
+    scale: 1,
+    transition: {
+      type: "spring" as const,
+      stiffness: 300,
+      damping: 30,
+      opacity: { duration: 0.2 },
+    },
+  },
+  exit: (direction: number) => ({
+    x: direction > 0 ? -100 : 100,
+    opacity: 0,
+    scale: 0.95,
+    transition: {
+      type: "spring" as const,
+      stiffness: 300,
+      damping: 30,
+      opacity: { duration: 0.2 },
+    },
+  }),
+};
 
 export default function OnboardingPage() {
   const navigate = useNavigate();
   const [step, setStep] = useState(1);
+  const [direction, setDirection] = useState(1);
+  const [isLoading, setIsLoading] = useState(false);
   const [state, setState] = useState<OnboardingState>({
     focusAreas: [],
     fitnessGoal: null,
@@ -57,7 +93,7 @@ export default function OnboardingPage() {
 
   const canProceed = (): boolean => {
     switch (step) {
-      case 1: return true; // Welcome, always can proceed
+      case 1: return true;
       case 2: return state.focusAreas.length > 0 && state.focusAreas.length <= 3;
       case 3: return state.fitnessGoal !== null;
       case 4: return state.height.value > 0;
@@ -68,70 +104,120 @@ export default function OnboardingPage() {
       case 9: return state.timeCommitment !== null;
       case 10: return state.personalHabits.length > 0 || state.professionalHabits.length > 0;
       case 11: return state.commitment !== null;
-      case 12: return true; // Encouragement screen
+      case 12: return true;
+      case 13: return true;
       default: return false;
+    }
+  };
+
+  const saveProfileToDatabase = async (userId: string) => {
+    const { error } = await supabase.from("profiles").insert({
+      user_id: userId,
+      focus_areas: state.focusAreas,
+      fitness_goal: state.fitnessGoal,
+      height_value: state.height.value,
+      height_unit: state.height.unit,
+      current_weight_value: state.currentWeight.value,
+      current_weight_unit: state.currentWeight.unit,
+      target_weight_value: state.targetWeight.value,
+      target_weight_unit: state.targetWeight.unit,
+      activity_level: state.activityLevel,
+      experience: state.experience,
+      time_commitment: state.timeCommitment,
+      personal_habits: state.personalHabits,
+      professional_habits: state.professionalHabits,
+      commitment: state.commitment,
+    });
+
+    if (error) {
+      console.error("Error saving profile:", error);
+      throw error;
     }
   };
 
   const handleNext = () => {
     if (step < TOTAL_STEPS) {
+      setDirection(1);
       setStep(step + 1);
-    } else {
-      // Save and complete onboarding
-      localStorage.setItem("lifeflow_preferences", JSON.stringify(state));
-      localStorage.setItem("lifeflow_onboarded", "true");
-      navigate("/");
     }
   };
 
   const handleBack = () => {
     if (step > 1) {
+      setDirection(-1);
       setStep(step - 1);
     } else {
       navigate("/welcome");
     }
   };
 
+  const handleAuthComplete = async (userId: string) => {
+    setIsLoading(true);
+    try {
+      await saveProfileToDatabase(userId);
+      localStorage.setItem("lifeflow_preferences", JSON.stringify(state));
+      localStorage.setItem("lifeflow_onboarded", "true");
+      toast.success("Welcome to LifeFlow!");
+      navigate("/");
+    } catch (error) {
+      toast.error("Failed to save profile. Please try again.");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  // Hide header on account step
+  const showHeader = step !== 13;
+
   return (
     <MobileLayout>
       <div className="min-h-screen flex flex-col bg-background">
         {/* Header with progress */}
-        <div className="px-6 pt-6 pb-4">
-          <div className="flex items-center justify-between mb-4">
-            <button
-              onClick={handleBack}
-              className="w-10 h-10 rounded-full bg-muted/50 flex items-center justify-center hover:bg-muted transition-colors"
-            >
-              <ArrowLeft className="w-5 h-5 text-muted-foreground" />
-            </button>
-            
-            <span className="text-sm text-muted-foreground font-medium">
-              {step} of {TOTAL_STEPS}
-            </span>
+        {showHeader && (
+          <motion.div 
+            initial={{ opacity: 0, y: -20 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="px-6 pt-6 pb-4"
+          >
+            <div className="flex items-center justify-between mb-4">
+              <motion.button
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.95 }}
+                onClick={handleBack}
+                className="w-10 h-10 rounded-full bg-muted/50 flex items-center justify-center hover:bg-muted transition-colors"
+              >
+                <ArrowLeft className="w-5 h-5 text-muted-foreground" />
+              </motion.button>
+              
+              <span className="text-sm text-muted-foreground font-medium">
+                {step} of {TOTAL_STEPS}
+              </span>
 
-            <div className="w-10" />
-          </div>
-          
-          {/* Progress bar */}
-          <div className="h-1.5 bg-muted rounded-full overflow-hidden">
-            <motion.div
-              className="h-full gradient-primary rounded-full"
-              initial={{ width: 0 }}
-              animate={{ width: `${progress}%` }}
-              transition={{ duration: 0.3 }}
-            />
-          </div>
-        </div>
+              <div className="w-10" />
+            </div>
+            
+            {/* Progress bar */}
+            <div className="h-1.5 bg-muted rounded-full overflow-hidden">
+              <motion.div
+                className="h-full gradient-primary rounded-full"
+                initial={{ width: 0 }}
+                animate={{ width: `${progress}%` }}
+                transition={{ type: "spring", stiffness: 100, damping: 20 }}
+              />
+            </div>
+          </motion.div>
+        )}
 
         {/* Content */}
         <div className="flex-1 overflow-y-auto">
-          <AnimatePresence mode="wait">
+          <AnimatePresence mode="wait" custom={direction}>
             <motion.div
               key={step}
-              initial={{ opacity: 0, x: 20 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: -20 }}
-              transition={{ duration: 0.3 }}
+              custom={direction}
+              variants={pageVariants}
+              initial="initial"
+              animate="animate"
+              exit="exit"
               className="px-6 pb-32"
             >
               {step === 1 && <WelcomeVisionStep />}
@@ -146,28 +232,278 @@ export default function OnboardingPage() {
               {step === 10 && <HabitFocusStep state={state} setState={setState} />}
               {step === 11 && <CommitmentStep state={state} setState={setState} />}
               {step === 12 && <EncouragementStep />}
+              {step === 13 && (
+                <AccountCreationStep 
+                  onAuthComplete={handleAuthComplete} 
+                  isLoading={isLoading}
+                  onBack={handleBack}
+                />
+              )}
             </motion.div>
           </AnimatePresence>
         </div>
 
-        {/* Fixed CTA */}
-        <div className="fixed bottom-0 left-0 right-0 p-6 bg-gradient-to-t from-background via-background to-transparent">
-          <motion.button
-            whileTap={{ scale: 0.98 }}
-            onClick={handleNext}
-            disabled={!canProceed()}
-            className={`w-full py-4 px-6 rounded-2xl text-lg font-semibold flex items-center justify-center gap-2 transition-all duration-300 ${
-              canProceed()
-                ? "gradient-primary text-primary-foreground shadow-lg"
-                : "bg-muted text-muted-foreground"
-            }`}
-          >
-            {step === 12 ? "Start My First Habit" : step === 1 ? "Let's Begin" : "Continue"}
-            <ArrowRight className="w-5 h-5" />
-          </motion.button>
-        </div>
+        {/* Fixed CTA - hide on account step */}
+        {step !== 13 && (
+          <div className="fixed bottom-0 left-0 right-0 p-6 bg-gradient-to-t from-background via-background to-transparent">
+            <motion.button
+              whileHover={{ scale: 1.02 }}
+              whileTap={{ scale: 0.98 }}
+              onClick={handleNext}
+              disabled={!canProceed()}
+              className={`w-full py-4 px-6 rounded-2xl text-lg font-semibold flex items-center justify-center gap-2 transition-all duration-300 ${
+                canProceed()
+                  ? "gradient-primary text-primary-foreground shadow-lg"
+                  : "bg-muted text-muted-foreground"
+              }`}
+            >
+              {step === 12 ? "Create Account" : step === 1 ? "Let's Begin" : "Continue"}
+              <ArrowRight className="w-5 h-5" />
+            </motion.button>
+          </div>
+        )}
       </div>
     </MobileLayout>
+  );
+}
+
+// Account Creation Step with Social Login
+function AccountCreationStep({ 
+  onAuthComplete, 
+  isLoading,
+  onBack
+}: { 
+  onAuthComplete: (userId: string) => void;
+  isLoading: boolean;
+  onBack: () => void;
+}) {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [isSigningUp, setIsSigningUp] = useState(false);
+  const [authMode, setAuthMode] = useState<"signup" | "login">("signup");
+
+  const handleGoogleSignIn = async () => {
+    setIsSigningUp(true);
+    try {
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: {
+          redirectTo: `${window.location.origin}/`,
+        },
+      });
+      if (error) throw error;
+    } catch (error: any) {
+      toast.error(error.message || "Failed to sign in with Google");
+      setIsSigningUp(false);
+    }
+  };
+
+  const handleEmailAuth = async () => {
+    if (!email || !password) {
+      toast.error("Please enter email and password");
+      return;
+    }
+
+    if (password.length < 6) {
+      toast.error("Password must be at least 6 characters");
+      return;
+    }
+
+    setIsSigningUp(true);
+    try {
+      if (authMode === "signup") {
+        const { data, error } = await supabase.auth.signUp({
+          email,
+          password,
+          options: {
+            emailRedirectTo: `${window.location.origin}/`,
+          },
+        });
+        if (error) throw error;
+        if (data.user) {
+          onAuthComplete(data.user.id);
+        }
+      } else {
+        const { data, error } = await supabase.auth.signInWithPassword({
+          email,
+          password,
+        });
+        if (error) throw error;
+        if (data.user) {
+          onAuthComplete(data.user.id);
+        }
+      }
+    } catch (error: any) {
+      if (error.message.includes("already registered")) {
+        toast.error("Email already registered. Try logging in instead.");
+        setAuthMode("login");
+      } else {
+        toast.error(error.message || "Authentication failed");
+      }
+      setIsSigningUp(false);
+    }
+  };
+
+  return (
+    <div className="pt-6 min-h-screen">
+      {/* Back button */}
+      <motion.button
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        whileTap={{ scale: 0.95 }}
+        onClick={onBack}
+        className="w-10 h-10 rounded-full bg-muted/50 flex items-center justify-center hover:bg-muted transition-colors mb-6"
+      >
+        <ArrowLeft className="w-5 h-5 text-muted-foreground" />
+      </motion.button>
+
+      <motion.div
+        initial={{ scale: 0.9, opacity: 0 }}
+        animate={{ scale: 1, opacity: 1 }}
+        transition={{ delay: 0.1 }}
+        className="w-20 h-20 mx-auto mb-6 rounded-2xl gradient-primary flex items-center justify-center shadow-lg"
+      >
+        <Sparkles className="w-10 h-10 text-primary-foreground" />
+      </motion.div>
+
+      <motion.h1
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.2 }}
+        className="text-2xl font-bold text-foreground text-center mb-2"
+      >
+        {authMode === "signup" ? "Create Your Account" : "Welcome Back"}
+      </motion.h1>
+      
+      <motion.p
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.3 }}
+        className="text-muted-foreground text-center mb-8"
+      >
+        {authMode === "signup" 
+          ? "Save your progress and sync across devices" 
+          : "Sign in to continue your journey"}
+      </motion.p>
+
+      {/* Social Login Buttons */}
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.4 }}
+        className="space-y-3 mb-6"
+      >
+        <motion.button
+          whileHover={{ scale: 1.02 }}
+          whileTap={{ scale: 0.98 }}
+          onClick={handleGoogleSignIn}
+          disabled={isSigningUp || isLoading}
+          className="w-full py-4 px-6 rounded-2xl glass-card border-2 border-transparent hover:border-border flex items-center justify-center gap-3 transition-all"
+        >
+          <svg className="w-5 h-5" viewBox="0 0 24 24">
+            <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+            <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+            <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
+            <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+          </svg>
+          <span className="font-medium text-foreground">Continue with Google</span>
+        </motion.button>
+
+        {/* Note about other providers */}
+        <p className="text-xs text-center text-muted-foreground">
+          Apple & Facebook coming soon
+        </p>
+      </motion.div>
+
+      {/* Divider */}
+      <motion.div
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ delay: 0.5 }}
+        className="flex items-center gap-4 mb-6"
+      >
+        <div className="flex-1 h-px bg-border" />
+        <span className="text-sm text-muted-foreground">or</span>
+        <div className="flex-1 h-px bg-border" />
+      </motion.div>
+
+      {/* Email Form */}
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.6 }}
+        className="space-y-4"
+      >
+        <div>
+          <input
+            type="email"
+            placeholder="Email address"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            className="w-full px-4 py-4 rounded-2xl glass-card border-2 border-transparent focus:border-primary focus:outline-none text-foreground placeholder:text-muted-foreground transition-all"
+          />
+        </div>
+        
+        <div>
+          <input
+            type="password"
+            placeholder="Password (min 6 characters)"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            className="w-full px-4 py-4 rounded-2xl glass-card border-2 border-transparent focus:border-primary focus:outline-none text-foreground placeholder:text-muted-foreground transition-all"
+          />
+        </div>
+
+        <motion.button
+          whileHover={{ scale: 1.02 }}
+          whileTap={{ scale: 0.98 }}
+          onClick={handleEmailAuth}
+          disabled={isSigningUp || isLoading || !email || !password}
+          className={`w-full py-4 px-6 rounded-2xl text-lg font-semibold flex items-center justify-center gap-2 transition-all ${
+            !isSigningUp && !isLoading && email && password
+              ? "gradient-primary text-primary-foreground shadow-lg"
+              : "bg-muted text-muted-foreground"
+          }`}
+        >
+          {(isSigningUp || isLoading) ? (
+            <>
+              <Loader2 className="w-5 h-5 animate-spin" />
+              <span>Please wait...</span>
+            </>
+          ) : (
+            <>
+              <Mail className="w-5 h-5" />
+              <span>{authMode === "signup" ? "Sign Up with Email" : "Sign In"}</span>
+            </>
+          )}
+        </motion.button>
+
+        {/* Toggle auth mode */}
+        <p className="text-center text-sm text-muted-foreground pt-2">
+          {authMode === "signup" ? (
+            <>
+              Already have an account?{" "}
+              <button 
+                onClick={() => setAuthMode("login")} 
+                className="text-primary font-medium hover:underline"
+              >
+                Sign in
+              </button>
+            </>
+          ) : (
+            <>
+              Don't have an account?{" "}
+              <button 
+                onClick={() => setAuthMode("signup")} 
+                className="text-primary font-medium hover:underline"
+              >
+                Sign up
+              </button>
+            </>
+          )}
+        </p>
+      </motion.div>
+    </div>
   );
 }
 
@@ -178,18 +514,28 @@ function WelcomeVisionStep() {
       <motion.div
         initial={{ scale: 0.8, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
-        transition={{ delay: 0.2 }}
+        transition={{ delay: 0.2, type: "spring", stiffness: 200 }}
         className="w-24 h-24 mx-auto mb-8 rounded-3xl gradient-primary flex items-center justify-center shadow-xl"
       >
         <Sparkles className="w-12 h-12 text-primary-foreground" />
       </motion.div>
       
-      <h1 className="text-3xl font-bold text-foreground mb-4">
+      <motion.h1
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.3 }}
+        className="text-3xl font-bold text-foreground mb-4"
+      >
         Welcome to LifeFlow
-      </h1>
-      <p className="text-lg text-muted-foreground leading-relaxed max-w-sm mx-auto">
+      </motion.h1>
+      <motion.p
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.4 }}
+        className="text-lg text-muted-foreground leading-relaxed max-w-sm mx-auto"
+      >
         Let's personalize your experience. This will help us create a plan that fits your life perfectly.
-      </p>
+      </motion.p>
       
       <div className="mt-10 space-y-3">
         {[
@@ -201,7 +547,7 @@ function WelcomeVisionStep() {
             key={text}
             initial={{ opacity: 0, x: -20 }}
             animate={{ opacity: 1, x: 0 }}
-            transition={{ delay: 0.4 + i * 0.1 }}
+            transition={{ delay: 0.5 + i * 0.1 }}
             className="flex items-center gap-3 justify-center text-muted-foreground"
           >
             <Icon className="w-5 h-5 text-primary" />
@@ -231,22 +577,39 @@ function FocusSelectionStep({ state, setState }: { state: OnboardingState; setSt
 
   return (
     <div className="pt-6">
-      <h1 className="text-2xl font-bold text-foreground mb-2">
+      <motion.h1 
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="text-2xl font-bold text-foreground mb-2"
+      >
         What do you want to improve most right now?
-      </h1>
-      <p className="text-muted-foreground mb-8">Select up to 3 areas</p>
+      </motion.h1>
+      <motion.p 
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.1 }}
+        className="text-muted-foreground mb-8"
+      >
+        Select up to 3 areas
+      </motion.p>
       
       <div className="space-y-3">
-        {options.map(({ id, icon: Icon, label, color }) => {
+        {options.map(({ id, icon: Icon, label, color }, i) => {
           const isSelected = state.focusAreas.includes(id);
           return (
-            <SelectableCard
+            <motion.div
               key={id}
-              isSelected={isSelected}
-              onSelect={() => toggle(id)}
-              icon={<Icon className={`w-6 h-6 ${isSelected ? color : "text-muted-foreground"}`} />}
-              label={label}
-            />
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.15 + i * 0.05 }}
+            >
+              <SelectableCard
+                isSelected={isSelected}
+                onSelect={() => toggle(id)}
+                icon={<Icon className={`w-6 h-6 ${isSelected ? color : "text-muted-foreground"}`} />}
+                label={label}
+              />
+            </motion.div>
           );
         })}
       </div>
@@ -265,20 +628,37 @@ function FitnessGoalStep({ state, setState }: { state: OnboardingState; setState
 
   return (
     <div className="pt-6">
-      <h1 className="text-2xl font-bold text-foreground mb-2">
+      <motion.h1 
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="text-2xl font-bold text-foreground mb-2"
+      >
         What is your main fitness goal?
-      </h1>
-      <p className="text-muted-foreground mb-8">Choose one primary goal</p>
+      </motion.h1>
+      <motion.p 
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.1 }}
+        className="text-muted-foreground mb-8"
+      >
+        Choose one primary goal
+      </motion.p>
       
       <div className="space-y-3">
-        {options.map(({ id, icon: Icon, label }) => (
-          <SelectableCard
+        {options.map(({ id, icon: Icon, label }, i) => (
+          <motion.div
             key={id}
-            isSelected={state.fitnessGoal === id}
-            onSelect={() => setState(prev => ({ ...prev, fitnessGoal: id }))}
-            icon={<Icon className={`w-6 h-6 ${state.fitnessGoal === id ? "text-primary" : "text-muted-foreground"}`} />}
-            label={label}
-          />
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.15 + i * 0.05 }}
+          >
+            <SelectableCard
+              isSelected={state.fitnessGoal === id}
+              onSelect={() => setState(prev => ({ ...prev, fitnessGoal: id }))}
+              icon={<Icon className={`w-6 h-6 ${state.fitnessGoal === id ? "text-primary" : "text-muted-foreground"}`} />}
+              label={label}
+            />
+          </motion.div>
         ))}
       </div>
     </div>
@@ -288,21 +668,38 @@ function FitnessGoalStep({ state, setState }: { state: OnboardingState; setState
 function HeightStep({ state, setState }: { state: OnboardingState; setState: React.Dispatch<React.SetStateAction<OnboardingState>> }) {
   return (
     <div className="pt-6">
-      <h1 className="text-2xl font-bold text-foreground mb-2">
+      <motion.h1 
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="text-2xl font-bold text-foreground mb-2"
+      >
         How tall are you?
-      </h1>
-      <p className="text-muted-foreground mb-8">This helps personalize your plan</p>
+      </motion.h1>
+      <motion.p 
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.1 }}
+        className="text-muted-foreground mb-8"
+      >
+        This helps personalize your plan
+      </motion.p>
       
-      <NumberInputCard
-        value={state.height.value}
-        onChange={(v) => setState(prev => ({ ...prev, height: { ...prev.height, value: v } }))}
-        unit={state.height.unit}
-        onUnitChange={(u) => setState(prev => ({ ...prev, height: { ...prev.height, unit: u as "cm" | "ft" } }))}
-        units={["cm", "ft"]}
-        min={100}
-        max={250}
-        step={1}
-      />
+      <motion.div
+        initial={{ opacity: 0, scale: 0.95 }}
+        animate={{ opacity: 1, scale: 1 }}
+        transition={{ delay: 0.2 }}
+      >
+        <NumberInputCard
+          value={state.height.value}
+          onChange={(v) => setState(prev => ({ ...prev, height: { ...prev.height, value: v } }))}
+          unit={state.height.unit}
+          onUnitChange={(u) => setState(prev => ({ ...prev, height: { ...prev.height, unit: u as "cm" | "ft" } }))}
+          units={["cm", "ft"]}
+          min={100}
+          max={250}
+          step={1}
+        />
+      </motion.div>
     </div>
   );
 }
@@ -310,21 +707,38 @@ function HeightStep({ state, setState }: { state: OnboardingState; setState: Rea
 function CurrentWeightStep({ state, setState }: { state: OnboardingState; setState: React.Dispatch<React.SetStateAction<OnboardingState>> }) {
   return (
     <div className="pt-6">
-      <h1 className="text-2xl font-bold text-foreground mb-2">
+      <motion.h1 
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="text-2xl font-bold text-foreground mb-2"
+      >
         What's your current weight?
-      </h1>
-      <p className="text-muted-foreground mb-8">We'll use this to track your progress</p>
+      </motion.h1>
+      <motion.p 
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.1 }}
+        className="text-muted-foreground mb-8"
+      >
+        We'll use this to track your progress
+      </motion.p>
       
-      <NumberInputCard
-        value={state.currentWeight.value}
-        onChange={(v) => setState(prev => ({ ...prev, currentWeight: { ...prev.currentWeight, value: v } }))}
-        unit={state.currentWeight.unit}
-        onUnitChange={(u) => setState(prev => ({ ...prev, currentWeight: { ...prev.currentWeight, unit: u as "kg" | "lb" } }))}
-        units={["kg", "lb"]}
-        min={30}
-        max={300}
-        step={0.5}
-      />
+      <motion.div
+        initial={{ opacity: 0, scale: 0.95 }}
+        animate={{ opacity: 1, scale: 1 }}
+        transition={{ delay: 0.2 }}
+      >
+        <NumberInputCard
+          value={state.currentWeight.value}
+          onChange={(v) => setState(prev => ({ ...prev, currentWeight: { ...prev.currentWeight, value: v } }))}
+          unit={state.currentWeight.unit}
+          onUnitChange={(u) => setState(prev => ({ ...prev, currentWeight: { ...prev.currentWeight, unit: u as "kg" | "lb" } }))}
+          units={["kg", "lb"]}
+          min={30}
+          max={300}
+          step={0.5}
+        />
+      </motion.div>
     </div>
   );
 }
@@ -332,23 +746,38 @@ function CurrentWeightStep({ state, setState }: { state: OnboardingState; setSta
 function TargetWeightStep({ state, setState }: { state: OnboardingState; setState: React.Dispatch<React.SetStateAction<OnboardingState>> }) {
   return (
     <div className="pt-6">
-      <h1 className="text-2xl font-bold text-foreground mb-2">
+      <motion.h1 
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="text-2xl font-bold text-foreground mb-2"
+      >
         What's your target weight?
-      </h1>
-      <p className="text-muted-foreground mb-8">
+      </motion.h1>
+      <motion.p 
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.1 }}
+        className="text-muted-foreground mb-8"
+      >
         This helps us personalize your plan—not judge progress.
-      </p>
+      </motion.p>
       
-      <NumberInputCard
-        value={state.targetWeight.value}
-        onChange={(v) => setState(prev => ({ ...prev, targetWeight: { ...prev.targetWeight, value: v } }))}
-        unit={state.targetWeight.unit}
-        onUnitChange={(u) => setState(prev => ({ ...prev, targetWeight: { ...prev.targetWeight, unit: u as "kg" | "lb" } }))}
-        units={["kg", "lb"]}
-        min={30}
-        max={300}
-        step={0.5}
-      />
+      <motion.div
+        initial={{ opacity: 0, scale: 0.95 }}
+        animate={{ opacity: 1, scale: 1 }}
+        transition={{ delay: 0.2 }}
+      >
+        <NumberInputCard
+          value={state.targetWeight.value}
+          onChange={(v) => setState(prev => ({ ...prev, targetWeight: { ...prev.targetWeight, value: v } }))}
+          unit={state.targetWeight.unit}
+          onUnitChange={(u) => setState(prev => ({ ...prev, targetWeight: { ...prev.targetWeight, unit: u as "kg" | "lb" } }))}
+          units={["kg", "lb"]}
+          min={30}
+          max={300}
+          step={0.5}
+        />
+      </motion.div>
     </div>
   );
 }
@@ -363,20 +792,37 @@ function ActivityLevelStep({ state, setState }: { state: OnboardingState; setSta
 
   return (
     <div className="pt-6">
-      <h1 className="text-2xl font-bold text-foreground mb-2">
+      <motion.h1 
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="text-2xl font-bold text-foreground mb-2"
+      >
         How active are you on a typical day?
-      </h1>
-      <p className="text-muted-foreground mb-8">Be honest—we'll adjust as you grow</p>
+      </motion.h1>
+      <motion.p 
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.1 }}
+        className="text-muted-foreground mb-8"
+      >
+        Be honest—we'll adjust as you grow
+      </motion.p>
       
       <div className="space-y-3">
-        {options.map(({ id, label, desc }) => (
-          <SelectableCard
+        {options.map(({ id, label, desc }, i) => (
+          <motion.div
             key={id}
-            isSelected={state.activityLevel === id}
-            onSelect={() => setState(prev => ({ ...prev, activityLevel: id }))}
-            label={label}
-            description={desc}
-          />
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.15 + i * 0.05 }}
+          >
+            <SelectableCard
+              isSelected={state.activityLevel === id}
+              onSelect={() => setState(prev => ({ ...prev, activityLevel: id }))}
+              label={label}
+              description={desc}
+            />
+          </motion.div>
         ))}
       </div>
     </div>
@@ -393,21 +839,38 @@ function ExperienceStep({ state, setState }: { state: OnboardingState; setState:
 
   return (
     <div className="pt-6">
-      <h1 className="text-2xl font-bold text-foreground mb-2">
+      <motion.h1 
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="text-2xl font-bold text-foreground mb-2"
+      >
         Which best describes you?
-      </h1>
-      <p className="text-muted-foreground mb-8">There's no wrong answer</p>
+      </motion.h1>
+      <motion.p 
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.1 }}
+        className="text-muted-foreground mb-8"
+      >
+        There's no wrong answer
+      </motion.p>
       
       <div className="space-y-3">
-        {options.map(({ id, icon: Icon, label, desc }) => (
-          <SelectableCard
+        {options.map(({ id, icon: Icon, label, desc }, i) => (
+          <motion.div
             key={id}
-            isSelected={state.experience === id}
-            onSelect={() => setState(prev => ({ ...prev, experience: id }))}
-            icon={<Icon className={`w-6 h-6 ${state.experience === id ? "text-primary" : "text-muted-foreground"}`} />}
-            label={label}
-            description={desc}
-          />
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.15 + i * 0.05 }}
+          >
+            <SelectableCard
+              isSelected={state.experience === id}
+              onSelect={() => setState(prev => ({ ...prev, experience: id }))}
+              icon={<Icon className={`w-6 h-6 ${state.experience === id ? "text-primary" : "text-muted-foreground"}`} />}
+              label={label}
+              description={desc}
+            />
+          </motion.div>
         ))}
       </div>
     </div>
@@ -424,17 +887,30 @@ function TimeCommitmentStep({ state, setState }: { state: OnboardingState; setSt
 
   return (
     <div className="pt-6">
-      <h1 className="text-2xl font-bold text-foreground mb-2">
+      <motion.h1 
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="text-2xl font-bold text-foreground mb-2"
+      >
         How much time can you realistically commit each day?
-      </h1>
-      <p className="text-muted-foreground mb-8">
+      </motion.h1>
+      <motion.p 
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.1 }}
+        className="text-muted-foreground mb-8"
+      >
         Small actions done daily beat perfect plans.
-      </p>
+      </motion.p>
       
       <div className="grid grid-cols-2 gap-3">
-        {options.map(({ id, label, icon: Icon }) => (
+        {options.map(({ id, label, icon: Icon }, i) => (
           <motion.button
             key={id}
+            initial={{ opacity: 0, scale: 0.9 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ delay: 0.15 + i * 0.05 }}
+            whileHover={{ scale: 1.02 }}
             whileTap={{ scale: 0.98 }}
             onClick={() => setState(prev => ({ ...prev, timeCommitment: id }))}
             className={`p-5 rounded-2xl flex flex-col items-center gap-2 transition-all ${
@@ -489,13 +965,28 @@ function HabitFocusStep({ state, setState }: { state: OnboardingState; setState:
 
   return (
     <div className="pt-6">
-      <h1 className="text-2xl font-bold text-foreground mb-2">
+      <motion.h1 
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="text-2xl font-bold text-foreground mb-2"
+      >
         Which habits matter most to you?
-      </h1>
-      <p className="text-muted-foreground mb-6">Select all that apply</p>
+      </motion.h1>
+      <motion.p 
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.1 }}
+        className="text-muted-foreground mb-6"
+      >
+        Select all that apply
+      </motion.p>
       
       <div className="space-y-6">
-        <div>
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.2 }}
+        >
           <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-3">Personal</h3>
           <div className="grid grid-cols-2 gap-2">
             {personalOptions.map(({ id, icon: Icon, label }) => {
@@ -503,6 +994,7 @@ function HabitFocusStep({ state, setState }: { state: OnboardingState; setState:
               return (
                 <motion.button
                   key={id}
+                  whileHover={{ scale: 1.02 }}
                   whileTap={{ scale: 0.98 }}
                   onClick={() => togglePersonal(id)}
                   className={`p-3 rounded-xl flex items-center gap-2 transition-all ${
@@ -519,9 +1011,13 @@ function HabitFocusStep({ state, setState }: { state: OnboardingState; setState:
               );
             })}
           </div>
-        </div>
+        </motion.div>
 
-        <div>
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.3 }}
+        >
           <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-3">Professional</h3>
           <div className="grid grid-cols-2 gap-2">
             {professionalOptions.map(({ id, icon: Icon, label }) => {
@@ -529,6 +1025,7 @@ function HabitFocusStep({ state, setState }: { state: OnboardingState; setState:
               return (
                 <motion.button
                   key={id}
+                  whileHover={{ scale: 1.02 }}
                   whileTap={{ scale: 0.98 }}
                   onClick={() => toggleProfessional(id)}
                   className={`p-3 rounded-xl flex items-center gap-2 transition-all ${
@@ -545,7 +1042,7 @@ function HabitFocusStep({ state, setState }: { state: OnboardingState; setState:
               );
             })}
           </div>
-        </div>
+        </motion.div>
       </div>
     </div>
   );
@@ -557,20 +1054,35 @@ function CommitmentStep({ state, setState }: { state: OnboardingState; setState:
       <motion.div
         initial={{ scale: 0.8, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
+        transition={{ type: "spring", stiffness: 200 }}
         className="w-20 h-20 mx-auto mb-6 rounded-2xl bg-primary/10 flex items-center justify-center"
       >
         <Lightbulb className="w-10 h-10 text-primary" />
       </motion.div>
       
-      <h1 className="text-2xl font-bold text-foreground mb-2">
+      <motion.h1 
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.2 }}
+        className="text-2xl font-bold text-foreground mb-2"
+      >
         One final question...
-      </h1>
-      <p className="text-lg text-muted-foreground mb-8 leading-relaxed">
+      </motion.h1>
+      <motion.p 
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.3 }}
+        className="text-lg text-muted-foreground mb-8 leading-relaxed"
+      >
         Can you commit to showing up for yourself daily—even when motivation is low?
-      </p>
+      </motion.p>
       
       <div className="space-y-3">
         <motion.button
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.4 }}
+          whileHover={{ scale: 1.02 }}
           whileTap={{ scale: 0.98 }}
           onClick={() => setState(prev => ({ ...prev, commitment: "yes" }))}
           className={`w-full p-5 rounded-2xl flex items-center justify-center gap-3 transition-all ${
@@ -584,6 +1096,10 @@ function CommitmentStep({ state, setState }: { state: OnboardingState; setState:
         </motion.button>
         
         <motion.button
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.5 }}
+          whileHover={{ scale: 1.02 }}
           whileTap={{ scale: 0.98 }}
           onClick={() => setState(prev => ({ ...prev, commitment: "small" }))}
           className={`w-full p-5 rounded-2xl flex items-center justify-center gap-3 transition-all ${
@@ -607,7 +1123,7 @@ function EncouragementStep() {
       <motion.div
         initial={{ scale: 0 }}
         animate={{ scale: 1 }}
-        transition={{ type: "spring", damping: 15 }}
+        transition={{ type: "spring", damping: 15, stiffness: 200 }}
         className="w-28 h-28 mx-auto mb-8 rounded-full gradient-success flex items-center justify-center shadow-xl"
       >
         <Check className="w-14 h-14 text-white" />
@@ -632,8 +1148,8 @@ function EncouragementStep() {
       </motion.p>
       
       <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.6 }}
         className="glass-card rounded-2xl p-5 text-left"
       >
@@ -679,6 +1195,7 @@ function SelectableCard({
 }) {
   return (
     <motion.button
+      whileHover={{ scale: 1.02 }}
       whileTap={{ scale: 0.98 }}
       onClick={onSelect}
       className={`w-full p-4 rounded-2xl flex items-center gap-4 transition-all ${
@@ -737,8 +1254,10 @@ function NumberInputCard({
       {/* Unit toggle */}
       <div className="flex justify-center gap-2 mb-8">
         {units.map((u) => (
-          <button
+          <motion.button
             key={u}
+            whileHover={{ scale: 1.05 }}
+            whileTap={{ scale: 0.95 }}
             onClick={() => onUnitChange(u)}
             className={`px-4 py-2 rounded-full text-sm font-medium transition-all ${
               unit === u
@@ -747,13 +1266,20 @@ function NumberInputCard({
             }`}
           >
             {u}
-          </button>
+          </motion.button>
         ))}
       </div>
 
       {/* Value display */}
       <div className="text-center mb-8">
-        <span className="text-6xl font-bold text-foreground">{value}</span>
+        <motion.span 
+          key={value}
+          initial={{ scale: 1.1, opacity: 0 }}
+          animate={{ scale: 1, opacity: 1 }}
+          className="text-6xl font-bold text-foreground"
+        >
+          {value}
+        </motion.span>
         <span className="text-2xl text-muted-foreground ml-2">{unit}</span>
       </div>
 
@@ -770,18 +1296,22 @@ function NumberInputCard({
 
       {/* +/- buttons */}
       <div className="flex justify-center gap-4 mt-6">
-        <button
+        <motion.button
+          whileHover={{ scale: 1.1 }}
+          whileTap={{ scale: 0.9 }}
           onClick={() => onChange(Math.max(min, value - step))}
           className="w-14 h-14 rounded-full bg-muted flex items-center justify-center text-2xl text-muted-foreground hover:bg-muted/80 transition-colors"
         >
           −
-        </button>
-        <button
+        </motion.button>
+        <motion.button
+          whileHover={{ scale: 1.1 }}
+          whileTap={{ scale: 0.9 }}
           onClick={() => onChange(Math.min(max, value + step))}
           className="w-14 h-14 rounded-full bg-muted flex items-center justify-center text-2xl text-muted-foreground hover:bg-muted/80 transition-colors"
         >
           +
-        </button>
+        </motion.button>
       </div>
     </div>
   );
