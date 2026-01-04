@@ -1,5 +1,5 @@
 import { motion, AnimatePresence } from "framer-motion";
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { 
   ArrowLeft, ArrowRight, Check, Sparkles, 
@@ -7,7 +7,7 @@ import {
   Zap, Clock, Moon, Target, Smartphone,
   Focus, Calendar, TrendingUp, BookOpen,
   Flame, RefreshCw, Building2, Lightbulb,
-  Mail, Loader2
+  Mail, Loader2, Coffee, Battery, Compass
 } from "lucide-react";
 import { MobileLayout } from "@/components/ui/mobile-layout";
 import { supabase } from "@/integrations/supabase/client";
@@ -22,6 +22,8 @@ type TimeCommitment = "5min" | "10min" | "20min" | "flexible";
 type PersonalHabit = "sleep" | "morning" | "stress" | "screentime";
 type ProfessionalHabit = "focus" | "schedule" | "goals" | "skills";
 type Commitment = "yes" | "small";
+type WorkStyle = "structured" | "flexible" | "mixed";
+type EnergyPattern = "morning" | "afternoon" | "evening" | "variable";
 
 interface OnboardingState {
   focusAreas: FocusArea[];
@@ -35,9 +37,28 @@ interface OnboardingState {
   personalHabits: PersonalHabit[];
   professionalHabits: ProfessionalHabit[];
   commitment: Commitment | null;
+  workStyle: WorkStyle | null;
+  energyPattern: EnergyPattern | null;
 }
 
-const TOTAL_STEPS = 13;
+// Step types for dynamic flow
+type StepType = 
+  | "welcome"
+  | "focus"
+  | "fitnessGoal"
+  | "height"
+  | "currentWeight"
+  | "targetWeight"
+  | "activityLevel"
+  | "experience"
+  | "timeCommitment"
+  | "personalHabits"
+  | "professionalHabits"
+  | "workStyle"
+  | "energyPattern"
+  | "commitment"
+  | "encouragement"
+  | "account";
 
 // Enhanced page transition variants
 const pageVariants = {
@@ -72,7 +93,7 @@ const pageVariants = {
 
 export default function OnboardingPage() {
   const navigate = useNavigate();
-  const [step, setStep] = useState(1);
+  const [stepIndex, setStepIndex] = useState(0);
   const [direction, setDirection] = useState(1);
   const [isLoading, setIsLoading] = useState(false);
   const [state, setState] = useState<OnboardingState>({
@@ -87,25 +108,66 @@ export default function OnboardingPage() {
     personalHabits: [],
     professionalHabits: [],
     commitment: null,
+    workStyle: null,
+    energyPattern: null,
   });
 
-  const progress = (step / TOTAL_STEPS) * 100;
+  // Dynamically compute steps based on focus areas
+  const steps: StepType[] = useMemo(() => {
+    const baseSteps: StepType[] = ["welcome", "focus"];
+    
+    const hasFitness = state.focusAreas.includes("fitness");
+    const hasPersonal = state.focusAreas.includes("personal");
+    const hasProfessional = state.focusAreas.includes("professional");
+    
+    // If no selection yet, show minimal default flow
+    if (state.focusAreas.length === 0) {
+      return [...baseSteps, "experience", "timeCommitment", "commitment", "encouragement", "account"];
+    }
+    
+    // Fitness branch: include physical metrics
+    if (hasFitness) {
+      baseSteps.push("fitnessGoal", "height", "currentWeight", "targetWeight", "activityLevel");
+    }
+    
+    // Personal habits branch
+    if (hasPersonal) {
+      baseSteps.push("personalHabits");
+    }
+    
+    // Professional habits branch
+    if (hasProfessional) {
+      baseSteps.push("professionalHabits", "workStyle", "energyPattern");
+    }
+    
+    // Common ending steps
+    baseSteps.push("experience", "timeCommitment", "commitment", "encouragement", "account");
+    
+    return baseSteps;
+  }, [state.focusAreas]);
+
+  const currentStep = steps[stepIndex];
+  const totalSteps = steps.length;
+  const progress = ((stepIndex + 1) / totalSteps) * 100;
 
   const canProceed = (): boolean => {
-    switch (step) {
-      case 1: return true;
-      case 2: return state.focusAreas.length > 0 && state.focusAreas.length <= 3;
-      case 3: return state.fitnessGoal !== null;
-      case 4: return state.height.value > 0;
-      case 5: return state.currentWeight.value > 0;
-      case 6: return state.targetWeight.value > 0;
-      case 7: return state.activityLevel !== null;
-      case 8: return state.experience !== null;
-      case 9: return state.timeCommitment !== null;
-      case 10: return state.personalHabits.length > 0 || state.professionalHabits.length > 0;
-      case 11: return state.commitment !== null;
-      case 12: return true;
-      case 13: return true;
+    switch (currentStep) {
+      case "welcome": return true;
+      case "focus": return state.focusAreas.length > 0 && state.focusAreas.length <= 3;
+      case "fitnessGoal": return state.fitnessGoal !== null;
+      case "height": return state.height.value > 0;
+      case "currentWeight": return state.currentWeight.value > 0;
+      case "targetWeight": return state.targetWeight.value > 0;
+      case "activityLevel": return state.activityLevel !== null;
+      case "experience": return state.experience !== null;
+      case "timeCommitment": return state.timeCommitment !== null;
+      case "personalHabits": return state.personalHabits.length > 0;
+      case "professionalHabits": return state.professionalHabits.length > 0;
+      case "workStyle": return state.workStyle !== null;
+      case "energyPattern": return state.energyPattern !== null;
+      case "commitment": return state.commitment !== null;
+      case "encouragement": return true;
+      case "account": return true;
       default: return false;
     }
   };
@@ -115,12 +177,12 @@ export default function OnboardingPage() {
       user_id: userId,
       focus_areas: state.focusAreas,
       fitness_goal: state.fitnessGoal,
-      height_value: state.height.value,
-      height_unit: state.height.unit,
-      current_weight_value: state.currentWeight.value,
-      current_weight_unit: state.currentWeight.unit,
-      target_weight_value: state.targetWeight.value,
-      target_weight_unit: state.targetWeight.unit,
+      height_value: state.focusAreas.includes("fitness") ? state.height.value : null,
+      height_unit: state.focusAreas.includes("fitness") ? state.height.unit : null,
+      current_weight_value: state.focusAreas.includes("fitness") ? state.currentWeight.value : null,
+      current_weight_unit: state.focusAreas.includes("fitness") ? state.currentWeight.unit : null,
+      target_weight_value: state.focusAreas.includes("fitness") ? state.targetWeight.value : null,
+      target_weight_unit: state.focusAreas.includes("fitness") ? state.targetWeight.unit : null,
       activity_level: state.activityLevel,
       experience: state.experience,
       time_commitment: state.timeCommitment,
@@ -136,16 +198,16 @@ export default function OnboardingPage() {
   };
 
   const handleNext = () => {
-    if (step < TOTAL_STEPS) {
+    if (stepIndex < totalSteps - 1) {
       setDirection(1);
-      setStep(step + 1);
+      setStepIndex(stepIndex + 1);
     }
   };
 
   const handleBack = () => {
-    if (step > 1) {
+    if (stepIndex > 0) {
       setDirection(-1);
-      setStep(step - 1);
+      setStepIndex(stepIndex - 1);
     } else {
       navigate("/welcome");
     }
@@ -167,7 +229,58 @@ export default function OnboardingPage() {
   };
 
   // Hide header on account step
-  const showHeader = step !== 13;
+  const showHeader = currentStep !== "account";
+
+  const renderStep = () => {
+    switch (currentStep) {
+      case "welcome":
+        return <WelcomeVisionStep />;
+      case "focus":
+        return <FocusSelectionStep state={state} setState={setState} />;
+      case "fitnessGoal":
+        return <FitnessGoalStep state={state} setState={setState} />;
+      case "height":
+        return <HeightStep state={state} setState={setState} />;
+      case "currentWeight":
+        return <CurrentWeightStep state={state} setState={setState} />;
+      case "targetWeight":
+        return <TargetWeightStep state={state} setState={setState} />;
+      case "activityLevel":
+        return <ActivityLevelStep state={state} setState={setState} />;
+      case "experience":
+        return <ExperienceStep state={state} setState={setState} />;
+      case "timeCommitment":
+        return <TimeCommitmentStep state={state} setState={setState} />;
+      case "personalHabits":
+        return <PersonalHabitsStep state={state} setState={setState} />;
+      case "professionalHabits":
+        return <ProfessionalHabitsStep state={state} setState={setState} />;
+      case "workStyle":
+        return <WorkStyleStep state={state} setState={setState} />;
+      case "energyPattern":
+        return <EnergyPatternStep state={state} setState={setState} />;
+      case "commitment":
+        return <CommitmentStep state={state} setState={setState} />;
+      case "encouragement":
+        return <EncouragementStep state={state} />;
+      case "account":
+        return (
+          <AccountCreationStep 
+            onAuthComplete={handleAuthComplete} 
+            isLoading={isLoading}
+            onBack={handleBack}
+          />
+        );
+      default:
+        return null;
+    }
+  };
+
+  const getButtonText = () => {
+    if (currentStep === "encouragement") return "Create Account";
+    if (currentStep === "welcome") return "Let's Begin";
+    return "Continue";
+  };
 
   return (
     <MobileLayout>
@@ -190,7 +303,7 @@ export default function OnboardingPage() {
               </motion.button>
               
               <span className="text-sm text-muted-foreground font-medium">
-                {step} of {TOTAL_STEPS}
+                {stepIndex + 1} of {totalSteps}
               </span>
 
               <div className="w-10" />
@@ -212,7 +325,7 @@ export default function OnboardingPage() {
         <div className="flex-1 overflow-y-auto">
           <AnimatePresence mode="wait" custom={direction}>
             <motion.div
-              key={step}
+              key={currentStep}
               custom={direction}
               variants={pageVariants}
               initial="initial"
@@ -220,31 +333,13 @@ export default function OnboardingPage() {
               exit="exit"
               className="px-6 pb-32"
             >
-              {step === 1 && <WelcomeVisionStep />}
-              {step === 2 && <FocusSelectionStep state={state} setState={setState} />}
-              {step === 3 && <FitnessGoalStep state={state} setState={setState} />}
-              {step === 4 && <HeightStep state={state} setState={setState} />}
-              {step === 5 && <CurrentWeightStep state={state} setState={setState} />}
-              {step === 6 && <TargetWeightStep state={state} setState={setState} />}
-              {step === 7 && <ActivityLevelStep state={state} setState={setState} />}
-              {step === 8 && <ExperienceStep state={state} setState={setState} />}
-              {step === 9 && <TimeCommitmentStep state={state} setState={setState} />}
-              {step === 10 && <HabitFocusStep state={state} setState={setState} />}
-              {step === 11 && <CommitmentStep state={state} setState={setState} />}
-              {step === 12 && <EncouragementStep />}
-              {step === 13 && (
-                <AccountCreationStep 
-                  onAuthComplete={handleAuthComplete} 
-                  isLoading={isLoading}
-                  onBack={handleBack}
-                />
-              )}
+              {renderStep()}
             </motion.div>
           </AnimatePresence>
         </div>
 
         {/* Fixed CTA - hide on account step */}
-        {step !== 13 && (
+        {currentStep !== "account" && (
           <div className="fixed bottom-0 left-0 right-0 p-6 bg-gradient-to-t from-background via-background to-transparent">
             <motion.button
               whileHover={{ scale: 1.02 }}
@@ -257,7 +352,7 @@ export default function OnboardingPage() {
                   : "bg-muted text-muted-foreground"
               }`}
             >
-              {step === 12 ? "Create Account" : step === 1 ? "Let's Begin" : "Continue"}
+              {getButtonText()}
               <ArrowRight className="w-5 h-5" />
             </motion.button>
           </div>
@@ -561,9 +656,9 @@ function WelcomeVisionStep() {
 
 function FocusSelectionStep({ state, setState }: { state: OnboardingState; setState: React.Dispatch<React.SetStateAction<OnboardingState>> }) {
   const options = [
-    { id: "fitness" as FocusArea, icon: Dumbbell, label: "Physical fitness & health", color: "text-fitness" },
-    { id: "personal" as FocusArea, icon: Brain, label: "Personal habits (sleep, focus, routine)", color: "text-habits" },
-    { id: "professional" as FocusArea, icon: Briefcase, label: "Professional habits (productivity, goals)", color: "text-finance" },
+    { id: "fitness" as FocusArea, icon: Dumbbell, label: "Physical fitness & health", desc: "Weight, workouts, nutrition", color: "text-fitness" },
+    { id: "personal" as FocusArea, icon: Brain, label: "Personal habits", desc: "Sleep, routines, mindset, stress", color: "text-habits" },
+    { id: "professional" as FocusArea, icon: Briefcase, label: "Professional habits", desc: "Productivity, focus, goals", color: "text-finance" },
   ];
 
   const toggle = (id: FocusArea) => {
@@ -590,11 +685,11 @@ function FocusSelectionStep({ state, setState }: { state: OnboardingState; setSt
         transition={{ delay: 0.1 }}
         className="text-muted-foreground mb-8"
       >
-        Select up to 3 areas
+        Select all that apply—we'll tailor your journey
       </motion.p>
       
       <div className="space-y-3">
-        {options.map(({ id, icon: Icon, label, color }, i) => {
+        {options.map(({ id, icon: Icon, label, desc, color }, i) => {
           const isSelected = state.focusAreas.includes(id);
           return (
             <motion.div
@@ -608,6 +703,7 @@ function FocusSelectionStep({ state, setState }: { state: OnboardingState; setSt
                 onSelect={() => toggle(id)}
                 icon={<Icon className={`w-6 h-6 ${isSelected ? color : "text-muted-foreground"}`} />}
                 label={label}
+                description={desc}
               />
             </motion.div>
           );
@@ -930,22 +1026,15 @@ function TimeCommitmentStep({ state, setState }: { state: OnboardingState; setSt
   );
 }
 
-function HabitFocusStep({ state, setState }: { state: OnboardingState; setState: React.Dispatch<React.SetStateAction<OnboardingState>> }) {
-  const personalOptions = [
+function PersonalHabitsStep({ state, setState }: { state: OnboardingState; setState: React.Dispatch<React.SetStateAction<OnboardingState>> }) {
+  const options = [
     { id: "sleep" as PersonalHabit, icon: Moon, label: "Better sleep" },
-    { id: "morning" as PersonalHabit, icon: Flame, label: "Morning routine" },
+    { id: "morning" as PersonalHabit, icon: Coffee, label: "Morning routine" },
     { id: "stress" as PersonalHabit, icon: Heart, label: "Stress management" },
     { id: "screentime" as PersonalHabit, icon: Smartphone, label: "Screen-time control" },
   ];
 
-  const professionalOptions = [
-    { id: "focus" as ProfessionalHabit, icon: Focus, label: "Focus & deep work" },
-    { id: "schedule" as ProfessionalHabit, icon: Calendar, label: "Consistent work schedule" },
-    { id: "goals" as ProfessionalHabit, icon: TrendingUp, label: "Goal tracking" },
-    { id: "skills" as ProfessionalHabit, icon: BookOpen, label: "Skill development" },
-  ];
-
-  const togglePersonal = (id: PersonalHabit) => {
+  const toggle = (id: PersonalHabit) => {
     setState(prev => ({
       ...prev,
       personalHabits: prev.personalHabits.includes(id)
@@ -954,7 +1043,57 @@ function HabitFocusStep({ state, setState }: { state: OnboardingState; setState:
     }));
   };
 
-  const toggleProfessional = (id: ProfessionalHabit) => {
+  return (
+    <div className="pt-6">
+      <motion.h1 
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="text-2xl font-bold text-foreground mb-2"
+      >
+        Which personal habits matter most?
+      </motion.h1>
+      <motion.p 
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.1 }}
+        className="text-muted-foreground mb-8"
+      >
+        Select all that resonate with you
+      </motion.p>
+      
+      <div className="space-y-3">
+        {options.map(({ id, icon: Icon, label }, i) => {
+          const isSelected = state.personalHabits.includes(id);
+          return (
+            <motion.div
+              key={id}
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.15 + i * 0.05 }}
+            >
+              <SelectableCard
+                isSelected={isSelected}
+                onSelect={() => toggle(id)}
+                icon={<Icon className={`w-6 h-6 ${isSelected ? "text-habits" : "text-muted-foreground"}`} />}
+                label={label}
+              />
+            </motion.div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function ProfessionalHabitsStep({ state, setState }: { state: OnboardingState; setState: React.Dispatch<React.SetStateAction<OnboardingState>> }) {
+  const options = [
+    { id: "focus" as ProfessionalHabit, icon: Focus, label: "Focus & deep work" },
+    { id: "schedule" as ProfessionalHabit, icon: Calendar, label: "Consistent work schedule" },
+    { id: "goals" as ProfessionalHabit, icon: TrendingUp, label: "Goal tracking" },
+    { id: "skills" as ProfessionalHabit, icon: BookOpen, label: "Skill development" },
+  ];
+
+  const toggle = (id: ProfessionalHabit) => {
     setState(prev => ({
       ...prev,
       professionalHabits: prev.professionalHabits.includes(id)
@@ -970,79 +1109,131 @@ function HabitFocusStep({ state, setState }: { state: OnboardingState; setState:
         animate={{ opacity: 1, y: 0 }}
         className="text-2xl font-bold text-foreground mb-2"
       >
-        Which habits matter most to you?
+        Which professional habits matter most?
       </motion.h1>
       <motion.p 
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.1 }}
-        className="text-muted-foreground mb-6"
+        className="text-muted-foreground mb-8"
       >
         Select all that apply
       </motion.p>
       
-      <div className="space-y-6">
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.2 }}
-        >
-          <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-3">Personal</h3>
-          <div className="grid grid-cols-2 gap-2">
-            {personalOptions.map(({ id, icon: Icon, label }) => {
-              const isSelected = state.personalHabits.includes(id);
-              return (
-                <motion.button
-                  key={id}
-                  whileHover={{ scale: 1.02 }}
-                  whileTap={{ scale: 0.98 }}
-                  onClick={() => togglePersonal(id)}
-                  className={`p-3 rounded-xl flex items-center gap-2 transition-all ${
-                    isSelected
-                      ? "glass-elevated border-2 border-habits"
-                      : "glass-card border-2 border-transparent"
-                  }`}
-                >
-                  <Icon className={`w-5 h-5 ${isSelected ? "text-habits" : "text-muted-foreground"}`} />
-                  <span className={`text-sm ${isSelected ? "text-foreground" : "text-muted-foreground"}`}>
-                    {label}
-                  </span>
-                </motion.button>
-              );
-            })}
-          </div>
-        </motion.div>
+      <div className="space-y-3">
+        {options.map(({ id, icon: Icon, label }, i) => {
+          const isSelected = state.professionalHabits.includes(id);
+          return (
+            <motion.div
+              key={id}
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.15 + i * 0.05 }}
+            >
+              <SelectableCard
+                isSelected={isSelected}
+                onSelect={() => toggle(id)}
+                icon={<Icon className={`w-6 h-6 ${isSelected ? "text-finance" : "text-muted-foreground"}`} />}
+                label={label}
+              />
+            </motion.div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
 
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.3 }}
-        >
-          <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-3">Professional</h3>
-          <div className="grid grid-cols-2 gap-2">
-            {professionalOptions.map(({ id, icon: Icon, label }) => {
-              const isSelected = state.professionalHabits.includes(id);
-              return (
-                <motion.button
-                  key={id}
-                  whileHover={{ scale: 1.02 }}
-                  whileTap={{ scale: 0.98 }}
-                  onClick={() => toggleProfessional(id)}
-                  className={`p-3 rounded-xl flex items-center gap-2 transition-all ${
-                    isSelected
-                      ? "glass-elevated border-2 border-finance"
-                      : "glass-card border-2 border-transparent"
-                  }`}
-                >
-                  <Icon className={`w-5 h-5 ${isSelected ? "text-finance" : "text-muted-foreground"}`} />
-                  <span className={`text-sm ${isSelected ? "text-foreground" : "text-muted-foreground"}`}>
-                    {label}
-                  </span>
-                </motion.button>
-              );
-            })}
-          </div>
-        </motion.div>
+function WorkStyleStep({ state, setState }: { state: OnboardingState; setState: React.Dispatch<React.SetStateAction<OnboardingState>> }) {
+  const options = [
+    { id: "structured" as WorkStyle, icon: Calendar, label: "Structured & routine-based", desc: "I prefer consistent schedules" },
+    { id: "flexible" as WorkStyle, icon: Compass, label: "Flexible & adaptable", desc: "I work best with variety" },
+    { id: "mixed" as WorkStyle, icon: RefreshCw, label: "A mix of both", desc: "Depends on the day" },
+  ];
+
+  return (
+    <div className="pt-6">
+      <motion.h1 
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="text-2xl font-bold text-foreground mb-2"
+      >
+        What's your work style?
+      </motion.h1>
+      <motion.p 
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.1 }}
+        className="text-muted-foreground mb-8"
+      >
+        This helps us suggest the right approach
+      </motion.p>
+      
+      <div className="space-y-3">
+        {options.map(({ id, icon: Icon, label, desc }, i) => (
+          <motion.div
+            key={id}
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.15 + i * 0.05 }}
+          >
+            <SelectableCard
+              isSelected={state.workStyle === id}
+              onSelect={() => setState(prev => ({ ...prev, workStyle: id }))}
+              icon={<Icon className={`w-6 h-6 ${state.workStyle === id ? "text-primary" : "text-muted-foreground"}`} />}
+              label={label}
+              description={desc}
+            />
+          </motion.div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function EnergyPatternStep({ state, setState }: { state: OnboardingState; setState: React.Dispatch<React.SetStateAction<OnboardingState>> }) {
+  const options = [
+    { id: "morning" as EnergyPattern, icon: Coffee, label: "Morning person", desc: "Most productive early in the day" },
+    { id: "afternoon" as EnergyPattern, icon: Zap, label: "Afternoon peak", desc: "Hit my stride after lunch" },
+    { id: "evening" as EnergyPattern, icon: Moon, label: "Night owl", desc: "Best focus in the evening" },
+    { id: "variable" as EnergyPattern, icon: Battery, label: "It varies", desc: "Energy fluctuates day to day" },
+  ];
+
+  return (
+    <div className="pt-6">
+      <motion.h1 
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="text-2xl font-bold text-foreground mb-2"
+      >
+        When do you have the most energy?
+      </motion.h1>
+      <motion.p 
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.1 }}
+        className="text-muted-foreground mb-8"
+      >
+        We'll schedule important tasks accordingly
+      </motion.p>
+      
+      <div className="space-y-3">
+        {options.map(({ id, icon: Icon, label, desc }, i) => (
+          <motion.div
+            key={id}
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.15 + i * 0.05 }}
+          >
+            <SelectableCard
+              isSelected={state.energyPattern === id}
+              onSelect={() => setState(prev => ({ ...prev, energyPattern: id }))}
+              icon={<Icon className={`w-6 h-6 ${state.energyPattern === id ? "text-primary" : "text-muted-foreground"}`} />}
+              label={label}
+              description={desc}
+            />
+          </motion.div>
+        ))}
       </div>
     </div>
   );
@@ -1117,7 +1308,32 @@ function CommitmentStep({ state, setState }: { state: OnboardingState; setState:
   );
 }
 
-function EncouragementStep() {
+function EncouragementStep({ state }: { state: OnboardingState }) {
+  // Personalized first day based on selections
+  const getFirstDayItems = () => {
+    const items = [];
+    
+    if (state.focusAreas.includes("fitness")) {
+      items.push({ icon: Dumbbell, text: "5-10 min movement", color: "text-fitness" });
+    }
+    if (state.focusAreas.includes("personal")) {
+      items.push({ icon: Moon, text: "One simple personal habit", color: "text-habits" });
+    }
+    if (state.focusAreas.includes("professional")) {
+      items.push({ icon: Focus, text: "One focused work session", color: "text-finance" });
+    }
+    
+    // Default if nothing selected
+    if (items.length === 0) {
+      items.push(
+        { icon: Target, text: "Set one meaningful goal", color: "text-primary" },
+        { icon: Heart, text: "Complete one small habit", color: "text-habits" }
+      );
+    }
+    
+    return items;
+  };
+
   return (
     <div className="pt-10 text-center">
       <motion.div
@@ -1155,11 +1371,7 @@ function EncouragementStep() {
       >
         <h3 className="font-semibold text-foreground mb-3">Your first day includes:</h3>
         <div className="space-y-3">
-          {[
-            { icon: Dumbbell, text: "5-10 min movement", color: "text-fitness" },
-            { icon: Moon, text: "One simple personal habit", color: "text-habits" },
-            { icon: Focus, text: "One focused task", color: "text-finance" },
-          ].map(({ icon: Icon, text, color }, i) => (
+          {getFirstDayItems().map(({ icon: Icon, text, color }, i) => (
             <motion.div
               key={text}
               initial={{ opacity: 0, x: -10 }}
