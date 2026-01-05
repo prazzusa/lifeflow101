@@ -1,6 +1,7 @@
 import { motion, AnimatePresence } from "framer-motion";
-import { Bell, Phone, Calendar, CheckCircle2, Clock } from "lucide-react";
-import { useState } from "react";
+import { Bell, Phone, Calendar, CheckCircle2, Clock, Circle, CheckCircle } from "lucide-react";
+import { useState, useEffect } from "react";
+import { supabase } from "@/integrations/supabase/client";
 
 interface Reminder {
   id: string;
@@ -8,6 +9,7 @@ interface Reminder {
   title: string;
   time: string;
   urgent?: boolean;
+  completed: boolean;
 }
 
 const iconMap = {
@@ -17,35 +19,120 @@ const iconMap = {
 };
 
 export function RemindersCard() {
-  const [reminders, setReminders] = useState<Reminder[]>([
-    { id: "1", icon: "call", title: "Call mom", time: "6:00 PM", urgent: true },
-    { id: "2", icon: "calendar", title: "Team standup", time: "Tomorrow 9:00 AM" },
-    { id: "3", icon: "task", title: "Review budget", time: "Today" },
-  ]);
+  const [reminders, setReminders] = useState<Reminder[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
 
-  const handleDismiss = (id: string) => {
-    setReminders((prev) => prev.filter((r) => r.id !== id));
+  useEffect(() => {
+    loadReminders();
+  }, []);
+
+  const loadReminders = async () => {
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      
+      if (user) {
+        const { data } = await supabase
+          .from('reminders')
+          .select('*')
+          .eq('user_id', user.id)
+          .order('reminder_time', { ascending: true })
+          .limit(5);
+        
+        if (data && data.length > 0) {
+          setReminders(data.map(r => ({
+            id: r.id,
+            icon: r.icon as "call" | "calendar" | "task",
+            title: r.title,
+            time: new Date(r.reminder_time).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }),
+            urgent: r.urgent,
+            completed: r.completed,
+          })));
+        }
+      }
+    } catch (error) {
+      console.error('Error loading reminders:', error);
+    } finally {
+      setIsLoading(false);
+    }
   };
+
+  const handleToggleComplete = async (id: string) => {
+    const reminder = reminders.find(r => r.id === id);
+    if (!reminder) return;
+
+    // Optimistic update
+    setReminders(prev => prev.map(r => 
+      r.id === id ? { ...r, completed: !r.completed } : r
+    ));
+
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (user) {
+        await supabase
+          .from('reminders')
+          .update({ 
+            completed: !reminder.completed,
+            completed_at: !reminder.completed ? new Date().toISOString() : null
+          })
+          .eq('id', id)
+          .eq('user_id', user.id);
+      }
+    } catch (error) {
+      // Revert on error
+      setReminders(prev => prev.map(r => 
+        r.id === id ? { ...r, completed: reminder.completed } : r
+      ));
+    }
+  };
+
+  const activeReminders = reminders.filter(r => !r.completed);
+  const completedReminders = reminders.filter(r => r.completed);
+
+  // Show empty state for new users
+  if (!isLoading && reminders.length === 0) {
+    return (
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.5 }}
+        className="bg-card/60 backdrop-blur-xl rounded-3xl p-5 border border-border/50"
+      >
+        <div className="flex items-center gap-2 mb-4">
+          <div className="w-8 h-8 rounded-full bg-warning/20 flex items-center justify-center">
+            <Bell className="w-4 h-4 text-warning" />
+          </div>
+          <h3 className="text-base font-semibold text-foreground">Reminders</h3>
+        </div>
+        
+        <div className="text-center py-6">
+          <p className="text-muted-foreground text-sm mb-2">No reminders yet</p>
+          <p className="text-muted-foreground/70 text-xs">
+            Add reminders to stay on track with your goals
+          </p>
+        </div>
+      </motion.div>
+    );
+  }
 
   return (
     <motion.div
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay: 0.5 }}
-      className="bg-card/85 backdrop-blur-xl rounded-3xl p-4 shadow-[0_8px_24px_rgba(0,0,0,0.06)]"
+      className="bg-card/60 backdrop-blur-xl rounded-3xl p-5 border border-border/50"
     >
       {/* Header */}
       <div className="flex items-center gap-2 mb-4">
-        <div className="w-8 h-8 rounded-full bg-[hsl(var(--reminder-bg))] flex items-center justify-center">
-          <Bell className="w-4 h-4 text-[hsl(var(--warning))]" />
+        <div className="w-8 h-8 rounded-full bg-warning/20 flex items-center justify-center">
+          <Bell className="w-4 h-4 text-warning" />
         </div>
         <h3 className="text-base font-semibold text-foreground">Important Reminders</h3>
       </div>
 
-      {/* Reminder List */}
+      {/* Active Reminders */}
       <div className="space-y-2">
         <AnimatePresence>
-          {reminders.map((reminder, index) => {
+          {activeReminders.map((reminder, index) => {
             const Icon = iconMap[reminder.icon];
             return (
               <motion.div
@@ -54,19 +141,21 @@ export function RemindersCard() {
                 animate={{ opacity: 1, x: 0 }}
                 exit={{ opacity: 0, x: 100 }}
                 transition={{ delay: 0.6 + index * 0.1 }}
-                drag="x"
-                dragConstraints={{ left: 0, right: 100 }}
-                onDragEnd={(_, info) => {
-                  if (info.offset.x > 80) {
-                    handleDismiss(reminder.id);
-                  }
-                }}
-                className={`flex items-center gap-3 p-3 rounded-xl bg-muted/30 cursor-grab active:cursor-grabbing ${
-                  reminder.urgent ? "animate-pulse-soft" : ""
+                className={`flex items-center gap-3 p-3 rounded-xl bg-muted/30 ${
+                  reminder.urgent ? "ring-1 ring-warning/50" : ""
                 }`}
               >
-                <div className="w-10 h-10 rounded-full bg-[hsl(var(--reminder-bg))] flex items-center justify-center shrink-0">
-                  <Icon className="w-5 h-5 text-[hsl(var(--warning))]" />
+                {/* Radio Button */}
+                <motion.button
+                  whileTap={{ scale: 0.9 }}
+                  onClick={() => handleToggleComplete(reminder.id)}
+                  className="shrink-0"
+                >
+                  <Circle className="w-5 h-5 text-muted-foreground hover:text-warning transition-colors" />
+                </motion.button>
+
+                <div className="w-10 h-10 rounded-full bg-warning/20 flex items-center justify-center shrink-0">
+                  <Icon className="w-5 h-5 text-warning" />
                 </div>
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-medium text-foreground truncate">
@@ -78,19 +167,59 @@ export function RemindersCard() {
                   </div>
                 </div>
                 {reminder.urgent && (
-                  <div className="w-2 h-2 rounded-full bg-[hsl(var(--stats-calories))] animate-pulse" />
+                  <div className="w-2 h-2 rounded-full bg-warning animate-pulse" />
                 )}
               </motion.div>
             );
           })}
         </AnimatePresence>
-
-        {reminders.length === 0 && (
-          <p className="text-sm text-muted-foreground text-center py-4">
-            No reminders. You're all caught up! ✨
-          </p>
-        )}
       </div>
+
+      {/* Completed Reminders */}
+      {completedReminders.length > 0 && (
+        <div className="mt-4 pt-3 border-t border-border/50">
+          <p className="text-xs text-muted-foreground mb-2">Completed</p>
+          <div className="space-y-2">
+            <AnimatePresence>
+              {completedReminders.map((reminder) => {
+                const Icon = iconMap[reminder.icon];
+                return (
+                  <motion.div
+                    key={reminder.id}
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 0.6 }}
+                    exit={{ opacity: 0 }}
+                    className="flex items-center gap-3 p-3 rounded-xl bg-muted/20"
+                  >
+                    <motion.button
+                      whileTap={{ scale: 0.9 }}
+                      onClick={() => handleToggleComplete(reminder.id)}
+                      className="shrink-0"
+                    >
+                      <CheckCircle className="w-5 h-5 text-success" />
+                    </motion.button>
+
+                    <div className="w-10 h-10 rounded-full bg-muted/30 flex items-center justify-center shrink-0">
+                      <Icon className="w-5 h-5 text-muted-foreground" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-medium text-muted-foreground line-through truncate">
+                        {reminder.title}
+                      </p>
+                    </div>
+                  </motion.div>
+                );
+              })}
+            </AnimatePresence>
+          </div>
+        </div>
+      )}
+
+      {reminders.length === 0 && !isLoading && (
+        <p className="text-sm text-muted-foreground text-center py-4">
+          No reminders. You're all caught up! ✨
+        </p>
+      )}
     </motion.div>
   );
 }

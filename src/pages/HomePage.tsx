@@ -182,7 +182,6 @@ export default function HomePage() {
 
   const habitsProgress = calculateProgress("personal") || (hasPersonal ? 0 : 60);
   const fitnessProgress = calculateProgress("fitness") || (hasFitness ? 0 : 40);
-  const financeProgress = 0; // Finance not in focus areas yet
   const focusProgress = calculateProgress("professional") || (hasProfessional ? 0 : 50);
 
   // Convert habits for progress card
@@ -285,7 +284,6 @@ export default function HomePage() {
           <LifeRing
             habits={habitsProgress}
             fitness={fitnessProgress}
-            finance={financeProgress}
             focus={focusProgress}
           />
           <LifeRingLegend />
