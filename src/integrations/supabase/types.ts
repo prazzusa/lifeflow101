@@ -14,6 +14,75 @@ export type Database = {
   }
   public: {
     Tables: {
+      food_logs: {
+        Row: {
+          created_at: string
+          foods: Json
+          id: string
+          log_date: string
+          meal_type: string
+          total_calories: number
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          foods?: Json
+          id?: string
+          log_date?: string
+          meal_type: string
+          total_calories?: number
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          foods?: Json
+          id?: string
+          log_date?: string
+          meal_type?: string
+          total_calories?: number
+          user_id?: string
+        }
+        Relationships: []
+      }
+      habits: {
+        Row: {
+          category: string
+          completed: boolean
+          completed_at: string | null
+          created_at: string
+          icon: string
+          id: string
+          note: string | null
+          title: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          category?: string
+          completed?: boolean
+          completed_at?: string | null
+          created_at?: string
+          icon?: string
+          id?: string
+          note?: string | null
+          title: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          category?: string
+          completed?: boolean
+          completed_at?: string | null
+          created_at?: string
+          icon?: string
+          id?: string
+          note?: string | null
+          title?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           activity_level: string | null
@@ -74,6 +143,150 @@ export type Database = {
           time_commitment?: string | null
           updated_at?: string
           user_id?: string
+        }
+        Relationships: []
+      }
+      reflections: {
+        Row: {
+          content: string
+          created_at: string
+          id: string
+          mood: string | null
+          reflection_date: string
+          user_id: string
+        }
+        Insert: {
+          content: string
+          created_at?: string
+          id?: string
+          mood?: string | null
+          reflection_date?: string
+          user_id: string
+        }
+        Update: {
+          content?: string
+          created_at?: string
+          id?: string
+          mood?: string | null
+          reflection_date?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      reminders: {
+        Row: {
+          completed: boolean
+          completed_at: string | null
+          created_at: string
+          icon: string
+          id: string
+          reminder_time: string
+          title: string
+          updated_at: string
+          urgent: boolean
+          user_id: string
+        }
+        Insert: {
+          completed?: boolean
+          completed_at?: string | null
+          created_at?: string
+          icon?: string
+          id?: string
+          reminder_time: string
+          title: string
+          updated_at?: string
+          urgent?: boolean
+          user_id: string
+        }
+        Update: {
+          completed?: boolean
+          completed_at?: string | null
+          created_at?: string
+          icon?: string
+          id?: string
+          reminder_time?: string
+          title?: string
+          updated_at?: string
+          urgent?: boolean
+          user_id?: string
+        }
+        Relationships: []
+      }
+      weight_logs: {
+        Row: {
+          created_at: string
+          id: string
+          log_date: string
+          notes: string | null
+          user_id: string
+          weight_unit: string
+          weight_value: number
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          log_date?: string
+          notes?: string | null
+          user_id: string
+          weight_unit?: string
+          weight_value: number
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          log_date?: string
+          notes?: string | null
+          user_id?: string
+          weight_unit?: string
+          weight_value?: number
+        }
+        Relationships: []
+      }
+      workouts: {
+        Row: {
+          calories: number | null
+          created_at: string
+          duration_minutes: number | null
+          exercise_name: string
+          id: string
+          notes: string | null
+          reps: number | null
+          sets: number | null
+          user_id: string
+          weight_unit: string | null
+          weight_value: number | null
+          workout_date: string
+          workout_type: string
+        }
+        Insert: {
+          calories?: number | null
+          created_at?: string
+          duration_minutes?: number | null
+          exercise_name: string
+          id?: string
+          notes?: string | null
+          reps?: number | null
+          sets?: number | null
+          user_id: string
+          weight_unit?: string | null
+          weight_value?: number | null
+          workout_date?: string
+          workout_type: string
+        }
+        Update: {
+          calories?: number | null
+          created_at?: string
+          duration_minutes?: number | null
+          exercise_name?: string
+          id?: string
+          notes?: string | null
+          reps?: number | null
+          sets?: number | null
+          user_id?: string
+          weight_unit?: string | null
+          weight_value?: number | null
+          workout_date?: string
+          workout_type?: string
         }
         Relationships: []
       }

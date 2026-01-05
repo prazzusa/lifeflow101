@@ -1,14 +1,16 @@
 import { motion, AnimatePresence } from "framer-motion";
 import { useState } from "react";
-import { ArrowLeft, Utensils, Search, Clock, Flame, Check, Coffee, Sun, Moon, Cookie } from "lucide-react";
+import { ArrowLeft, Utensils, Search, Flame, Check, Coffee, Sun, Moon, Cookie } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { MobileLayout, MobileContent } from "@/components/ui/mobile-layout";
+import { supabase } from "@/integrations/supabase/client";
+import { format } from "date-fns";
 
 const mealTypes = [
-  { id: "breakfast", label: "Breakfast", icon: Coffee, gradient: "from-[hsl(38,92%,50%)] to-[hsl(45,86%,55%)]" },
-  { id: "lunch", label: "Lunch", icon: Sun, gradient: "from-[hsl(142,71%,45%)] to-[hsl(168,70%,50%)]" },
-  { id: "dinner", label: "Dinner", icon: Moon, gradient: "from-[hsl(263,70%,50%)] to-[hsl(280,70%,60%)]" },
-  { id: "snack", label: "Snack", icon: Cookie, gradient: "from-[hsl(220,100%,60%)] to-[hsl(200,100%,50%)]" },
+  { id: "breakfast", label: "Breakfast", icon: Coffee, gradient: "from-warning to-warning/80" },
+  { id: "lunch", label: "Lunch", icon: Sun, gradient: "from-success to-secondary" },
+  { id: "dinner", label: "Dinner", icon: Moon, gradient: "from-accent to-primary" },
+  { id: "snack", label: "Snack", icon: Cookie, gradient: "from-primary to-secondary" },
 ];
 
 const quickFoods = [
@@ -28,6 +30,7 @@ export default function LogFoodPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedFoods, setSelectedFoods] = useState<typeof quickFoods>([]);
   const [showSuccess, setShowSuccess] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
 
   const totalCalories = selectedFoods.reduce((sum, food) => sum + food.calories, 0);
 
@@ -39,22 +42,29 @@ export default function LogFoodPage() {
     setSelectedFoods(prev => prev.filter((_, i) => i !== index));
   };
 
-  const handleSave = () => {
-    if (!selectedMeal || selectedFoods.length === 0) return;
+  const handleSave = async () => {
+    if (!selectedMeal || selectedFoods.length === 0 || isSaving) return;
+    setIsSaving(true);
     
-    // Save to localStorage
-    const logs = JSON.parse(localStorage.getItem("lifeflow_food_logs") || "[]");
-    logs.push({
-      id: Date.now().toString(),
-      date: new Date().toISOString(),
-      mealType: selectedMeal,
-      foods: selectedFoods,
-      totalCalories,
-    });
-    localStorage.setItem("lifeflow_food_logs", JSON.stringify(logs));
-    
-    setShowSuccess(true);
-    setTimeout(() => navigate("/"), 1500);
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      
+      if (user) {
+        await supabase.from('food_logs').insert({
+          user_id: user.id,
+          meal_type: selectedMeal,
+          foods: selectedFoods,
+          total_calories: totalCalories,
+          log_date: format(new Date(), 'yyyy-MM-dd'),
+        });
+      }
+      
+      setShowSuccess(true);
+      setTimeout(() => navigate("/"), 1500);
+    } catch (error) {
+      console.error('Error saving food log:', error);
+      setIsSaving(false);
+    }
   };
 
   const filteredFoods = quickFoods.filter(food => 
@@ -63,17 +73,16 @@ export default function LogFoodPage() {
 
   return (
     <MobileLayout>
-      {/* Header */}
-      <div className="px-6 pt-4 pb-4 flex items-center gap-4 relative">
-        <div className="absolute top-0 left-0 right-0 h-32 bg-gradient-to-b from-success/20 to-transparent pointer-events-none" />
+      {/* Dark Header */}
+      <div className="px-6 pt-4 pb-4 flex items-center gap-4 relative bg-gradient-to-b from-card to-background">
         <motion.button
           onClick={() => navigate(-1)}
           whileTap={{ scale: 0.95 }}
-          className="w-11 h-11 rounded-full bg-muted/50 border border-border/50 flex items-center justify-center backdrop-blur-sm z-10"
+          className="w-11 h-11 rounded-full bg-muted/50 border border-border/50 flex items-center justify-center z-10"
         >
           <ArrowLeft className="w-5 h-5 text-foreground" />
         </motion.button>
-        <h1 className="text-xl font-bold bg-gradient-to-r from-success to-secondary bg-clip-text text-transparent z-10">
+        <h1 className="text-xl font-bold text-foreground z-10">
           Log Food
         </h1>
       </div>
@@ -96,10 +105,10 @@ export default function LogFoodPage() {
                   animate={{ opacity: 1, scale: 1 }}
                   transition={{ delay: index * 0.05 }}
                   whileTap={{ scale: 0.97 }}
-                  className={`p-4 rounded-2xl flex flex-col items-center gap-2 transition-all ${
+                  className={`p-4 rounded-2xl flex flex-col items-center gap-2 transition-all border ${
                     selectedMeal === meal.id
-                      ? `bg-gradient-to-br ${meal.gradient} shadow-lg`
-                      : "bg-muted/50 border border-border/50 hover:bg-muted"
+                      ? `bg-gradient-to-br ${meal.gradient} shadow-lg border-transparent`
+                      : "bg-muted/50 border-border/50 hover:bg-muted"
                   }`}
                 >
                   <Icon className={`w-7 h-7 ${selectedMeal === meal.id ? 'text-white' : 'text-muted-foreground'}`} />
@@ -126,7 +135,7 @@ export default function LogFoodPage() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search foods..."
-              className="w-full pl-12 pr-4 py-3.5 rounded-2xl bg-muted/50 border border-border/50 text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-success/50 transition-all"
+              className="w-full pl-12 pr-4 py-3.5 rounded-2xl bg-muted/50 border border-border/50 text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all"
             />
           </div>
 
@@ -201,7 +210,7 @@ export default function LogFoodPage() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.3 }}
           onClick={handleSave}
-          disabled={!selectedMeal || selectedFoods.length === 0}
+          disabled={!selectedMeal || selectedFoods.length === 0 || isSaving}
           whileTap={{ scale: 0.98 }}
           className={`w-full py-4 rounded-2xl text-base font-bold flex items-center justify-center gap-2 transition-all ${
             selectedMeal && selectedFoods.length > 0
@@ -210,7 +219,7 @@ export default function LogFoodPage() {
           }`}
         >
           <Utensils className="w-5 h-5" />
-          Save Meal
+          {isSaving ? "Saving..." : "Save Meal"}
         </motion.button>
 
         <div className="h-8" />
@@ -229,7 +238,7 @@ export default function LogFoodPage() {
               initial={{ scale: 0.8, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.8, opacity: 0 }}
-              className="bg-success/20 border border-success/50 rounded-3xl p-8 flex flex-col items-center gap-4 mx-6"
+              className="bg-card border border-border/50 rounded-3xl p-8 flex flex-col items-center gap-4 mx-6"
             >
               <div className="w-16 h-16 rounded-full bg-success flex items-center justify-center">
                 <Check className="w-8 h-8 text-white" />

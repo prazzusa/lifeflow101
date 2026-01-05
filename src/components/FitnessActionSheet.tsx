@@ -13,24 +13,24 @@ const actions = [
     id: "workout",
     icon: Dumbbell,
     label: "Log Workout",
-    bgColor: "bg-fitness-workout/10",
-    iconColor: "text-fitness-workout",
+    subtitle: "Cardio or strength training",
+    gradient: "from-fitness to-secondary",
     path: "/fitness/log-workout",
   },
   {
     id: "food",
     icon: Apple,
     label: "Log Food",
-    bgColor: "bg-success/10",
-    iconColor: "text-success",
+    subtitle: "Track your meals",
+    gradient: "from-success to-secondary",
     path: "/fitness/log-food",
   },
   {
     id: "weight",
     icon: Scale,
     label: "Log Weight",
-    bgColor: "bg-fitness-weight/10",
-    iconColor: "text-fitness-weight",
+    subtitle: "Track your progress",
+    gradient: "from-accent to-primary",
     path: "/fitness/log-weight",
   },
 ];
@@ -48,15 +48,15 @@ export function FitnessActionSheet({ open, onOpenChange }: FitnessActionSheetPro
   return (
     <Drawer.Root open={open} onOpenChange={onOpenChange}>
       <Drawer.Portal>
-        <Drawer.Overlay className="fixed inset-0 z-50 bg-black/40" />
-        <Drawer.Content className="fixed bottom-0 left-0 right-0 z-50 rounded-t-[28px] bg-gradient-to-b from-white to-secondary/30 dark:from-card dark:to-secondary/20 px-5 pb-8 pt-3 outline-none">
+        <Drawer.Overlay className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm" />
+        <Drawer.Content className="fixed bottom-0 left-0 right-0 z-50 rounded-t-[28px] bg-card border-t border-border/50 px-5 pb-8 pt-3 outline-none">
           {/* Grab Handle */}
-          <div className="flex justify-center mb-4">
-            <div className="w-10 h-[5px] rounded-full bg-primary/30" />
+          <div className="flex justify-center mb-5">
+            <div className="w-10 h-[5px] rounded-full bg-muted-foreground/30" />
           </div>
 
           <Drawer.Title className="text-center text-lg font-semibold text-foreground mb-6">
-            What do you want to do?
+            What would you like to log?
           </Drawer.Title>
 
           {/* Action Rows */}
@@ -76,17 +76,22 @@ export function FitnessActionSheet({ open, onOpenChange }: FitnessActionSheetPro
                     }}
                     whileTap={{ scale: 0.97 }}
                     onClick={() => handleActionTap(action.path)}
-                    className="w-full flex items-center gap-4 p-4 rounded-2xl bg-white/70 dark:bg-card/70 hover:bg-white dark:hover:bg-card border border-border/50 shadow-sm transition-colors duration-150 min-h-[60px]"
+                    className="w-full flex items-center gap-4 p-4 rounded-2xl bg-muted/50 hover:bg-muted border border-border/50 transition-colors duration-150"
                   >
                     {/* Icon Container */}
-                    <div className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${action.bgColor}`}>
-                      <Icon className={`w-5 h-5 ${action.iconColor}`} />
+                    <div className={`w-12 h-12 rounded-xl bg-gradient-to-br ${action.gradient} flex items-center justify-center shrink-0 shadow-lg`}>
+                      <Icon className="w-5 h-5 text-white" />
                     </div>
 
-                    {/* Label */}
-                    <span className="flex-1 text-left text-base font-medium text-foreground">
-                      {action.label}
-                    </span>
+                    {/* Label & Subtitle */}
+                    <div className="flex-1 text-left">
+                      <span className="text-base font-medium text-foreground block">
+                        {action.label}
+                      </span>
+                      <span className="text-sm text-muted-foreground">
+                        {action.subtitle}
+                      </span>
+                    </div>
 
                     {/* Chevron */}
                     <ChevronRight className="w-5 h-5 text-muted-foreground/60" />
@@ -103,7 +108,7 @@ export function FitnessActionSheet({ open, onOpenChange }: FitnessActionSheetPro
             transition={{ delay: 0.2 }}
             whileTap={{ scale: 0.98 }}
             onClick={() => onOpenChange(false)}
-            className="w-full mt-5 py-3.5 rounded-[14px] bg-primary/10 text-primary font-medium text-base hover:bg-primary/20 transition-colors duration-150"
+            className="w-full mt-5 py-3.5 rounded-[14px] bg-muted text-muted-foreground font-medium text-base hover:bg-muted/80 transition-colors duration-150"
           >
             Cancel
           </motion.button>

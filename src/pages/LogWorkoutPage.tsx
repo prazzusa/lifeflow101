@@ -9,7 +9,7 @@ const workoutTypes = [
     title: "Cardio",
     subtitle: "Walking, running, cycling",
     icon: Activity,
-    gradient: "from-[hsl(225,100%,65%)] to-[hsl(217,91%,68%)]",
+    gradient: "from-primary to-secondary",
     path: "/fitness/log-cardio",
   },
   {
@@ -17,7 +17,7 @@ const workoutTypes = [
     title: "Strength",
     subtitle: "Weights, reps, sets",
     icon: Dumbbell,
-    gradient: "from-[hsl(258,90%,66%)] to-[hsl(258,82%,73%)]",
+    gradient: "from-accent to-primary",
     path: "/fitness/log-strength",
   },
 ];
@@ -31,12 +31,13 @@ export default function LogWorkoutPage() {
 
   return (
     <MobileLayout>
-      <div className="bg-gradient-to-b from-[hsl(226,100%,97%)] to-[hsl(210,40%,98%)]">
+      {/* Dark Header */}
+      <div className="bg-gradient-to-b from-card to-background">
         <div className="flex items-center gap-3 px-4 py-3 pt-safe-top">
           <motion.button
             whileTap={{ scale: 0.95 }}
             onClick={() => navigate(-1)}
-            className="w-10 h-10 rounded-full bg-white/80 flex items-center justify-center shadow-sm"
+            className="w-10 h-10 rounded-full bg-muted/50 flex items-center justify-center border border-border/50"
           >
             <ChevronLeft className="w-5 h-5 text-foreground" />
           </motion.button>
@@ -44,7 +45,7 @@ export default function LogWorkoutPage() {
         </div>
       </div>
 
-      <MobileContent className="bg-gradient-to-b from-[hsl(226,100%,97%)] to-[hsl(210,40%,98%)] min-h-screen pt-8">
+      <MobileContent className="pt-8">
         <motion.p
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
