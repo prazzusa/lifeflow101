@@ -11,6 +11,7 @@ import WelcomePage from "./pages/WelcomePage";
 import OnboardingPage from "./pages/OnboardingPage";
 import HomePage from "./pages/HomePage";
 import FitnessPage from "./pages/FitnessPage";
+import CheckInPage from "./pages/CheckInPage";
 import InsightsPage from "./pages/InsightsPage";
 import DiscoverPage from "./pages/DiscoverPage";
 import ReflectPage from "./pages/ReflectPage";
@@ -100,6 +101,7 @@ const App = () => {
             <Route path="/onboarding" element={<OnboardingPage />} />
             <Route path="/" element={<ProtectedRoute><HomePage /></ProtectedRoute>} />
             <Route path="/fitness" element={<FitnessPage />} />
+            <Route path="/check-in" element={<CheckInPage />} />
             <Route path="/insights" element={<InsightsPage />} />
             <Route path="/discover" element={<DiscoverPage />} />
             <Route path="/reflect" element={<ReflectPage />} />

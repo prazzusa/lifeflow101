@@ -4,6 +4,17 @@
 
 /* LifeFlow Design System - Calm, Modern, Supportive */
 
+/* Check-in page styles */
+.checkin-bg {
+  background: linear-gradient(180deg, #0B0F1A 0%, #1A1030 50%, #0B0F1A 100%);
+}
+
+.checkin-card {
+  background: rgba(26, 31, 46, 0.7);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+}
+
 @layer base {
   :root {
     /* Core backgrounds - cosmic dark theme */
