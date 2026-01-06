@@ -4,15 +4,14 @@ import { useNavigate } from "react-router-dom";
 import { MobileLayout, MobileContent } from "@/components/ui/mobile-layout";
 import { LifeRing, LifeRingLegend } from "@/components/LifeRing";
 import { HabitProgressCard } from "@/components/HabitProgressCard";
-import { FitnessStatsBar } from "@/components/FitnessStatsBar";
-import { RemindersCard } from "@/components/RemindersCard";
 import { CompletedToday } from "@/components/CompletedToday";
 import { BottomNav } from "@/components/BottomNav";
 import { FloatingActionButton } from "@/components/FloatingActionButton";
 import { NewUserWelcomeScreen } from "@/components/NewUserWelcomeScreen";
 import { InteractiveTour } from "@/components/InteractiveTour";
-import { Bell, Sparkles, Dumbbell, Brain, Briefcase, Target, Heart, Compass } from "lucide-react";
+import { Bell, Sparkles, CheckSquare, Dumbbell, Apple, Stars, ChevronRight, MoreHorizontal } from "lucide-react";
 import { useUserProfile } from "@/hooks/useUserProfile";
+import { Button } from "@/components/ui/button";
 
 interface Habit {
   id: string;
@@ -21,72 +20,6 @@ interface Habit {
   category: "personal" | "professional" | "fitness" | "financial";
   completed: boolean;
   note?: string;
-}
-
-// Generate habits based on user's focus areas and preferences
-function generatePersonalizedHabits(
-  focusAreas: string[],
-  personalHabits: string[],
-  professionalHabits: string[]
-): Habit[] {
-  const habits: Habit[] = [];
-  
-  // Personal habits based on selection
-  if (focusAreas.includes("personal")) {
-    if (personalHabits.includes("sleep")) {
-      habits.push({ id: "p1", title: "Wind down before bed", icon: "🌙", category: "personal", completed: false });
-    }
-    if (personalHabits.includes("morning")) {
-      habits.push({ id: "p2", title: "Morning routine", icon: "☀️", category: "personal", completed: false });
-    }
-    if (personalHabits.includes("stress")) {
-      habits.push({ id: "p3", title: "10 min meditation", icon: "🧘", category: "personal", completed: false });
-    }
-    if (personalHabits.includes("screentime")) {
-      habits.push({ id: "p4", title: "No screens after 9pm", icon: "📵", category: "personal", completed: false });
-    }
-    // Default personal habit if none selected
-    if (habits.filter(h => h.category === "personal").length === 0) {
-      habits.push({ id: "p0", title: "Daily reflection", icon: "📝", category: "personal", completed: false });
-    }
-  }
-  
-  // Fitness habits
-  if (focusAreas.includes("fitness")) {
-    habits.push({ id: "f1", title: "30 min movement", icon: "🏃", category: "fitness", completed: false });
-    habits.push({ id: "f2", title: "Drink 8 glasses water", icon: "💧", category: "fitness", completed: false });
-  }
-  
-  // Professional habits based on selection
-  if (focusAreas.includes("professional")) {
-    if (professionalHabits.includes("focus")) {
-      habits.push({ id: "w1", title: "Deep work session", icon: "🎯", category: "professional", completed: false });
-    }
-    if (professionalHabits.includes("schedule")) {
-      habits.push({ id: "w2", title: "Plan tomorrow", icon: "📋", category: "professional", completed: false });
-    }
-    if (professionalHabits.includes("goals")) {
-      habits.push({ id: "w3", title: "Review weekly goals", icon: "📈", category: "professional", completed: false });
-    }
-    if (professionalHabits.includes("skills")) {
-      habits.push({ id: "w4", title: "Learn something new", icon: "📚", category: "professional", completed: false });
-    }
-    // Default professional habit if none selected
-    if (habits.filter(h => h.category === "professional").length === 0) {
-      habits.push({ id: "w0", title: "Complete top priority", icon: "✅", category: "professional", completed: false });
-    }
-  }
-  
-  // If no focus areas selected, return default habits
-  if (habits.length === 0) {
-    return [
-      { id: "1", title: "Morning meditation", icon: "🧘", category: "personal", completed: false },
-      { id: "2", title: "30 min walk", icon: "🚶", category: "fitness", completed: false },
-      { id: "3", title: "Review goals", icon: "📋", category: "professional", completed: false },
-    ];
-  }
-  
-  return habits;
 }
 
 const categoryColors: Record<string, string> = {
@@ -103,34 +36,12 @@ function getGreeting() {
   return "Good evening";
 }
 
-function getMotivationalMessage(experience: string | null) {
-  // Personalize based on experience level
-  if (experience === "fresh") {
-    const messages = [
-      "Every expert was once a beginner.",
-      "Your journey starts with a single step.",
-      "New habits, new possibilities.",
-    ];
-    return messages[Math.floor(Math.random() * messages.length)];
-  }
-  
-  if (experience === "rebuilding") {
-    const messages = [
-      "Welcome back. You've got this.",
-      "Every day is a fresh start.",
-      "Consistency over perfection.",
-    ];
-    return messages[Math.floor(Math.random() * messages.length)];
-  }
-  
-  const messages = [
-    "Today is full of possibility.",
-    "Small steps lead to big changes.",
-    "You're building something beautiful.",
-    "Progress, not perfection.",
-    "Show up for yourself today.",
-  ];
-  return messages[Math.floor(Math.random() * messages.length)];
+function getMotivationalMessage() {
+  return "Let's build healthy habits together.";
+}
+
+function getSubMessage() {
+  return "Small, consistent actions lead to big change.";
 }
 
 // Detect persona from profile data
@@ -142,38 +53,18 @@ function detectPersonaFromProfile(profile: {
 }): PersonaType {
   const { focusAreas, experience } = profile;
   
-  // Holistic achiever - all three areas selected
-  if (focusAreas.length === 3) {
-    return "holistic-achiever";
-  }
-  
-  // Single focus area personas
+  if (focusAreas.length === 3) return "holistic-achiever";
   if (focusAreas.length === 1) {
-    if (focusAreas.includes("fitness")) {
-      return "fitness-focused";
-    }
-    if (focusAreas.includes("professional")) {
-      return "professional-driven";
-    }
-    if (focusAreas.includes("personal")) {
-      return "wellness-seeker";
-    }
+    if (focusAreas.includes("fitness")) return "fitness-focused";
+    if (focusAreas.includes("professional")) return "professional-driven";
+    if (focusAreas.includes("personal")) return "wellness-seeker";
   }
-  
-  // Two focus areas - balanced approach
-  if (focusAreas.length === 2) {
-    return "balanced";
-  }
-  
-  // Starting fresh - new user
-  if (experience === "fresh" || experience === null) {
-    return "getting-started";
-  }
+  if (focusAreas.length === 2) return "balanced";
+  if (experience === "fresh" || experience === null) return "getting-started";
   
   return "balanced";
 }
 
-// Generate persona-based habit suggestions
 function getPersonaBasedHabitSuggestions(
   personaType: PersonaType,
   focusAreas: string[],
@@ -190,7 +81,6 @@ function getPersonaBasedHabitSuggestions(
         { id: "f3", title: "Track workout", icon: "📊", category: "fitness", completed: false }
       );
       break;
-      
     case "professional-driven":
       if (professionalHabits.includes("focus")) {
         suggestions.push({ id: "w1", title: "Deep work session", icon: "🎯", category: "professional", completed: false });
@@ -198,83 +88,83 @@ function getPersonaBasedHabitSuggestions(
       if (professionalHabits.includes("schedule")) {
         suggestions.push({ id: "w2", title: "Plan tomorrow", icon: "📋", category: "professional", completed: false });
       }
-      if (professionalHabits.includes("goals")) {
-        suggestions.push({ id: "w3", title: "Review weekly goals", icon: "📈", category: "professional", completed: false });
-      }
-      if (professionalHabits.includes("skills")) {
-        suggestions.push({ id: "w4", title: "Learn something new", icon: "📚", category: "professional", completed: false });
-      }
       if (suggestions.length === 0) {
         suggestions.push({ id: "w0", title: "Complete top priority", icon: "✅", category: "professional", completed: false });
       }
       break;
-      
     case "wellness-seeker":
-      if (personalHabits.includes("sleep")) {
-        suggestions.push({ id: "p1", title: "Wind down before bed", icon: "🌙", category: "personal", completed: false });
-      }
       if (personalHabits.includes("morning")) {
         suggestions.push({ id: "p2", title: "Morning routine", icon: "☀️", category: "personal", completed: false });
       }
       if (personalHabits.includes("stress")) {
         suggestions.push({ id: "p3", title: "10 min meditation", icon: "🧘", category: "personal", completed: false });
       }
-      if (personalHabits.includes("screentime")) {
-        suggestions.push({ id: "p4", title: "No screens after 9pm", icon: "📵", category: "personal", completed: false });
-      }
       if (suggestions.length === 0) {
         suggestions.push({ id: "p0", title: "Daily reflection", icon: "📝", category: "personal", completed: false });
       }
       break;
-      
     case "holistic-achiever":
-      // Mix of all areas
-      if (focusAreas.includes("personal") && personalHabits.includes("morning")) {
+      if (focusAreas.includes("personal")) {
         suggestions.push({ id: "p2", title: "Morning routine", icon: "☀️", category: "personal", completed: false });
       }
       if (focusAreas.includes("fitness")) {
         suggestions.push({ id: "f1", title: "30 min movement", icon: "🏃", category: "fitness", completed: false });
       }
-      if (focusAreas.includes("professional") && professionalHabits.includes("focus")) {
+      if (focusAreas.includes("professional")) {
         suggestions.push({ id: "w1", title: "Deep work session", icon: "🎯", category: "professional", completed: false });
       }
       break;
-      
     case "getting-started":
-      // Simple, beginner-friendly habits
       suggestions.push(
         { id: "1", title: "5 min morning meditation", icon: "🧘", category: "personal", completed: false },
-        { id: "2", title: "10 min walk", icon: "🚶", category: "fitness", completed: false },
-        { id: "3", title: "Write one thing you're grateful for", icon: "📝", category: "personal", completed: false }
+        { id: "2", title: "10 min walk", icon: "🚶", category: "fitness", completed: false }
       );
       break;
-      
-    case "balanced":
     default:
-      // Balanced mix based on selections
-      if (focusAreas.includes("personal") && personalHabits.includes("morning")) {
-        suggestions.push({ id: "p2", title: "Morning routine", icon: "☀️", category: "personal", completed: false });
-      }
-      if (focusAreas.includes("fitness")) {
-        suggestions.push({ id: "f1", title: "30 min movement", icon: "🏃", category: "fitness", completed: false });
-      }
-      if (focusAreas.includes("professional") && professionalHabits.includes("schedule")) {
-        suggestions.push({ id: "w2", title: "Plan tomorrow", icon: "📋", category: "professional", completed: false });
-      }
+      suggestions.push(
+        { id: "1", title: "Morning meditation", icon: "🧘", category: "personal", completed: false },
+        { id: "2", title: "30 min walk", icon: "🚶", category: "fitness", completed: false }
+      );
       break;
-  }
-  
-  // If no suggestions, add defaults
-  if (suggestions.length === 0) {
-    suggestions.push(
-      { id: "1", title: "Morning meditation", icon: "🧘", category: "personal", completed: false },
-      { id: "2", title: "30 min walk", icon: "🚶", category: "fitness", completed: false },
-      { id: "3", title: "Review goals", icon: "📋", category: "professional", completed: false }
-    );
   }
   
   return suggestions;
 }
+
+const quickActions = [
+  {
+    id: "habit",
+    icon: CheckSquare,
+    title: "Start a Habit",
+    description: "Set a small goal and check in daily.",
+    gradient: "action-card-habit",
+    path: "/add-habit",
+  },
+  {
+    id: "workout",
+    icon: Dumbbell,
+    title: "Log Your Workout",
+    description: "Track your activity and see progress.",
+    gradient: "action-card-workout",
+    path: "/log-workout",
+  },
+  {
+    id: "nutrition",
+    icon: Apple,
+    title: "Track Your Nutrition",
+    description: "Understand your eating patterns.",
+    gradient: "action-card-nutrition",
+    path: "/log-food",
+  },
+  {
+    id: "tips",
+    icon: Stars,
+    title: "Personalized Tips",
+    description: "Get daily ideas tailored for you.",
+    gradient: "action-card-tips",
+    path: "/discover",
+  },
+];
 
 export default function HomePage() {
   const navigate = useNavigate();
@@ -282,15 +172,8 @@ export default function HomePage() {
   
   const [habits, setHabits] = useState<Habit[]>([]);
   const [habitsInitialized, setHabitsInitialized] = useState(false);
-
-  const [userName] = useState(() => {
-    return localStorage.getItem("lifeflow_username") || "there";
-  });
-
-  const [hasNotifications] = useState(true);
   const [isTourOpen, setIsTourOpen] = useState(false);
 
-  // Check if tour should be triggered from URL or localStorage
   useEffect(() => {
     const shouldStartTour = localStorage.getItem("lifeflow_start_tour");
     if (shouldStartTour === "true") {
@@ -299,30 +182,20 @@ export default function HomePage() {
     }
   }, []);
 
-  // Initialize habits based on profile
-  // For new users (no saved habits), don't auto-generate habits - let them set their first one
   useEffect(() => {
     if (!isLoading && !habitsInitialized) {
       const saved = localStorage.getItem("lifeflow_habits");
       if (saved) {
         const parsedHabits = JSON.parse(saved);
-        if (parsedHabits.length > 0) {
-          setHabits(parsedHabits);
-        } else {
-          // User has empty habits array - they're new, don't generate
-          setHabits([]);
-        }
+        setHabits(parsedHabits.length > 0 ? parsedHabits : []);
       } else {
-        // No saved habits - user is new, don't auto-generate
-        // They'll see the welcome screen and set their first habit
         setHabits([]);
       }
       setHabitsInitialized(true);
     }
-  }, [isLoading, habitsInitialized, profile]);
+  }, [isLoading, habitsInitialized]);
 
   useEffect(() => {
-    // Only save habits if they exist and were explicitly set (not empty array for new users)
     if (habitsInitialized && habits.length > 0) {
       localStorage.setItem("lifeflow_habits", JSON.stringify(habits));
     }
@@ -334,7 +207,6 @@ export default function HomePage() {
     ));
   };
 
-  // Calculate progress for each category
   const calculateProgress = (category: string) => {
     const categoryHabits = habits.filter((h) => h.category === category);
     if (categoryHabits.length === 0) return 0;
@@ -346,7 +218,6 @@ export default function HomePage() {
   const fitnessProgress = calculateProgress("fitness") || (hasFitness ? 0 : 40);
   const focusProgress = calculateProgress("professional") || (hasProfessional ? 0 : 50);
 
-  // Convert habits for progress card
   const habitProgressData = habits.map((h) => ({
     id: h.id,
     title: h.title,
@@ -356,7 +227,6 @@ export default function HomePage() {
     completed: h.completed,
   }));
 
-  // Completed items
   const completedItems = habits
     .filter((h) => h.completed)
     .map((h) => ({
@@ -366,15 +236,9 @@ export default function HomePage() {
       time: "Earlier today",
     }));
 
-  // Get active focus areas for display
-  const activeFocusAreas = profile.focusAreas.filter(Boolean);
-  
-  // Check if user is new (just onboarded, no habits saved yet)
   const isNewUser = habits.length === 0 && !isLoading && habitsInitialized;
   
-  // Handle "Need Help Setting Habits?" button
   const handleNeedHelpSettingHabits = () => {
-    // Detect persona and generate suggestions
     const personaType = detectPersonaFromProfile(profile);
     const suggestions = getPersonaBasedHabitSuggestions(
       personaType,
@@ -383,7 +247,6 @@ export default function HomePage() {
       profile.professionalHabits || []
     );
     
-    // Store suggestions temporarily for AddHabitPage to use
     localStorage.setItem("lifeflow_habit_suggestions", JSON.stringify({
       suggestions,
       personaType,
@@ -393,120 +256,172 @@ export default function HomePage() {
     navigate("/add-habit");
   };
 
-  // Show new user welcome screen if user has no habits
   if (isNewUser) {
     return <NewUserWelcomeScreen />;
   }
 
-  // Don't render until habits are initialized
   if (!habitsInitialized || isLoading) {
     return null;
   }
 
   return (
-    <MobileLayout>
-      {/* Custom Header with gradient accent */}
+    <MobileLayout className="cosmic-bg">
+      {/* Header */}
       <motion.header
         initial={{ opacity: 0, y: -20 }}
         animate={{ opacity: 1, y: 0 }}
-        className="px-4 pt-safe-top pb-3 flex items-start justify-between relative"
+        className="px-4 pt-safe-top pb-3 flex items-start justify-between relative z-10"
       >
-        {/* Background glow */}
-        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-96 h-32 bg-gradient-to-b from-primary/20 to-transparent blur-3xl pointer-events-none" />
-        
-        <div className="relative">
+        <div>
           <div className="flex items-center gap-2 mb-1">
-            <Sparkles className="w-5 h-5 text-primary" />
             <h1 className="text-[22px] font-bold text-foreground leading-tight">
-              {getGreeting()}, {userName}
+              {getGreeting()}!
             </h1>
+            <Sparkles className="w-5 h-5 text-warning" />
           </div>
-          <p className="text-[15px] text-muted-foreground mt-0.5">
-            {getMotivationalMessage(profile.experience)}
+          <p className="text-body text-foreground/90 font-medium">
+            {getMotivationalMessage()}
+          </p>
+          <p className="text-caption text-muted-foreground">
+            {getSubMessage()}
           </p>
         </div>
-        <motion.button
-          className="relative w-11 h-11 rounded-full bg-gradient-to-br from-card to-muted flex items-center justify-center shadow-[0_4px_16px_rgba(0,0,0,0.2)] border border-border/50"
-          whileTap={{ scale: 0.95 }}
-        >
-          <Bell className="w-5 h-5 text-foreground" />
-          {hasNotifications && (
+        <div className="flex items-center gap-3">
+          <motion.button
+            className="relative w-10 h-10 rounded-full bg-card/50 backdrop-blur-xl flex items-center justify-center border border-border/30"
+            whileTap={{ scale: 0.95 }}
+          >
+            <Bell className="w-5 h-5 text-foreground" />
             <motion.div
-              className="absolute top-2 right-2 w-3 h-3 rounded-full bg-gradient-to-r from-[hsl(var(--warning))] to-[hsl(var(--destructive))]"
+              className="absolute top-1 right-1 w-2.5 h-2.5 rounded-full bg-destructive"
               animate={{ scale: [1, 1.2, 1] }}
               transition={{ duration: 2, repeat: Infinity, repeatDelay: 6 }}
             />
-          )}
-        </motion.button>
+          </motion.button>
+          <motion.div
+            className="w-11 h-11 rounded-full bg-gradient-to-br from-accent to-primary p-0.5"
+            whileTap={{ scale: 0.95 }}
+          >
+            <div className="w-full h-full rounded-full bg-card flex items-center justify-center text-lg font-semibold text-foreground">
+              👤
+            </div>
+          </motion.div>
+        </div>
       </motion.header>
 
-      <MobileContent className="space-y-5">
-        {/* Focus Areas Chips */}
-        {activeFocusAreas.length > 0 && (
-          <motion.div
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.05 }}
-            className="flex gap-2 flex-wrap"
-          >
-            {hasFitness && (
-              <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-fitness/10 text-fitness text-sm font-medium">
-                <Dumbbell className="w-3.5 h-3.5" />
-                <span>Fitness</span>
-              </div>
-            )}
-            {hasPersonal && (
-              <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-habits/10 text-habits text-sm font-medium">
-                <Brain className="w-3.5 h-3.5" />
-                <span>Personal</span>
-              </div>
-            )}
-            {hasProfessional && (
-              <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-finance/10 text-finance text-sm font-medium">
-                <Briefcase className="w-3.5 h-3.5" />
-                <span>Professional</span>
-              </div>
-            )}
-          </motion.div>
-        )}
-
-        {/* Life Ring */}
+      <MobileContent className="space-y-6 relative z-10">
+        {/* Life Ring Section */}
         <motion.div
           initial={{ opacity: 0, scale: 0.9 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={{ delay: 0.1 }}
-          className="flex flex-col items-center py-4"
+          className="flex flex-col items-center py-6"
           data-tour="life-ring"
         >
-          <LifeRing
-            habits={habitsProgress}
-            fitness={fitnessProgress}
-            focus={focusProgress}
-          />
+          <div className="relative">
+            <div className="absolute inset-0 blur-3xl opacity-40 glow-ring rounded-full" />
+            <LifeRing
+              habits={habitsProgress}
+              fitness={fitnessProgress}
+              focus={focusProgress}
+              size={220}
+            />
+          </div>
+          
+          <motion.p
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ delay: 0.4 }}
+            className="text-title font-semibold text-foreground mt-4"
+          >
+            Your Balance in Progress
+          </motion.p>
+          
           <LifeRingLegend />
         </motion.div>
 
-        {/* Fitness Stats Bar - only show if fitness is a focus area */}
-        {hasFitness && (
-          <div data-tour="fitness">
-            <FitnessStatsBar />
-          </div>
-        )}
+        {/* View Details Button */}
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.3 }}
+        >
+          <Button
+            variant="outline"
+            className="w-full py-3 rounded-2xl glass-card border-border/40 text-foreground/80 hover:text-foreground"
+            onClick={() => navigate("/insights")}
+          >
+            View Details
+            <ChevronRight className="w-4 h-4 ml-2" />
+          </Button>
+        </motion.div>
+
+        {/* Quick Action Cards */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.4 }}
+          className="grid grid-cols-2 gap-3"
+        >
+          {quickActions.map((action, index) => (
+            <motion.button
+              key={action.id}
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.4 + index * 0.1 }}
+              className={`action-card ${action.gradient} text-left`}
+              whileTap={{ scale: 0.97 }}
+              onClick={() => navigate(action.path)}
+            >
+              <action.icon className="w-7 h-7 text-white mb-2" />
+              <h3 className="text-body font-semibold text-white leading-tight">
+                {action.title}
+              </h3>
+              <p className="text-micro text-white/70 mt-1 leading-snug">
+                {action.description}
+              </p>
+            </motion.button>
+          ))}
+        </motion.div>
+
+        {/* More Button */}
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.6 }}
+        >
+          <Button
+            variant="outline"
+            className="w-full py-3 rounded-2xl glass-card border-border/40 text-muted-foreground hover:text-foreground"
+            onClick={() => navigate("/more")}
+          >
+            More...
+            <ChevronRight className="w-4 h-4 ml-2" />
+          </Button>
+        </motion.div>
 
         {/* Today's Habits */}
-        <div data-tour="habits">
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.7 }}
+          data-tour="habits"
+        >
           <HabitProgressCard 
             habits={habitProgressData} 
             onToggleComplete={handleToggleComplete}
             onNeedHelp={handleNeedHelpSettingHabits}
           />
-        </div>
-
-        {/* Reminders */}
-        <RemindersCard />
+        </motion.div>
 
         {/* Completed Today */}
-        <CompletedToday items={completedItems} />
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.8 }}
+        >
+          <CompletedToday items={completedItems} />
+        </motion.div>
 
         {/* Bottom spacing for nav */}
         <div className="h-24" />
