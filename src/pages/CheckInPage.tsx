@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Mic, Check } from "lucide-react";
 import { useNavigate } from "react-router-dom";
@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Haptics, ImpactStyle } from "@capacitor/haptics";
 import { Capacitor } from "@capacitor/core";
+import { supabase } from "@/integrations/supabase/client";
+import { useToast } from "@/hooks/use-toast";
 
 const moods = [
   { id: "drained", label: "Drained", emoji: "😔", color: "#6A6D9E" },
@@ -23,14 +25,66 @@ const energyChips: Record<string, string[]> = {
   great: ["High energy", "Thriving", "On fire"],
 };
 
+// Floating particle component
+function FloatingParticle({ delay, duration, size, x, y }: { 
+  delay: number; 
+  duration: number; 
+  size: number; 
+  x: number; 
+  y: number;
+}) {
+  return (
+    <motion.div
+      className="absolute rounded-full bg-white/20"
+      style={{
+        width: size,
+        height: size,
+        left: `${x}%`,
+        top: `${y}%`,
+      }}
+      animate={{
+        y: [0, -30, 0],
+        opacity: [0.2, 0.5, 0.2],
+        scale: [1, 1.2, 1],
+      }}
+      transition={{
+        duration,
+        delay,
+        repeat: Infinity,
+        ease: "easeInOut",
+      }}
+    />
+  );
+}
+
+// Generate random particles
+const particles = Array.from({ length: 20 }, (_, i) => ({
+  id: i,
+  delay: Math.random() * 3,
+  duration: 4 + Math.random() * 4,
+  size: 2 + Math.random() * 4,
+  x: Math.random() * 100,
+  y: Math.random() * 100,
+}));
+
 export default function CheckInPage() {
   const navigate = useNavigate();
+  const { toast } = useToast();
   const [selectedMood, setSelectedMood] = useState<string | null>(null);
   const [selectedChips, setSelectedChips] = useState<string[]>([]);
   const [reflection, setReflection] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isComplete, setIsComplete] = useState(false);
   const [isListening, setIsListening] = useState(false);
+  const [userId, setUserId] = useState<string | null>(null);
+
+  useEffect(() => {
+    const getUser = async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (user) setUserId(user.id);
+    };
+    getUser();
+  }, []);
 
   const triggerHaptic = async () => {
     if (Capacitor.isNativePlatform()) {
@@ -54,27 +108,41 @@ export default function CheckInPage() {
   const handleVoiceInput = () => {
     triggerHaptic();
     setIsListening(true);
-    // Simulate voice input for now
     setTimeout(() => {
       setIsListening(false);
     }, 2000);
   };
 
   const handleSubmit = async () => {
-    if (!selectedMood) return;
+    if (!selectedMood || !userId) return;
     
     triggerHaptic();
     setIsSubmitting(true);
 
-    // Simulate save
-    await new Promise((resolve) => setTimeout(resolve, 500));
-    
-    setIsComplete(true);
-    
-    // Navigate back after feedback
-    setTimeout(() => {
-      navigate("/");
-    }, 1500);
+    try {
+      const { error } = await supabase.from("check_ins").insert({
+        user_id: userId,
+        mood: selectedMood,
+        energy_tags: selectedChips,
+        reflection: reflection || null,
+      });
+
+      if (error) throw error;
+      
+      setIsComplete(true);
+      
+      setTimeout(() => {
+        navigate("/");
+      }, 1500);
+    } catch (error) {
+      console.error("Error saving check-in:", error);
+      toast({
+        title: "Couldn't save check-in",
+        description: "Please try again.",
+        variant: "destructive",
+      });
+      setIsSubmitting(false);
+    }
   };
 
   const selectedMoodData = moods.find((m) => m.id === selectedMood);
@@ -82,6 +150,13 @@ export default function CheckInPage() {
   return (
     <div className="min-h-screen max-w-[430px] mx-auto relative">
       <div className="min-h-screen checkin-bg relative overflow-hidden">
+        {/* Animated floating particles */}
+        <div className="absolute inset-0 overflow-hidden pointer-events-none">
+          {particles.map((particle) => (
+            <FloatingParticle key={particle.id} {...particle} />
+          ))}
+        </div>
+
         {/* Subtle grain overlay */}
         <div className="absolute inset-0 opacity-[0.03] pointer-events-none bg-[url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzMDAiIGhlaWdodD0iMzAwIj48ZmlsdGVyIGlkPSJhIiB4PSIwIiB5PSIwIj48ZmVUdXJidWxlbmNlIGJhc2VGcmVxdWVuY3k9Ii43NSIgc3RpdGNoVGlsZXM9InN0aXRjaCIgdHlwZT0iZnJhY3RhbE5vaXNlIi8+PGZlQ29sb3JNYXRyaXggdHlwZT0ic2F0dXJhdGUiIHZhbHVlcz0iMCIvPjwvZmlsdGVyPjxyZWN0IHdpZHRoPSIxMDAlIiBoZWlnaHQ9IjEwMCUiIGZpbHRlcj0idXJsKCNhKSIgb3BhY2l0eT0iMSIvPjwvc3ZnPg==')]" />
 
@@ -247,7 +322,7 @@ export default function CheckInPage() {
                   >
                     <Button
                       onClick={handleSubmit}
-                      disabled={isSubmitting}
+                      disabled={isSubmitting || !userId}
                       className="w-full h-14 rounded-full text-base font-medium transition-all duration-200"
                       style={{
                         background: selectedMoodData

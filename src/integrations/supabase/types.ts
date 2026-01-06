@@ -14,6 +14,36 @@ export type Database = {
   }
   public: {
     Tables: {
+      check_ins: {
+        Row: {
+          check_in_date: string
+          created_at: string
+          energy_tags: string[] | null
+          id: string
+          mood: string
+          reflection: string | null
+          user_id: string
+        }
+        Insert: {
+          check_in_date?: string
+          created_at?: string
+          energy_tags?: string[] | null
+          id?: string
+          mood: string
+          reflection?: string | null
+          user_id: string
+        }
+        Update: {
+          check_in_date?: string
+          created_at?: string
+          energy_tags?: string[] | null
+          id?: string
+          mood?: string
+          reflection?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       food_logs: {
         Row: {
           created_at: string
