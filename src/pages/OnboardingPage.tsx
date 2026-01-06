@@ -11,6 +11,7 @@ import {
   SkipForward
 } from "lucide-react";
 import { MobileLayout } from "@/components/ui/mobile-layout";
+import { Capacitor } from "@capacitor/core";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
@@ -74,6 +75,164 @@ const SKIPPABLE_STEPS: StepType[] = [
 ];
 
 const STORAGE_KEY = "lifeflow_onboarding_progress";
+
+// Persona Types
+type PersonaType = "balanced" | "fitness-focused" | "professional-driven" | "wellness-seeker" | "holistic-achiever" | "getting-started";
+
+interface Persona {
+  type: PersonaType;
+  name: string;
+  description: string;
+  icon: React.ComponentType<{ className?: string }>;
+  color: string;
+  traits: string[];
+  personalizedMessage: (step: StepType) => string;
+}
+
+// Persona Detection System
+function detectPersona(state: OnboardingState): PersonaType {
+  const { focusAreas, experience, timeCommitment, commitment } = state;
+  
+  // Balanced persona - all three areas selected
+  if (focusAreas.length === 3) {
+    return "holistic-achiever";
+  }
+  
+  // Single focus area personas
+  if (focusAreas.length === 1) {
+    if (focusAreas.includes("fitness")) {
+      return "fitness-focused";
+    }
+    if (focusAreas.includes("professional")) {
+      return "professional-driven";
+    }
+    if (focusAreas.includes("personal")) {
+      return "wellness-seeker";
+    }
+  }
+  
+  // Two focus areas - balanced approach
+  if (focusAreas.length === 2) {
+    return "balanced";
+  }
+  
+  // Starting fresh - new user
+  if (experience === "fresh" || experience === null) {
+    return "getting-started";
+  }
+  
+  return "balanced";
+}
+
+// Persona Definitions
+const personas: Record<PersonaType, Persona> = {
+  "balanced": {
+    type: "balanced",
+    name: "Balanced Builder",
+    description: "You're seeking harmony across multiple life areas",
+    icon: Target,
+    color: "text-primary",
+    traits: ["Multi-faceted", "Balanced", "Comprehensive"],
+    personalizedMessage: (step) => {
+      const messages: Record<string, string> = {
+        "fitnessGoal": "Let's fine-tune your fitness goals while keeping balance in mind",
+        "personalHabits": "Which personal habits will support your balanced lifestyle?",
+        "professionalHabits": "How can we enhance your professional habits without burnout?",
+        "timeCommitment": "With multiple goals, finding the right time balance is key",
+      };
+      return messages[step] || "";
+    },
+  },
+  "fitness-focused": {
+    type: "fitness-focused",
+    name: "Fitness Enthusiast",
+    description: "You're passionate about physical health and wellness",
+    icon: Dumbbell,
+    color: "text-success",
+    traits: ["Active", "Goal-oriented", "Health-conscious"],
+    personalizedMessage: (step) => {
+      const messages: Record<string, string> = {
+        "fitnessGoal": "What's driving your fitness journey? Let's set a clear goal",
+        "activityLevel": "Tell us about your current activity level—we'll build from there",
+        "timeCommitment": "How much time can you dedicate to your fitness goals?",
+      };
+      return messages[step] || "";
+    },
+  },
+  "professional-driven": {
+    type: "professional-driven",
+    name: "Career Achiever",
+    description: "You're focused on professional growth and productivity",
+    icon: Briefcase,
+    color: "text-accent",
+    traits: ["Ambitious", "Structured", "Growth-focused"],
+    personalizedMessage: (step) => {
+      const messages: Record<string, string> = {
+        "professionalHabits": "Which professional habits will help you reach your goals?",
+        "workStyle": "Understanding your work style helps us personalize your approach",
+        "energyPattern": "When do you do your best work? We'll optimize your schedule",
+        "timeCommitment": "Efficient time management is key—how much can you commit?",
+      };
+      return messages[step] || "";
+    },
+  },
+  "wellness-seeker": {
+    type: "wellness-seeker",
+    name: "Wellness Seeker",
+    description: "You're prioritizing personal well-being and life balance",
+    icon: Heart,
+    color: "text-habits",
+    traits: ["Mindful", "Self-care focused", "Holistic"],
+    personalizedMessage: (step) => {
+      const messages: Record<string, string> = {
+        "personalHabits": "Which personal habits matter most to your well-being?",
+        "experience": "Your wellness journey is unique—tell us about your experience",
+        "timeCommitment": "Self-care takes time—what's realistic for your lifestyle?",
+      };
+      return messages[step] || "";
+    },
+  },
+  "holistic-achiever": {
+    type: "holistic-achiever",
+    name: "Holistic Achiever",
+    description: "You're committed to improving all areas of your life",
+    icon: Sparkles,
+    color: "text-primary",
+    traits: ["Comprehensive", "Ambitious", "Integrated"],
+    personalizedMessage: (step) => {
+      const messages: Record<string, string> = {
+        "fitnessGoal": "With a holistic approach, let's define your fitness priorities",
+        "personalHabits": "Personal habits form the foundation—which resonate with you?",
+        "professionalHabits": "Professional habits will elevate your career growth",
+        "timeCommitment": "Balancing everything takes strategy—how much time can you dedicate?",
+      };
+      return messages[step] || "";
+    },
+  },
+  "getting-started": {
+    type: "getting-started",
+    name: "New Explorer",
+    description: "You're beginning your journey to better habits",
+    icon: Compass,
+    color: "text-warning",
+    traits: ["Beginner-friendly", "Simple", "Encouraging"],
+    personalizedMessage: (step) => {
+      const messages: Record<string, string> = {
+        "focus": "Let's start simple—what matters most to you right now?",
+        "experience": "Everyone starts somewhere—what's your experience with habits?",
+        "timeCommitment": "Small steps lead to big changes—what's realistic for you?",
+        "commitment": "Showing up consistently is more important than perfection",
+      };
+      return messages[step] || "";
+    },
+  },
+};
+
+// Get persona from state
+function getPersona(state: OnboardingState): Persona {
+  const personaType = detectPersona(state);
+  return personas[personaType];
+}
 
 // Enhanced page transition variants
 const pageVariants = {
@@ -156,6 +315,52 @@ export default function OnboardingPage() {
     workStyle: null,
     energyPattern: null,
   });
+
+  // Check for OAuth callback and handle authentication
+  useEffect(() => {
+    const checkAuth = async () => {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (session?.user) {
+        // User is authenticated via OAuth, check if they need to complete onboarding
+        const hasOnboarded = localStorage.getItem("lifeflow_onboarded") === "true";
+        if (hasOnboarded) {
+          // User already onboarded, redirect to home
+          navigate("/");
+        } else {
+          // User needs to complete onboarding, they're already on the right page
+          // Check if they have a saved profile
+          const { data: profile } = await supabase
+            .from("profiles")
+            .select("*")
+            .eq("user_id", session.user.id)
+            .single();
+          
+          if (profile) {
+            // User has a profile, they might have started onboarding before
+            // Load their saved progress if any
+            const progress = loadProgress();
+            if (progress && progress.stepIndex > 0) {
+              setSavedProgress(progress);
+              setShowResumePrompt(true);
+            }
+          }
+        }
+      }
+    };
+    checkAuth();
+
+    // Listen for auth state changes
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "SIGNED_IN" && session?.user) {
+        const hasOnboarded = localStorage.getItem("lifeflow_onboarded") === "true";
+        if (hasOnboarded) {
+          navigate("/");
+        }
+      }
+    });
+
+    return () => subscription.unsubscribe();
+  }, [navigate]);
 
   // Check for saved progress on mount
   useEffect(() => {
@@ -315,39 +520,42 @@ export default function OnboardingPage() {
 
   // Hide header on account step
   const showHeader = currentStep !== "account";
+  
+  // Get current persona
+  const currentPersona = getPersona(state);
 
   const renderStep = () => {
     switch (currentStep) {
       case "welcome":
         return <WelcomeVisionStep />;
       case "focus":
-        return <FocusSelectionStep state={state} setState={setState} />;
+        return <FocusSelectionStep state={state} setState={setState} persona={currentPersona} />;
       case "fitnessGoal":
-        return <FitnessGoalStep state={state} setState={setState} />;
+        return <FitnessGoalStep state={state} setState={setState} persona={currentPersona} />;
       case "height":
-        return <HeightStep state={state} setState={setState} />;
+        return <HeightStep state={state} setState={setState} persona={currentPersona} />;
       case "currentWeight":
-        return <CurrentWeightStep state={state} setState={setState} />;
+        return <CurrentWeightStep state={state} setState={setState} persona={currentPersona} />;
       case "targetWeight":
-        return <TargetWeightStep state={state} setState={setState} />;
+        return <TargetWeightStep state={state} setState={setState} persona={currentPersona} />;
       case "activityLevel":
-        return <ActivityLevelStep state={state} setState={setState} />;
+        return <ActivityLevelStep state={state} setState={setState} persona={currentPersona} />;
       case "experience":
-        return <ExperienceStep state={state} setState={setState} />;
+        return <ExperienceStep state={state} setState={setState} persona={currentPersona} />;
       case "timeCommitment":
-        return <TimeCommitmentStep state={state} setState={setState} />;
+        return <TimeCommitmentStep state={state} setState={setState} persona={currentPersona} />;
       case "personalHabits":
-        return <PersonalHabitsStep state={state} setState={setState} />;
+        return <PersonalHabitsStep state={state} setState={setState} persona={currentPersona} />;
       case "professionalHabits":
-        return <ProfessionalHabitsStep state={state} setState={setState} />;
+        return <ProfessionalHabitsStep state={state} setState={setState} persona={currentPersona} />;
       case "workStyle":
-        return <WorkStyleStep state={state} setState={setState} />;
+        return <WorkStyleStep state={state} setState={setState} persona={currentPersona} />;
       case "energyPattern":
-        return <EnergyPatternStep state={state} setState={setState} />;
+        return <EnergyPatternStep state={state} setState={setState} persona={currentPersona} />;
       case "commitment":
-        return <CommitmentStep state={state} setState={setState} />;
+        return <CommitmentStep state={state} setState={setState} persona={currentPersona} />;
       case "encouragement":
-        return <EncouragementStep state={state} />;
+        return <EncouragementStep state={state} persona={currentPersona} />;
       case "account":
         return (
           <AccountCreationStep 
@@ -447,9 +655,17 @@ export default function OnboardingPage() {
                 <ArrowLeft className="w-5 h-5 text-muted-foreground" />
               </motion.button>
               
-              <span className="text-sm text-muted-foreground font-medium">
-                {stepIndex + 1} of {totalSteps}
-              </span>
+              {/* Persona Badge - Show after focus selection */}
+              {stepIndex > 1 && state.focusAreas.length > 0 && (
+                <motion.div
+                  initial={{ scale: 0, opacity: 0 }}
+                  animate={{ scale: 1, opacity: 1 }}
+                  className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-card/80 backdrop-blur-sm border border-border/50"
+                >
+                  <currentPersona.icon className={`w-4 h-4 ${currentPersona.color}`} />
+                  <span className="text-xs font-medium text-foreground/80">{currentPersona.name}</span>
+                </motion.div>
+              )}
 
               {/* Skip button for optional steps */}
               {isSkippable ? (
@@ -467,14 +683,28 @@ export default function OnboardingPage() {
               )}
             </div>
             
-            {/* Progress bar */}
+            {/* Progress bar with persona color hint */}
             <div className="h-1.5 bg-muted rounded-full overflow-hidden">
               <motion.div
-                className="h-full gradient-primary rounded-full"
+                className={`h-full rounded-full ${
+                  stepIndex > 1 && state.focusAreas.length > 0 
+                    ? currentPersona.color === "text-primary" ? "gradient-primary" 
+                    : currentPersona.color === "text-success" ? "bg-gradient-to-r from-success to-success/80"
+                    : currentPersona.color === "text-accent" ? "bg-gradient-to-r from-accent to-accent/80"
+                    : "gradient-primary"
+                    : "gradient-primary"
+                }`}
                 initial={{ width: 0 }}
                 animate={{ width: `${progress}%` }}
                 transition={{ type: "spring", stiffness: 100, damping: 20 }}
               />
+            </div>
+            
+            {/* Step indicator */}
+            <div className="flex justify-center mt-2">
+              <span className="text-xs text-muted-foreground">
+                Step {stepIndex + 1} of {totalSteps}
+              </span>
             </div>
           </motion.div>
         )}
@@ -538,10 +768,17 @@ function AccountCreationStep({
   const handleGoogleSignIn = async () => {
     setIsSigningUp(true);
     try {
+      // Determine redirect URL based on platform
+      let redirectTo = `${window.location.origin}/`;
+      if (Capacitor.isNativePlatform()) {
+        // For mobile, use the app's custom URL scheme
+        redirectTo = `com.lifeflow.app://`;
+      }
+      
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
-          redirectTo: `${window.location.origin}/`,
+          redirectTo,
         },
       });
       if (error) throw error;
@@ -812,7 +1049,7 @@ function WelcomeVisionStep() {
   );
 }
 
-function FocusSelectionStep({ state, setState }: { state: OnboardingState; setState: React.Dispatch<React.SetStateAction<OnboardingState>> }) {
+function FocusSelectionStep({ state, setState, persona }: { state: OnboardingState; setState: React.Dispatch<React.SetStateAction<OnboardingState>>; persona: Persona }) {
   const options = [
     { id: "fitness" as FocusArea, icon: Dumbbell, label: "Physical fitness & health", desc: "Weight, workouts, nutrition", color: "text-fitness" },
     { id: "personal" as FocusArea, icon: Brain, label: "Personal habits", desc: "Sleep, routines, mindset, stress", color: "text-habits" },
@@ -826,6 +1063,20 @@ function FocusSelectionStep({ state, setState }: { state: OnboardingState; setSt
         ? prev.focusAreas.filter(a => a !== id)
         : prev.focusAreas.length < 3 ? [...prev.focusAreas, id] : prev.focusAreas,
     }));
+  };
+
+  // Dynamic messaging based on selections
+  const getDynamicMessage = () => {
+    if (state.focusAreas.length === 0) {
+      return "Select all that apply—we'll tailor your journey";
+    }
+    if (state.focusAreas.length === 1) {
+      return "Great start! You can add more areas or continue";
+    }
+    if (state.focusAreas.length === 2) {
+      return "Perfect balance! Add one more or continue";
+    }
+    return "Excellent! You're covering all areas—let's continue";
   };
 
   return (
@@ -843,8 +1094,22 @@ function FocusSelectionStep({ state, setState }: { state: OnboardingState; setSt
         transition={{ delay: 0.1 }}
         className="text-muted-foreground mb-8"
       >
-        Select all that apply—we'll tailor your journey
+        {getDynamicMessage()}
       </motion.p>
+      
+      {/* Selection count indicator */}
+      {state.focusAreas.length > 0 && (
+        <motion.div
+          initial={{ opacity: 0, scale: 0.9 }}
+          animate={{ opacity: 1, scale: 1 }}
+          className="mb-6 px-4 py-2 rounded-full bg-primary/10 border border-primary/20 inline-flex items-center gap-2"
+        >
+          <Check className="w-4 h-4 text-primary" />
+          <span className="text-sm font-medium text-primary">
+            {state.focusAreas.length} {state.focusAreas.length === 1 ? "area" : "areas"} selected
+          </span>
+        </motion.div>
+      )}
       
       <div className="space-y-3">
         {options.map(({ id, icon: Icon, label, desc, color }, i) => {
@@ -871,7 +1136,7 @@ function FocusSelectionStep({ state, setState }: { state: OnboardingState; setSt
   );
 }
 
-function FitnessGoalStep({ state, setState }: { state: OnboardingState; setState: React.Dispatch<React.SetStateAction<OnboardingState>> }) {
+function FitnessGoalStep({ state, setState, persona }: { state: OnboardingState; setState: React.Dispatch<React.SetStateAction<OnboardingState>>; persona: Persona }) {
   const options = [
     { id: "lose" as FitnessGoal, icon: Scale, label: "Lose weight" },
     { id: "maintain" as FitnessGoal, icon: Heart, label: "Maintain weight" },
@@ -879,6 +1144,8 @@ function FitnessGoalStep({ state, setState }: { state: OnboardingState; setState
     { id: "health" as FitnessGoal, icon: Zap, label: "Improve overall health" },
     { id: "consistency" as FitnessGoal, icon: RefreshCw, label: "Build consistency" },
   ];
+
+  const personalizedMessage = persona.personalizedMessage("fitnessGoal") || "Choose one primary goal";
 
   return (
     <div className="pt-6">
@@ -895,7 +1162,7 @@ function FitnessGoalStep({ state, setState }: { state: OnboardingState; setState
         transition={{ delay: 0.1 }}
         className="text-muted-foreground mb-8"
       >
-        Choose one primary goal
+        {personalizedMessage}
       </motion.p>
       
       <div className="space-y-3">
@@ -919,7 +1186,7 @@ function FitnessGoalStep({ state, setState }: { state: OnboardingState; setState
   );
 }
 
-function HeightStep({ state, setState }: { state: OnboardingState; setState: React.Dispatch<React.SetStateAction<OnboardingState>> }) {
+function HeightStep({ state, setState, persona }: { state: OnboardingState; setState: React.Dispatch<React.SetStateAction<OnboardingState>>; persona: Persona }) {
   return (
     <div className="pt-6">
       <motion.h1 
@@ -958,7 +1225,7 @@ function HeightStep({ state, setState }: { state: OnboardingState; setState: Rea
   );
 }
 
-function CurrentWeightStep({ state, setState }: { state: OnboardingState; setState: React.Dispatch<React.SetStateAction<OnboardingState>> }) {
+function CurrentWeightStep({ state, setState, persona }: { state: OnboardingState; setState: React.Dispatch<React.SetStateAction<OnboardingState>>; persona: Persona }) {
   return (
     <div className="pt-6">
       <motion.h1 
@@ -997,7 +1264,7 @@ function CurrentWeightStep({ state, setState }: { state: OnboardingState; setSta
   );
 }
 
-function TargetWeightStep({ state, setState }: { state: OnboardingState; setState: React.Dispatch<React.SetStateAction<OnboardingState>> }) {
+function TargetWeightStep({ state, setState, persona }: { state: OnboardingState; setState: React.Dispatch<React.SetStateAction<OnboardingState>>; persona: Persona }) {
   return (
     <div className="pt-6">
       <motion.h1 
@@ -1036,7 +1303,7 @@ function TargetWeightStep({ state, setState }: { state: OnboardingState; setStat
   );
 }
 
-function ActivityLevelStep({ state, setState }: { state: OnboardingState; setState: React.Dispatch<React.SetStateAction<OnboardingState>> }) {
+function ActivityLevelStep({ state, setState, persona }: { state: OnboardingState; setState: React.Dispatch<React.SetStateAction<OnboardingState>>; persona: Persona }) {
   const options = [
     { id: "sedentary" as ActivityLevel, label: "Mostly sedentary", desc: "Desk job, little exercise" },
     { id: "light" as ActivityLevel, label: "Lightly active", desc: "Light exercise 1-3 days/week" },
@@ -1083,7 +1350,7 @@ function ActivityLevelStep({ state, setState }: { state: OnboardingState; setSta
   );
 }
 
-function ExperienceStep({ state, setState }: { state: OnboardingState; setState: React.Dispatch<React.SetStateAction<OnboardingState>> }) {
+function ExperienceStep({ state, setState, persona }: { state: OnboardingState; setState: React.Dispatch<React.SetStateAction<OnboardingState>>; persona: Persona }) {
   const options = [
     { id: "fresh" as Experience, icon: Sparkles, label: "I'm starting fresh", desc: "New to building habits" },
     { id: "struggled" as Experience, icon: RefreshCw, label: "I've tried before but struggled", desc: "Looking for a better approach" },
@@ -1131,7 +1398,7 @@ function ExperienceStep({ state, setState }: { state: OnboardingState; setState:
   );
 }
 
-function TimeCommitmentStep({ state, setState }: { state: OnboardingState; setState: React.Dispatch<React.SetStateAction<OnboardingState>> }) {
+function TimeCommitmentStep({ state, setState, persona }: { state: OnboardingState; setState: React.Dispatch<React.SetStateAction<OnboardingState>>; persona: Persona }) {
   const options = [
     { id: "5min" as TimeCommitment, label: "5 minutes", icon: Clock },
     { id: "10min" as TimeCommitment, label: "10 minutes", icon: Clock },
@@ -1184,7 +1451,7 @@ function TimeCommitmentStep({ state, setState }: { state: OnboardingState; setSt
   );
 }
 
-function PersonalHabitsStep({ state, setState }: { state: OnboardingState; setState: React.Dispatch<React.SetStateAction<OnboardingState>> }) {
+function PersonalHabitsStep({ state, setState, persona }: { state: OnboardingState; setState: React.Dispatch<React.SetStateAction<OnboardingState>>; persona: Persona }) {
   const options = [
     { id: "sleep" as PersonalHabit, icon: Moon, label: "Better sleep" },
     { id: "morning" as PersonalHabit, icon: Coffee, label: "Morning routine" },
@@ -1243,7 +1510,7 @@ function PersonalHabitsStep({ state, setState }: { state: OnboardingState; setSt
   );
 }
 
-function ProfessionalHabitsStep({ state, setState }: { state: OnboardingState; setState: React.Dispatch<React.SetStateAction<OnboardingState>> }) {
+function ProfessionalHabitsStep({ state, setState, persona }: { state: OnboardingState; setState: React.Dispatch<React.SetStateAction<OnboardingState>>; persona: Persona }) {
   const options = [
     { id: "focus" as ProfessionalHabit, icon: Focus, label: "Focus & deep work" },
     { id: "schedule" as ProfessionalHabit, icon: Calendar, label: "Consistent work schedule" },
@@ -1302,7 +1569,7 @@ function ProfessionalHabitsStep({ state, setState }: { state: OnboardingState; s
   );
 }
 
-function WorkStyleStep({ state, setState }: { state: OnboardingState; setState: React.Dispatch<React.SetStateAction<OnboardingState>> }) {
+function WorkStyleStep({ state, setState, persona }: { state: OnboardingState; setState: React.Dispatch<React.SetStateAction<OnboardingState>>; persona: Persona }) {
   const options = [
     { id: "structured" as WorkStyle, icon: Calendar, label: "Structured & routine-based", desc: "I prefer consistent schedules" },
     { id: "flexible" as WorkStyle, icon: Compass, label: "Flexible & adaptable", desc: "I work best with variety" },
@@ -1349,7 +1616,7 @@ function WorkStyleStep({ state, setState }: { state: OnboardingState; setState: 
   );
 }
 
-function EnergyPatternStep({ state, setState }: { state: OnboardingState; setState: React.Dispatch<React.SetStateAction<OnboardingState>> }) {
+function EnergyPatternStep({ state, setState, persona }: { state: OnboardingState; setState: React.Dispatch<React.SetStateAction<OnboardingState>>; persona: Persona }) {
   const options = [
     { id: "morning" as EnergyPattern, icon: Coffee, label: "Morning person", desc: "Most productive early in the day" },
     { id: "afternoon" as EnergyPattern, icon: Zap, label: "Afternoon peak", desc: "Hit my stride after lunch" },
@@ -1397,7 +1664,7 @@ function EnergyPatternStep({ state, setState }: { state: OnboardingState; setSta
   );
 }
 
-function CommitmentStep({ state, setState }: { state: OnboardingState; setState: React.Dispatch<React.SetStateAction<OnboardingState>> }) {
+function CommitmentStep({ state, setState, persona }: { state: OnboardingState; setState: React.Dispatch<React.SetStateAction<OnboardingState>>; persona: Persona }) {
   return (
     <div className="pt-6 text-center">
       <motion.div
@@ -1466,7 +1733,7 @@ function CommitmentStep({ state, setState }: { state: OnboardingState; setState:
   );
 }
 
-function EncouragementStep({ state }: { state: OnboardingState }) {
+function EncouragementStep({ state, persona }: { state: OnboardingState; persona: Persona }) {
   // Personalized first day based on selections
   const getFirstDayItems = () => {
     const items = [];

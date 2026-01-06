@@ -1,7 +1,7 @@
 import { motion } from "framer-motion";
 import { 
   Settings, User, Bell, Shield, HelpCircle, 
-  LogOut, ChevronRight, Sparkles, Heart, Star
+  LogOut, ChevronRight, Sparkles, Heart, Star, Wine, Wrench
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { MobileLayout, MobileContent } from "@/components/ui/mobile-layout";
@@ -14,6 +14,12 @@ const menuItems = [
       { icon: User, label: "Profile", description: "Manage your account", path: "/settings" },
       { icon: Bell, label: "Notifications", description: "Customize alerts", path: "/settings" },
       { icon: Shield, label: "Privacy", description: "Data & security", path: "/settings" },
+    ]
+  },
+  {
+    title: "Tools",
+    items: [
+      { icon: Wine, label: "Alcohol Tracker", description: "Track consumption (informational)", path: "/tools/alcohol-tracker" },
     ]
   },
   {

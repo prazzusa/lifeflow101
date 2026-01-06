@@ -3,6 +3,10 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { useEffect } from "react";
+import { Capacitor } from "@capacitor/core";
+import { App } from "@capacitor/app";
+import { supabase } from "@/integrations/supabase/client";
 import WelcomePage from "./pages/WelcomePage";
 import OnboardingPage from "./pages/OnboardingPage";
 import HomePage from "./pages/HomePage";
@@ -18,6 +22,7 @@ import LogCardioPage from "./pages/LogCardioPage";
 import LogStrengthPage from "./pages/LogStrengthPage";
 import LogFoodPage from "./pages/LogFoodPage";
 import LogWeightPage from "./pages/LogWeightPage";
+import AlcoholTrackerPage from "./pages/AlcoholTrackerPage";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -28,33 +33,91 @@ const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
   return hasOnboarded ? <>{children}</> : <Navigate to="/welcome" replace />;
 };
 
-const App = () => (
-  <QueryClientProvider client={queryClient}>
-    <TooltipProvider>
-      <Toaster />
-      <Sonner />
-      <BrowserRouter>
-        <Routes>
-          <Route path="/welcome" element={<WelcomePage />} />
-          <Route path="/onboarding" element={<OnboardingPage />} />
-          <Route path="/" element={<ProtectedRoute><HomePage /></ProtectedRoute>} />
-          <Route path="/fitness" element={<FitnessPage />} />
-          <Route path="/insights" element={<InsightsPage />} />
-          <Route path="/discover" element={<DiscoverPage />} />
-          <Route path="/reflect" element={<ReflectPage />} />
-          <Route path="/add-habit" element={<AddHabitPage />} />
-          <Route path="/settings" element={<SettingsPage />} />
-          <Route path="/more" element={<MorePage />} />
-          <Route path="/fitness/log-workout" element={<LogWorkoutPage />} />
-          <Route path="/fitness/log-cardio" element={<LogCardioPage />} />
-          <Route path="/fitness/log-strength" element={<LogStrengthPage />} />
-          <Route path="/fitness/log-food" element={<LogFoodPage />} />
-          <Route path="/fitness/log-weight" element={<LogWeightPage />} />
-          <Route path="*" element={<NotFound />} />
-        </Routes>
-      </BrowserRouter>
-    </TooltipProvider>
-  </QueryClientProvider>
-);
+const App = () => {
+  // Handle OAuth callback and mobile deep linking
+  useEffect(() => {
+    const handleAuthCallback = async () => {
+      const { data: { session }, error } = await supabase.auth.getSession();
+      
+      if (error) {
+        console.error("Error getting session:", error);
+        return;
+      }
+
+      // If we have a session and user just signed in via OAuth
+      if (session?.user) {
+        // Check if user has completed onboarding
+        const hasOnboarded = localStorage.getItem("lifeflow_onboarded") === "true";
+        
+        // If coming from OAuth redirect, handle appropriately
+        const urlParams = new URLSearchParams(window.location.search);
+        if (urlParams.get("code") || window.location.hash.includes("access_token")) {
+          // OAuth callback detected
+          if (!hasOnboarded) {
+            // Redirect to onboarding if not completed
+            window.history.replaceState({}, "", "/onboarding");
+          } else {
+            // Redirect to home if already onboarded
+            window.history.replaceState({}, "", "/");
+          }
+        }
+      }
+    };
+
+    handleAuthCallback();
+
+    // Handle mobile deep linking for OAuth callbacks
+    if (Capacitor.isNativePlatform()) {
+      App.addListener('appUrlOpen', (data) => {
+        const url = new URL(data.url);
+        const code = url.searchParams.get('code');
+        const accessToken = url.hash.match(/access_token=([^&]+)/)?.[1];
+        
+        if (code || accessToken) {
+          // Handle OAuth callback
+          handleAuthCallback();
+        }
+      });
+
+      // Handle app state changes
+      App.addListener('appStateChange', ({ isActive }) => {
+        if (isActive) {
+          // Check auth state when app becomes active
+          handleAuthCallback();
+        }
+      });
+    }
+  }, []);
+
+  return (
+    <QueryClientProvider client={queryClient}>
+      <TooltipProvider>
+        <Toaster />
+        <Sonner />
+        <BrowserRouter>
+          <Routes>
+            <Route path="/welcome" element={<WelcomePage />} />
+            <Route path="/onboarding" element={<OnboardingPage />} />
+            <Route path="/" element={<ProtectedRoute><HomePage /></ProtectedRoute>} />
+            <Route path="/fitness" element={<FitnessPage />} />
+            <Route path="/insights" element={<InsightsPage />} />
+            <Route path="/discover" element={<DiscoverPage />} />
+            <Route path="/reflect" element={<ReflectPage />} />
+            <Route path="/add-habit" element={<AddHabitPage />} />
+            <Route path="/settings" element={<SettingsPage />} />
+            <Route path="/more" element={<MorePage />} />
+            <Route path="/fitness/log-workout" element={<LogWorkoutPage />} />
+            <Route path="/fitness/log-cardio" element={<LogCardioPage />} />
+            <Route path="/fitness/log-strength" element={<LogStrengthPage />} />
+            <Route path="/fitness/log-food" element={<LogFoodPage />} />
+            <Route path="/fitness/log-weight" element={<LogWeightPage />} />
+            <Route path="/tools/alcohol-tracker" element={<AlcoholTrackerPage />} />
+            <Route path="*" element={<NotFound />} />
+          </Routes>
+        </BrowserRouter>
+      </TooltipProvider>
+    </QueryClientProvider>
+  );
+};
 
 export default App;

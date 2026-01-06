@@ -1,14 +1,41 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { ChevronLeft, Dumbbell, RotateCcw, Hash, Weight, Flame, Check } from "lucide-react";
+import { ChevronLeft, Dumbbell, RotateCcw, Hash, Weight, Flame, Check, Search, X, Plus } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { MobileLayout, MobileContent } from "@/components/ui/mobile-layout";
 import { format, addDays, subDays, isSameDay } from "date-fns";
 import { supabase } from "@/integrations/supabase/client";
 
-const strengthExercises = [
-  "Bench Press", "Squat", "Deadlift", "Shoulder Press", "Bicep Curl",
-  "Tricep Extension", "Lat Pulldown", "Leg Press", "Lunges", "Plank"
+const defaultStrengthExercises = [
+  // Upper Body - Chest
+  "Bench Press", "Incline Bench Press", "Decline Bench Press", "Dumbbell Press", "Chest Fly",
+  "Push-ups", "Dips", "Cable Crossover",
+  
+  // Upper Body - Back
+  "Deadlift", "Lat Pulldown", "Pull-ups", "Bent Over Row", "T-Bar Row",
+  "Seated Row", "Cable Row", "Face Pull", "Shrugs",
+  
+  // Upper Body - Shoulders
+  "Shoulder Press", "Overhead Press", "Lateral Raise", "Front Raise", "Rear Delt Fly",
+  "Arnold Press", "Upright Row",
+  
+  // Upper Body - Arms
+  "Bicep Curl", "Hammer Curl", "Preacher Curl", "Concentration Curl", "Tricep Extension",
+  "Tricep Dips", "Overhead Tricep Extension", "Tricep Pushdown", "Close Grip Bench Press",
+  
+  // Lower Body - Legs
+  "Squat", "Leg Press", "Lunges", "Leg Curl", "Leg Extension", "Romanian Deadlift",
+  "Bulgarian Split Squat", "Calf Raise", "Hip Thrust", "Step-ups",
+  
+  // Core
+  "Plank", "Crunches", "Russian Twist", "Leg Raises", "Mountain Climbers",
+  "Dead Bug", "Bicycle Crunches", "Side Plank",
+  
+  // Full Body
+  "Burpees", "Kettlebell Swing", "Clean and Press", "Thruster",
+  
+  // Other
+  "Farmer's Walk", "Turkish Get-up", "Pallof Press"
 ];
 
 const generateWeekDates = () => {
@@ -31,8 +58,43 @@ export default function LogStrengthPage() {
   const [showExercisePicker, setShowExercisePicker] = useState(false);
   const [showSuccess, setShowSuccess] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [showCreateExercise, setShowCreateExercise] = useState(false);
+  const [newExerciseName, setNewExerciseName] = useState("");
+  const [customExercises, setCustomExercises] = useState<string[]>(() => {
+    const saved = localStorage.getItem("lifeflow_custom_exercises");
+    return saved ? JSON.parse(saved) : [];
+  });
+
+  // Combine default and custom exercises
+  const allExercises = [...defaultStrengthExercises, ...customExercises].sort();
+
+  // Filter exercises based on search
+  const filteredExercises = allExercises.filter(exercise =>
+    exercise.toLowerCase().includes(searchQuery.toLowerCase())
+  );
 
   const weekDates = generateWeekDates();
+
+  // Load saved custom exercises on mount
+  useEffect(() => {
+    const saved = localStorage.getItem("lifeflow_custom_exercises");
+    if (saved) {
+      setCustomExercises(JSON.parse(saved));
+    }
+  }, []);
+
+  const handleCreateExercise = () => {
+    if (newExerciseName.trim() && !allExercises.includes(newExerciseName.trim())) {
+      const updated = [...customExercises, newExerciseName.trim()];
+      setCustomExercises(updated);
+      localStorage.setItem("lifeflow_custom_exercises", JSON.stringify(updated));
+      setSelectedExercise(newExerciseName.trim());
+      setNewExerciseName("");
+      setShowCreateExercise(false);
+      setShowExercisePicker(false);
+    }
+  };
 
   const handleSave = async () => {
     if (isSaving) return;
@@ -268,7 +330,12 @@ export default function LogStrengthPage() {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-end"
-              onClick={() => setShowExercisePicker(false)}
+              onClick={() => {
+                setShowExercisePicker(false);
+                setSearchQuery("");
+                setShowCreateExercise(false);
+                setNewExerciseName("");
+              }}
             >
               <motion.div
                 initial={{ y: "100%" }}
@@ -276,30 +343,160 @@ export default function LogStrengthPage() {
                 exit={{ y: "100%" }}
                 transition={{ duration: 0.25, ease: "easeOut" }}
                 onClick={(e) => e.stopPropagation()}
-                className="w-full bg-card rounded-t-3xl p-5 max-h-[60vh] overflow-y-auto border-t border-border/50"
+                className="w-full bg-card rounded-t-3xl p-5 max-h-[70vh] overflow-y-auto border-t border-border/50 flex flex-col"
               >
                 <div className="flex justify-center mb-4">
                   <div className="w-10 h-1 rounded-full bg-muted-foreground/30" />
                 </div>
-                <h3 className="text-lg font-semibold text-foreground mb-4">Select Exercise</h3>
-                <div className="space-y-2">
-                  {strengthExercises.map((exercise) => (
+                
+                <div className="flex items-center justify-between mb-4">
+                  <h3 className="text-lg font-semibold text-foreground">Select Exercise</h3>
+                  <motion.button
+                    whileTap={{ scale: 0.95 }}
+                    onClick={() => {
+                      setShowExercisePicker(false);
+                      setSearchQuery("");
+                      setShowCreateExercise(false);
+                      setNewExerciseName("");
+                    }}
+                    className="w-8 h-8 rounded-full bg-muted/50 flex items-center justify-center"
+                  >
+                    <X className="w-4 h-4 text-foreground" />
+                  </motion.button>
+                </div>
+
+                {/* Search Bar */}
+                <div className="relative mb-4">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Search exercises..."
+                    className="w-full pl-10 pr-4 py-3 rounded-xl bg-muted/50 border border-border/50 text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-accent/50 transition-all"
+                    autoFocus
+                  />
+                  {searchQuery && (
                     <motion.button
-                      key={exercise}
-                      whileTap={{ scale: 0.98 }}
-                      onClick={() => {
-                        setSelectedExercise(exercise);
-                        setShowExercisePicker(false);
-                      }}
-                      className={`w-full p-4 rounded-xl text-left transition-colors ${
-                        selectedExercise === exercise
-                          ? "bg-accent/20 text-accent font-medium border border-accent/50"
-                          : "bg-muted/50 text-foreground border border-border/50"
-                      }`}
+                      initial={{ opacity: 0, scale: 0.8 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      whileTap={{ scale: 0.9 }}
+                      onClick={() => setSearchQuery("")}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-muted flex items-center justify-center"
                     >
-                      {exercise}
+                      <X className="w-3.5 h-3.5 text-muted-foreground" />
                     </motion.button>
-                  ))}
+                  )}
+                </div>
+
+                {/* Create New Exercise Button */}
+                {!showCreateExercise && (
+                  <motion.button
+                    initial={{ opacity: 0, y: -10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    whileTap={{ scale: 0.98 }}
+                    onClick={() => setShowCreateExercise(true)}
+                    className="w-full mb-4 py-3 px-4 rounded-xl bg-gradient-to-r from-accent/20 to-primary/20 border-2 border-dashed border-accent/50 text-accent font-semibold flex items-center justify-center gap-2 hover:from-accent/30 hover:to-primary/30 transition-all"
+                  >
+                    <Plus className="w-5 h-5" />
+                    Create New Exercise
+                  </motion.button>
+                )}
+
+                {/* Create Exercise Form */}
+                <AnimatePresence>
+                  {showCreateExercise && (
+                    <motion.div
+                      initial={{ opacity: 0, height: 0 }}
+                      animate={{ opacity: 1, height: "auto" }}
+                      exit={{ opacity: 0, height: 0 }}
+                      className="mb-4 p-4 rounded-xl bg-muted/30 border border-border/50"
+                    >
+                      <label className="text-sm font-semibold text-foreground mb-2 block">
+                        Exercise Name
+                      </label>
+                      <div className="flex gap-2">
+                        <input
+                          type="text"
+                          value={newExerciseName}
+                          onChange={(e) => setNewExerciseName(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              handleCreateExercise();
+                            }
+                          }}
+                          placeholder="e.g., Custom Bench Press"
+                          className="flex-1 px-4 py-2 rounded-xl bg-background border border-border/50 text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-accent/50"
+                          autoFocus
+                        />
+                        <motion.button
+                          whileTap={{ scale: 0.95 }}
+                          onClick={handleCreateExercise}
+                          disabled={!newExerciseName.trim() || allExercises.includes(newExerciseName.trim())}
+                          className="px-4 py-2 rounded-xl bg-gradient-to-r from-accent to-primary text-white font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                          Add
+                        </motion.button>
+                        <motion.button
+                          whileTap={{ scale: 0.95 }}
+                          onClick={() => {
+                            setShowCreateExercise(false);
+                            setNewExerciseName("");
+                          }}
+                          className="px-4 py-2 rounded-xl bg-muted/50 text-foreground"
+                        >
+                          Cancel
+                        </motion.button>
+                      </div>
+                      {allExercises.includes(newExerciseName.trim()) && newExerciseName.trim() && (
+                        <p className="text-xs text-destructive mt-2">This exercise already exists</p>
+                      )}
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+
+                {/* Exercise List */}
+                <div className="space-y-2 flex-1 overflow-y-auto">
+                  {filteredExercises.length === 0 ? (
+                    <div className="text-center py-8">
+                      <Dumbbell className="w-12 h-12 text-muted-foreground mx-auto mb-3 opacity-50" />
+                      <p className="text-muted-foreground">No exercises found</p>
+                      <p className="text-xs text-muted-foreground mt-1">
+                        {searchQuery ? "Try a different search term" : "Create a new exercise above"}
+                      </p>
+                    </div>
+                  ) : (
+                    filteredExercises.map((exercise) => {
+                      const isCustom = customExercises.includes(exercise);
+                      return (
+                        <motion.button
+                          key={exercise}
+                          initial={{ opacity: 0, x: -20 }}
+                          animate={{ opacity: 1, x: 0 }}
+                          whileTap={{ scale: 0.98 }}
+                          onClick={() => {
+                            setSelectedExercise(exercise);
+                            setShowExercisePicker(false);
+                            setSearchQuery("");
+                            setShowCreateExercise(false);
+                            setNewExerciseName("");
+                          }}
+                          className={`w-full p-4 rounded-xl text-left transition-colors flex items-center justify-between ${
+                            selectedExercise === exercise
+                              ? "bg-accent/20 text-accent font-medium border border-accent/50"
+                              : "bg-muted/50 text-foreground border border-border/50 hover:bg-muted/70"
+                          }`}
+                        >
+                          <span>{exercise}</span>
+                          {isCustom && (
+                            <span className="text-xs px-2 py-1 rounded-full bg-accent/20 text-accent">
+                              Custom
+                            </span>
+                          )}
+                        </motion.button>
+                      );
+                    })
+                  )}
                 </div>
               </motion.div>
             </motion.div>

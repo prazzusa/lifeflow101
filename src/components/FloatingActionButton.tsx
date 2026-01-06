@@ -53,6 +53,7 @@ export function FloatingActionButton() {
 
         {/* Main FAB */}
         <motion.button
+          data-tour="floating-button"
           whileTap={{ scale: 0.95 }}
           onClick={() => setIsOpen(!isOpen)}
           className="w-14 h-14 rounded-full gradient-primary flex items-center justify-center shadow-lg"

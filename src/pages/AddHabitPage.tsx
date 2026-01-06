@@ -34,16 +34,25 @@ export default function AddHabitPage() {
 
   const handleSave = () => {
     const habits = JSON.parse(localStorage.getItem("lifeflow_habits") || "[]");
-    habits.push({
+    const newHabit = {
       id: Date.now().toString(),
       title,
       icon: selectedIcon,
       category: selectedCategory,
       completed: false,
       note: note.trim() || undefined,
-    });
+    };
+    habits.push(newHabit);
     localStorage.setItem("lifeflow_habits", JSON.stringify(habits));
-    navigate("/");
+    
+    // Mark that user has set at least one habit (so they won't see welcome screen again)
+    localStorage.setItem("lifeflow_has_habits", "true");
+    
+    // Clear suggestions if they were used
+    localStorage.removeItem("lifeflow_habit_suggestions");
+    
+    // Force reload to show regular HomePage (since they now have habits)
+    window.location.href = "/";
   };
 
   const handleSuggestion = (habit: typeof suggestedHabits[0]) => {

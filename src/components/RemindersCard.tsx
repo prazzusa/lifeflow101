@@ -88,30 +88,9 @@ export function RemindersCard() {
   const activeReminders = reminders.filter(r => !r.completed);
   const completedReminders = reminders.filter(r => r.completed);
 
-  // Show empty state for new users
+  // Hide the card completely if there are no reminders
   if (!isLoading && reminders.length === 0) {
-    return (
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.5 }}
-        className="bg-card/60 backdrop-blur-xl rounded-3xl p-5 border border-border/50"
-      >
-        <div className="flex items-center gap-2 mb-4">
-          <div className="w-8 h-8 rounded-full bg-warning/20 flex items-center justify-center">
-            <Bell className="w-4 h-4 text-warning" />
-          </div>
-          <h3 className="text-base font-semibold text-foreground">Reminders</h3>
-        </div>
-        
-        <div className="text-center py-6">
-          <p className="text-muted-foreground text-sm mb-2">No reminders yet</p>
-          <p className="text-muted-foreground/70 text-xs">
-            Add reminders to stay on track with your goals
-          </p>
-        </div>
-      </motion.div>
-    );
+    return null;
   }
 
   return (

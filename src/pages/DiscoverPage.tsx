@@ -3,12 +3,14 @@ import { motion, AnimatePresence } from "framer-motion";
 import { 
   Compass, ChefHat, Lightbulb, Sparkles, Clock, Flame, 
   RefreshCw, Heart, Leaf, Brain, Zap, Apple, Footprints,
-  Quote
+  Quote, Target, TrendingUp, Calendar, BookOpen, CheckCircle2,
+  ArrowRight, Rocket, Star
 } from "lucide-react";
 import { MobileLayout, MobileHeader, MobileContent } from "@/components/ui/mobile-layout";
 import { BottomNav } from "@/components/BottomNav";
 import { supabase } from "@/integrations/supabase/client";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useUserProfile } from "@/hooks/useUserProfile";
 
 interface Recipe {
   title: string;
@@ -152,11 +154,32 @@ export default function DiscoverPage() {
           </div>
         </motion.div>
 
-        {/* Motivation Quote */}
+        {/* Weekly Planning Tip */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.1 }}
+          className="glass-card rounded-2xl p-5 mb-6 border-l-4 border-primary"
+        >
+          <div className="flex gap-4">
+            <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-primary/20 to-accent/20 flex items-center justify-center flex-shrink-0">
+              <currentDayTip.icon className="w-6 h-6 text-primary" />
+            </div>
+            <div className="flex-1">
+              <div className="flex items-center gap-2 mb-2">
+                <span className="text-sm font-semibold text-primary">{currentDayTip.day}</span>
+                <span className="text-xs text-muted-foreground">Planning Tip</span>
+              </div>
+              <p className="text-foreground text-sm leading-relaxed">{currentDayTip.tip}</p>
+            </div>
+          </div>
+        </motion.div>
+
+        {/* Motivation Quote */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.15 }}
           className="glass-card rounded-2xl p-5 mb-6 border-l-4 border-amber-500"
         >
           {loadingMotivation ? (
@@ -172,7 +195,53 @@ export default function DiscoverPage() {
                 <p className="text-muted-foreground text-sm mt-2">— {motivation.author}</p>
               </div>
             </div>
-          ) : null}
+          ) : (
+            <div className="flex gap-3">
+              <Quote className="w-6 h-6 text-amber-500 flex-shrink-0 mt-1" />
+              <div>
+                <p className="text-foreground italic">"{motivationalContent[0].quote}"</p>
+                <p className="text-muted-foreground text-sm mt-2">— {motivationalContent[0].author}</p>
+              </div>
+            </div>
+          )}
+        </motion.div>
+
+        {/* Planning & Productivity Tips */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.2 }}
+          className="mb-6"
+        >
+          <div className="flex items-center gap-2 mb-4">
+            <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-indigo-400 to-purple-500 flex items-center justify-center">
+              <Lightbulb className="w-4 h-4 text-white" />
+            </div>
+            <h3 className="text-lg font-semibold text-foreground">Planning & Productivity</h3>
+          </div>
+
+          <div className="space-y-3">
+            {planningContent.slice(0, 2).map((item, index) => {
+              const IconComponent = item.icon;
+              return (
+                <motion.div
+                  key={item.title}
+                  initial={{ opacity: 0, x: -20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ delay: 0.25 + index * 0.1 }}
+                  className="glass-card rounded-2xl p-4 flex gap-4"
+                >
+                  <div className={`w-12 h-12 rounded-xl bg-gradient-to-br ${item.color} flex items-center justify-center flex-shrink-0`}>
+                    <IconComponent className="w-6 h-6 text-white" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <h4 className="font-semibold text-foreground mb-1.5">{item.title}</h4>
+                    <p className="text-sm text-muted-foreground leading-relaxed">{item.content}</p>
+                  </div>
+                </motion.div>
+              );
+            })}
+          </div>
         </motion.div>
 
         {/* Recipe of the Day */}
@@ -316,18 +385,69 @@ export default function DiscoverPage() {
           )}
         </motion.div>
 
+        {/* Quick Actions */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.45 }}
+          className="mb-6"
+        >
+          <div className="flex items-center gap-2 mb-4">
+            <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-rose-400 to-pink-500 flex items-center justify-center">
+              <Rocket className="w-4 h-4 text-white" />
+            </div>
+            <h3 className="text-lg font-semibold text-foreground">Quick Actions</h3>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            {[
+              { icon: Target, label: "Set Weekly Goal", color: "from-blue-500 to-indigo-600" },
+              { icon: BookOpen, label: "Review Progress", color: "from-green-500 to-emerald-600" },
+              { icon: Calendar, label: "Plan Tomorrow", color: "from-purple-500 to-violet-600" },
+              { icon: CheckCircle2, label: "Reflect Today", color: "from-amber-500 to-orange-600" }
+            ].map((action, index) => {
+              const IconComponent = action.icon;
+              return (
+                <motion.button
+                  key={action.label}
+                  initial={{ opacity: 0, scale: 0.9 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  transition={{ delay: 0.5 + index * 0.05 }}
+                  whileHover={{ scale: 1.02 }}
+                  whileTap={{ scale: 0.98 }}
+                  className={`glass-card rounded-2xl p-4 flex flex-col items-center gap-2 border border-border/50 hover:border-primary/50 transition-all`}
+                >
+                  <div className={`w-10 h-10 rounded-xl bg-gradient-to-br ${action.color} flex items-center justify-center`}>
+                    <IconComponent className="w-5 h-5 text-white" />
+                  </div>
+                  <span className="text-xs font-medium text-foreground text-center">{action.label}</span>
+                </motion.button>
+              );
+            })}
+          </div>
+        </motion.div>
+
         {/* Encouragement */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.5 }}
+          transition={{ delay: 0.6 }}
           className="mt-6 p-5 rounded-2xl bg-gradient-to-r from-success/10 to-emerald-500/10 border border-success/20"
         >
-          <div className="flex items-center gap-3">
-            <Heart className="w-6 h-6 text-success" />
-            <p className="text-foreground text-sm">
-              Small steps lead to big changes. You're doing great! 💚
-            </p>
+          <div className="flex items-start gap-3">
+            <Heart className="w-6 h-6 text-success flex-shrink-0 mt-0.5" />
+            <div>
+              <p className="text-foreground text-sm font-medium mb-1">
+                You're on the right track! 💚
+              </p>
+              <p className="text-muted-foreground text-xs">
+                {profile.experience === "fresh" 
+                  ? "Every expert was once a beginner. Keep showing up!"
+                  : profile.experience === "rebuilding"
+                  ? "Welcome back! Every day is a fresh start. You've got this!"
+                  : "Small steps lead to big changes. Consistency over perfection!"}
+              </p>
+            </div>
           </div>
         </motion.div>
       </MobileContent>
