@@ -2,7 +2,8 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useState, useEffect } from "react";
 import { MobileLayout, MobileContent } from "@/components/ui/mobile-layout";
 import { BottomNav } from "@/components/BottomNav";
-import { 
+import { MoodInsights } from "@/components/MoodInsights";
+import {
   Bell, 
   Filter, 
   TrendingUp, 
@@ -38,11 +39,12 @@ import { format, addDays, startOfWeek, isSameDay } from "date-fns";
 // Category configuration
 const categories = [
   { id: "habits", label: "Habits", color: "hsl(217, 91%, 60%)" },
+  { id: "mood", label: "Mood", color: "hsl(330, 81%, 60%)" },
   { id: "workout", label: "Workout", color: "hsl(142, 71%, 45%)" },
   { id: "nutrition", label: "Nutrition", color: "hsl(32, 95%, 55%)" },
   { id: "weight", label: "Weight", color: "hsl(271, 91%, 65%)" },
-  { id: "reminders", label: "Reminders", color: "hsl(330, 81%, 60%)" },
-  { id: "reflection", label: "Reflection", color: "hsl(45, 93%, 58%)" },
+  { id: "reminders", label: "Reminders", color: "hsl(45, 93%, 58%)" },
+  { id: "reflection", label: "Reflection", color: "hsl(180, 70%, 50%)" },
 ];
 
 const timeFilters = ["7D", "4W", "6M", "1Y"];
@@ -704,6 +706,8 @@ export default function InsightsPage() {
     switch (activeCategory) {
       case "habits":
         return <HabitsInsights />;
+      case "mood":
+        return <MoodInsights />;
       case "workout":
         return <WorkoutInsights />;
       case "nutrition":
