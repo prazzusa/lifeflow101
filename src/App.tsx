@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { useEffect } from "react";
 import { Capacitor } from "@capacitor/core";
-import { App } from "@capacitor/app";
+import { App as CapacitorApp } from "@capacitor/app";
 import { supabase } from "@/integrations/supabase/client";
 import WelcomePage from "./pages/WelcomePage";
 import OnboardingPage from "./pages/OnboardingPage";
@@ -68,7 +68,7 @@ const App = () => {
 
     // Handle mobile deep linking for OAuth callbacks
     if (Capacitor.isNativePlatform()) {
-      App.addListener('appUrlOpen', (data) => {
+      CapacitorApp.addListener('appUrlOpen', (data) => {
         const url = new URL(data.url);
         const code = url.searchParams.get('code');
         const accessToken = url.hash.match(/access_token=([^&]+)/)?.[1];
@@ -80,7 +80,7 @@ const App = () => {
       });
 
       // Handle app state changes
-      App.addListener('appStateChange', ({ isActive }) => {
+      CapacitorApp.addListener('appStateChange', ({ isActive }) => {
         if (isActive) {
           // Check auth state when app becomes active
           handleAuthCallback();
