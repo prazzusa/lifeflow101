@@ -66,14 +66,16 @@ export function LifeRing({ habits, fitness, focus, size = 200 }: LifeRingProps) 
       {/* Center content */}
       <div className="absolute inset-0 flex flex-col items-center justify-center">
         <motion.span 
-          className="text-display font-bold text-foreground"
+          className="text-display-lg font-bold text-foreground"
           initial={{ scale: 0.5, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
           transition={{ delay: 0.5, duration: 0.4 }}
         >
           {totalProgress}%
         </motion.span>
-        <span className="text-caption text-muted-foreground">Today</span>
+        <span className="text-caption text-muted-foreground text-center leading-tight">
+          Today's<br />Activity
+        </span>
       </div>
     </div>
   );
@@ -81,17 +83,17 @@ export function LifeRing({ habits, fitness, focus, size = 200 }: LifeRingProps) 
 
 export function LifeRingLegend() {
   const items = [
-    { color: "bg-habits", label: "Habits" },
-    { color: "bg-fitness", label: "Fitness" },
-    { color: "bg-focus", label: "Focus" },
+    { color: "bg-habits", label: "Habits", icon: "✓" },
+    { color: "bg-fitness", label: "Fitness", icon: "🥬" },
+    { color: "bg-focus", label: "Focus", icon: "◉" },
   ];
 
   return (
-    <div className="flex justify-center gap-5 mt-4">
+    <div className="flex justify-center gap-6 mt-3">
       {items.map((item) => (
         <div key={item.label} className="flex items-center gap-2">
           <div className={`w-3 h-3 rounded-full ${item.color}`} />
-          <span className="text-micro text-muted-foreground">{item.label}</span>
+          <span className="text-caption text-foreground/80">{item.label}</span>
         </div>
       ))}
     </div>
