@@ -23,17 +23,17 @@ export function CompletedToday({ items }: CompletedTodayProps) {
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay: 0.7 }}
-      className="bg-card/85 backdrop-blur-xl rounded-3xl overflow-hidden shadow-[0_8px_24px_rgba(0,0,0,0.06)]"
+      className="bg-gradient-to-br from-[rgba(255,141,214,0.14)] to-[rgba(109,93,246,0.08)] backdrop-blur-xl rounded-3xl overflow-hidden shadow-[0_10px_32px_rgba(255,141,214,0.12)]"
     >
       {/* Header - Always visible */}
       <motion.button
         onClick={() => setIsExpanded(!isExpanded)}
-        className="w-full flex items-center justify-between p-4 hover:bg-muted/30 transition-colors"
+        className="w-full flex items-center justify-between p-4 hover:bg-[rgba(255,141,214,0.06)] transition-colors"
         whileTap={{ scale: 0.98 }}
       >
         <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-full bg-[hsl(var(--success))]/20 flex items-center justify-center">
-            <CheckCircle2 className="w-4 h-4 text-[hsl(var(--success))]" />
+          <div className="w-8 h-8 rounded-full bg-[rgba(255,141,214,0.22)] flex items-center justify-center">
+            <CheckCircle2 className="w-4 h-4 text-[#7C3AED]" />
           </div>
           <span className="text-base font-semibold text-foreground">
             Completed Today
@@ -67,7 +67,7 @@ export function CompletedToday({ items }: CompletedTodayProps) {
                   initial={{ opacity: 0, y: -10 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: index * 0.05 }}
-                  className="flex items-center gap-3 p-3 rounded-xl bg-[hsl(var(--success))]/10"
+                  className="flex items-center gap-3 p-3 rounded-xl bg-[rgba(255,141,214,0.14)]"
                 >
                   <span className="text-xl">{item.icon}</span>
                   <div className="flex-1 min-w-0">
@@ -76,7 +76,7 @@ export function CompletedToday({ items }: CompletedTodayProps) {
                     </p>
                     <p className="text-xs text-muted-foreground">{item.time}</p>
                   </div>
-                  <CheckCircle2 className="w-5 h-5 text-[hsl(var(--success))]" />
+                  <CheckCircle2 className="w-5 h-5 text-[#FF5E99]" />
                 </motion.div>
               ))}
             </div>

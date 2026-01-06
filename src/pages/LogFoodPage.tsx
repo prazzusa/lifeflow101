@@ -1,6 +1,6 @@
 import { motion, AnimatePresence } from "framer-motion";
-import { useState } from "react";
-import { ArrowLeft, Utensils, Search, Flame, Check, Coffee, Sun, Moon, Cookie } from "lucide-react";
+import { useState, useRef } from "react";
+import { ArrowLeft, Utensils, Search, Flame, Check, Coffee, Sun, Moon, Cookie, Camera, Barcode } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { MobileLayout, MobileContent } from "@/components/ui/mobile-layout";
 import { supabase } from "@/integrations/supabase/client";
@@ -31,6 +31,16 @@ export default function LogFoodPage() {
   const [selectedFoods, setSelectedFoods] = useState<typeof quickFoods>([]);
   const [showSuccess, setShowSuccess] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+
+  // Scan modal state and refs
+  const [showScanModal, setShowScanModal] = useState<null | 'barcode' | 'meal'>(null);
+  const [scannerSupported, setScannerSupported] = useState<boolean>(false);
+  const [scanResult, setScanResult] = useState<string | null>(null);
+  const [isScanning, setIsScanning] = useState(false);
+  const [mealScanResult, setMealScanResult] = useState<typeof quickFoods | null>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
 
   const totalCalories = selectedFoods.reduce((sum, food) => sum + food.calories, 0);
 
@@ -128,6 +138,41 @@ export default function LogFoodPage() {
           transition={{ delay: 0.1 }}
         >
           <label className="text-sm font-semibold text-foreground mb-3 block">Add Foods</label>
+
+          {/* Scan Options */}
+          <div className="flex gap-2 mb-4">
+            <motion.button
+              whileTap={{ scale: 0.98 }}
+              onClick={async () => {
+                setShowScanModal('barcode');
+                setScanResult(null);
+                setMealScanResult(null);
+                // feature detection for BarcodeDetector
+                const supported = typeof (window as any).BarcodeDetector !== 'undefined';
+                setScannerSupported(supported);
+                setIsScanning(false);
+              }}
+              className="flex-1 px-3 py-2 rounded-2xl bg-gradient-to-r from-accent to-primary text-white text-sm flex items-center gap-2 shadow-md hover:opacity-95"
+            >
+              <Barcode className="w-4 h-4 text-white" />
+              <span>Barcode Scan</span>
+            </motion.button>
+
+            <motion.button
+              whileTap={{ scale: 0.98 }}
+              onClick={() => {
+                setShowScanModal('meal');
+                setScanResult(null);
+                setMealScanResult(null);
+                setIsScanning(false);
+              }}
+              className="flex-1 px-3 py-2 rounded-2xl bg-gradient-to-r from-warning to-success text-white text-sm flex items-center gap-2 shadow-md hover:opacity-95"
+            >
+              <Camera className="w-4 h-4 text-white" />
+              <span>Meal Scan</span>
+            </motion.button>
+          </div>
+
           <div className="relative mb-4">
             <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
             <input
@@ -223,6 +268,201 @@ export default function LogFoodPage() {
         </motion.button>
 
         <div className="h-8" />
+
+        {/* Scan Modal */}
+        <AnimatePresence>
+          {showScanModal && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm"
+            >
+              <motion.div
+                initial={{ scale: 0.9, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                exit={{ scale: 0.9, opacity: 0 }}
+                className="bg-card border border-border/50 rounded-3xl p-4 w-[92%] max-w-md mx-4"
+              >
+                <div className="flex items-center justify-between mb-3">
+                  <h3 className="text-sm font-semibold text-foreground">{showScanModal === 'barcode' ? 'Barcode Scan' : 'Meal Scan'}</h3>
+                  <motion.button
+                    whileTap={{ scale: 0.95 }}
+                    onClick={() => {
+                      // stop media stream
+                      if (streamRef.current) {
+                        streamRef.current.getTracks().forEach(t => t.stop());
+                        streamRef.current = null;
+                      }
+                      setShowScanModal(null);
+                    }}
+                    className="text-muted-foreground"
+                  >
+                    Close
+                  </motion.button>
+                </div>
+
+                {/* Video / Canvas area */}
+                <div className="w-full h-56 rounded-xl overflow-hidden bg-muted/50 flex items-center justify-center mb-3">
+                  {showScanModal === 'barcode' ? (
+                    <div className="w-full h-full relative">
+                      <video ref={videoRef} className="w-full h-full object-cover" autoPlay playsInline />
+                      {!scannerSupported && (
+                        <div className="absolute inset-0 flex items-center justify-center text-sm text-muted-foreground">Your browser does not support BarcodeDetector. Try this on mobile or use a native build.</div>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="w-full h-full relative flex items-center justify-center flex-col gap-3">
+                      <video ref={videoRef} className="w-full h-full object-cover" autoPlay playsInline />
+                      <button
+                        onClick={async () => {
+                          if (!videoRef.current) return;
+                          const video = videoRef.current;
+                          const canvas = document.createElement('canvas');
+                          canvas.width = video.videoWidth || 640;
+                          canvas.height = video.videoHeight || 480;
+                          const ctx = canvas.getContext('2d');
+                          if (!ctx) return;
+                          ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+                          canvas.toBlob(async (blob) => {
+                            if (!blob) return;
+                            // Mock meal recognition: in real app, POST blob to recognition service
+                            setIsScanning(true);
+                            const results = await new Promise<typeof quickFoods>((res) => setTimeout(() => res([
+                              { name: 'Salad', calories: 150, emoji: '🥗' },
+                              { name: 'Grilled Chicken', calories: 250, emoji: '🍗' }
+                            ]), 1200));
+                            setMealScanResult(results);
+                            setIsScanning(false);
+                            // stop camera
+                            if (streamRef.current) {
+                              streamRef.current.getTracks().forEach(t => t.stop());
+                              streamRef.current = null;
+                            }
+                          }, 'image/jpeg');
+                        }}
+                        className="px-4 py-2 rounded-full bg-primary text-white"
+                      >
+                        {isScanning ? 'Scanning...' : 'Capture & Scan'}
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {/* Showing results */}
+                <div className="space-y-2">
+                  {scanResult && (
+                    <div className="text-sm text-muted-foreground">Detected value: <span className="text-foreground font-semibold">{scanResult}</span></div>
+                  )}
+
+                  {mealScanResult && (
+                    <div className="space-y-2">
+                      <div className="text-sm font-semibold text-foreground">Recognized Foods</div>
+                      <div className="flex flex-wrap gap-2 mt-2">
+                        {mealScanResult.map((f, i) => (
+                          <button
+                            key={`${f.name}-${i}`}
+                            onClick={() => {
+                              setSelectedFoods(prev => [...prev, f]);
+                              setShowScanModal(null);
+                            }}
+                            className="px-3 py-2 rounded-full bg-muted/50 border border-border/50 text-sm flex items-center gap-2"
+                          >
+                            <span>{f.emoji}</span>
+                            <span className="text-foreground">{f.name}</span>
+                            <span className="text-xs text-muted-foreground">{f.calories}cal</span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {!mealScanResult && showScanModal === 'meal' && (
+                    <div className="text-sm text-muted-foreground">Take a photo of your meal and tap <span className="text-foreground font-semibold">Capture & Scan</span>.</div>
+                  )}
+
+                  {/* Start barcode scanning button */}
+                  {showScanModal === 'barcode' && (
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={async () => {
+                          if (!videoRef.current) return;
+
+                          try {
+                            const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+                            streamRef.current = stream;
+                            videoRef.current.srcObject = stream as any;
+                            await videoRef.current.play();
+
+                            const Detector = (window as any).BarcodeDetector;
+                            if (!Detector) {
+                              setScannerSupported(false);
+                              return;
+                            }
+
+                            setScannerSupported(true);
+                            setIsScanning(true);
+
+                            const detector = new Detector({ formats: ['ean_13', 'upc_a', 'upc_e', 'code_128', 'qr_code'] });
+
+                            const poll = async () => {
+                              if (!videoRef.current) return;
+                              try {
+                                const detections = await detector.detect(videoRef.current);
+                                if (detections && detections.length > 0) {
+                                  const val = detections[0].rawValue || detections[0].rawData;
+                                  setScanResult(val);
+                                  // Mock fetching food by barcode
+                                  const food = await new Promise<typeof quickFoods[0]>((res) => setTimeout(() => res({ name: 'Protein Bar', calories: 220, emoji: '🍫' }), 800));
+                                  setSelectedFoods(prev => [...prev, food]);
+                                  // stop stream
+                                  if (streamRef.current) {
+                                    streamRef.current.getTracks().forEach(t => t.stop());
+                                    streamRef.current = null;
+                                  }
+                                  setIsScanning(false);
+                                  setTimeout(() => setShowScanModal(null), 600);
+                                  return;
+                                }
+                              } catch (err) {
+                                console.error('Barcode detect error', err);
+                              }
+                              if (isScanning && videoRef.current) setTimeout(poll, 300);
+                            };
+
+                            poll();
+                          } catch (err) {
+                            console.error('Camera error', err);
+                          }
+                        }}
+                        className="px-3 py-2 rounded-full bg-primary text-white"
+                      >
+                        {isScanning ? 'Scanning...' : 'Start Barcode Scan'}
+                      </button>
+
+                      <button
+                        onClick={() => {
+                          // fallback: enter code manually
+                          const code = prompt('Enter barcode value manually');
+                          if (code) {
+                            setScanResult(code);
+                            setSelectedFoods(prev => [...prev, { name: 'Product (manual)', calories: 200, emoji: '🍫' }]);
+                            setShowScanModal(null);
+                          }
+                        }}
+                        className="px-3 py-2 rounded-full bg-muted/50 border border-border/50"
+                      >
+                        Enter Manually
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
       </MobileContent>
 
       {/* Success Overlay */}

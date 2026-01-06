@@ -108,9 +108,11 @@ const App = () => {
             <Route path="/add-habit" element={<AddHabitPage />} />
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="/more" element={<MorePage />} />
+            <Route path="/log-workout" element={<Navigate to="/fitness/log-workout" replace />} />
             <Route path="/fitness/log-workout" element={<LogWorkoutPage />} />
             <Route path="/fitness/log-cardio" element={<LogCardioPage />} />
             <Route path="/fitness/log-strength" element={<LogStrengthPage />} />
+            <Route path="/log-food" element={<Navigate to="/fitness/log-food" replace />} />
             <Route path="/fitness/log-food" element={<LogFoodPage />} />
             <Route path="/fitness/log-weight" element={<LogWeightPage />} />
             <Route path="/tools/alcohol-tracker" element={<AlcoholTrackerPage />} />

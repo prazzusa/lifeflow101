@@ -7,9 +7,10 @@ import { HabitProgressCard } from "@/components/HabitProgressCard";
 import { CompletedToday } from "@/components/CompletedToday";
 import { BottomNav } from "@/components/BottomNav";
 import { FloatingActionButton } from "@/components/FloatingActionButton";
+import StreakCard from "@/components/StreakCard";
 import { NewUserWelcomeScreen } from "@/components/NewUserWelcomeScreen";
 import { InteractiveTour } from "@/components/InteractiveTour";
-import { Bell, Sparkles, CheckSquare, Dumbbell, Apple, Stars, ChevronRight, MoreHorizontal } from "lucide-react";
+import { Bell, Sparkles, CheckSquare, Dumbbell, Apple, Stars, Heart, ChevronRight, MoreHorizontal } from "lucide-react";
 import { useUserProfile } from "@/hooks/useUserProfile";
 import { Button } from "@/components/ui/button";
 
@@ -146,7 +147,7 @@ const quickActions = [
     title: "Log Your Workout",
     description: "Track your activity and see progress.",
     gradient: "action-card-workout",
-    path: "/log-workout",
+    path: "/fitness/log-workout",
   },
   {
     id: "nutrition",
@@ -154,15 +155,15 @@ const quickActions = [
     title: "Track Your Nutrition",
     description: "Understand your eating patterns.",
     gradient: "action-card-nutrition",
-    path: "/log-food",
+    path: "/fitness/log-food",
   },
   {
-    id: "tips",
-    icon: Stars,
-    title: "Personalized Tips",
-    description: "Get daily ideas tailored for you.",
-    gradient: "action-card-tips",
-    path: "/discover",
+    id: "reflect",
+    icon: Heart,
+    title: "Reflect Your Day",
+    description: "Take a moment to reflect",
+    gradient: "action-card-reflect",
+    path: "/reflect",
   },
 ];
 
@@ -309,6 +310,11 @@ export default function HomePage() {
         </div>
       </motion.header>
 
+      {/* Streak card */}
+      <motion.div initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 }} className="px-4 mt-2 relative z-10">
+        <StreakCard />
+      </motion.div>
+
       <MobileContent className="space-y-6 relative z-10">
         {/* Life Ring Section */}
         <motion.div
@@ -340,22 +346,6 @@ export default function HomePage() {
           <LifeRingLegend />
         </motion.div>
 
-        {/* View Details Button */}
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.3 }}
-        >
-          <Button
-            variant="outline"
-            className="w-full py-3 rounded-2xl glass-card border-border/40 text-foreground/80 hover:text-foreground"
-            onClick={() => navigate("/insights")}
-          >
-            View Details
-            <ChevronRight className="w-4 h-4 ml-2" />
-          </Button>
-        </motion.div>
-
         {/* Quick Action Cards */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
@@ -382,22 +372,6 @@ export default function HomePage() {
               </p>
             </motion.button>
           ))}
-        </motion.div>
-
-        {/* More Button */}
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.6 }}
-        >
-          <Button
-            variant="outline"
-            className="w-full py-3 rounded-2xl glass-card border-border/40 text-muted-foreground hover:text-foreground"
-            onClick={() => navigate("/more")}
-          >
-            More...
-            <ChevronRight className="w-4 h-4 ml-2" />
-          </Button>
         </motion.div>
 
         {/* Today's Habits */}

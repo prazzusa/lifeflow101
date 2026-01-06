@@ -34,15 +34,15 @@ export function HabitProgressCard({ habits, onToggleComplete, onNeedHelp }: Habi
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay: 0.4 }}
-      className="bg-gradient-to-br from-card/90 to-card/70 backdrop-blur-xl rounded-3xl p-5 shadow-[0_8px_32px_rgba(0,0,0,0.3)] border border-border/30"
+      className="bg-gradient-to-br from-[rgba(255,211,158,0.16)] to-[rgba(255,184,107,0.08)] backdrop-blur-xl rounded-3xl p-5 shadow-[0_12px_40px_rgba(255,184,107,0.14)] border border-[rgba(255,184,107,0.12)]"
     >
       {/* Header */}
       <div className="flex items-center justify-between mb-5">
-        <h3 className="text-lg font-bold text-foreground bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent">
+        <h3 className="text-lg font-bold bg-gradient-to-r from-[#FFD39E] to-[#FFB86B] bg-clip-text text-transparent">
           Today's Habits
         </h3>
         {!hasNoHabits && (
-          <span className="text-sm font-medium px-3 py-1 rounded-full bg-primary/20 text-primary">
+          <span className="text-sm font-medium px-3 py-1 rounded-full bg-[rgba(255,184,107,0.22)] text-[#b45309]">
             {habits.filter((h) => h.completed).length}/{habits.length}
           </span>
         )}
@@ -92,7 +92,7 @@ export function HabitProgressCard({ habits, onToggleComplete, onNeedHelp }: Habi
                   animate={{ opacity: 1, x: 0 }}
                   exit={{ opacity: 0, x: 100, scale: 0.8 }}
                   transition={{ delay: index * 0.05 }}
-                  className="flex items-center gap-4 p-3 rounded-2xl bg-muted/30 hover:bg-muted/50 transition-colors group"
+                  className="flex items-center gap-4 p-3 rounded-2xl bg-[rgba(255,184,107,0.18)] hover:bg-[rgba(255,184,107,0.26)] transition-colors group"
                 >
                   {/* Radio button */}
                   <motion.button
@@ -101,7 +101,7 @@ export function HabitProgressCard({ habits, onToggleComplete, onNeedHelp }: Habi
                     className={`w-7 h-7 rounded-full border-2 flex items-center justify-center transition-all shrink-0 ${
                       habit.completed 
                         ? "bg-gradient-to-r from-success to-secondary border-success" 
-                        : "border-muted-foreground/50 hover:border-primary group-hover:border-primary/70"
+                        : "border-muted-foreground/50 hover:border-[#22C55E] group-hover:border-[#22C55E]/70"
                     }`}
                   >
                     {habit.completed && (
@@ -136,7 +136,7 @@ export function HabitProgressCard({ habits, onToggleComplete, onNeedHelp }: Habi
                         initial={{ width: 0 }}
                         animate={{ width: `${Math.min(habit.progress, 100)}%` }}
                         transition={{ duration: 0.8, delay: 0.3 + index * 0.1, ease: "easeOut" }}
-                        className={`h-full rounded-full bg-gradient-to-r ${categoryGradients[index % categoryGradients.length]}`}
+                        className={`h-full rounded-full bg-gradient-to-r from-[#FFD39E] to-[#FFB86B]`}
                       />
                     </div>
                   </div>

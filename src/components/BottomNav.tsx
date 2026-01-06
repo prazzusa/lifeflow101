@@ -1,13 +1,10 @@
-import { useState } from "react";
 import { motion } from "framer-motion";
-import { Home, Activity, BarChart3, Compass, MoreHorizontal, Heart } from "lucide-react";
+import { Home, BarChart3, Compass, MoreHorizontal } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { FitnessActionSheet } from "./FitnessActionSheet";
 
 const navItems = [
   { path: "/", icon: Home, label: "Today", action: "navigate" },
-  { path: "/fitness", icon: Activity, label: "Fitness", action: "sheet" },
-  { path: "/check-in", icon: Heart, label: "Check In", action: "navigate" },
+  { path: "/insights", icon: BarChart3, label: "Insights", action: "navigate" },
   { path: "/discover", icon: Compass, label: "Discover", action: "navigate" },
   { path: "/more", icon: MoreHorizontal, label: "More", action: "navigate" },
 ];
@@ -15,25 +12,16 @@ const navItems = [
 export function BottomNav() {
   const location = useLocation();
   const navigate = useNavigate();
-  const [fitnessSheetOpen, setFitnessSheetOpen] = useState(false);
-
   const handleNavClick = (item: typeof navItems[0]) => {
-    if (item.action === "sheet") {
-      setFitnessSheetOpen(true);
-    } else {
-      navigate(item.path);
-    }
+    navigate(item.path);
   };
 
   const isActive = (item: typeof navItems[0]) => {
-    if (item.path === "/fitness") {
-      return location.pathname.startsWith("/fitness");
-    }
     if (item.path === "/more") {
       return location.pathname === "/more" || location.pathname === "/settings";
     }
     return location.pathname === item.path;
-  };
+  }; 
 
   return (
     <>
@@ -78,11 +66,6 @@ export function BottomNav() {
           </div>
         </div>
       </nav>
-
-      <FitnessActionSheet 
-        open={fitnessSheetOpen} 
-        onOpenChange={setFitnessSheetOpen} 
-      />
     </>
   );
 }

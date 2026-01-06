@@ -25,14 +25,7 @@ const actions = [
     gradient: "from-success to-secondary",
     path: "/fitness/log-food",
   },
-  {
-    id: "weight",
-    icon: Scale,
-    label: "Log Weight",
-    subtitle: "Track your progress",
-    gradient: "from-accent to-primary",
-    path: "/fitness/log-weight",
-  },
+
 ];
 
 export function FitnessActionSheet({ open, onOpenChange }: FitnessActionSheetProps) {

@@ -9,6 +9,12 @@ import { BottomNav } from "@/components/BottomNav";
 
 const menuItems = [
   {
+    title: "Guidance",
+    items: [
+      { icon: Heart, label: "Reflect Your Day", description: "Take a moment to reflect", path: "/reflect" },
+    ]
+  },
+  {
     title: "Account",
     items: [
       { icon: User, label: "Profile", description: "Manage your account", path: "/settings" },
@@ -75,6 +81,26 @@ export default function MorePage() {
               <p className="text-sm text-muted-foreground">View and edit your details</p>
             </div>
             <ChevronRight className="w-5 h-5 text-muted-foreground" />
+          </div>
+        </motion.div>
+
+        {/* Reflect CTA */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.08 }}
+          onClick={() => navigate('/reflect')}
+          className="bg-gradient-to-br from-accent/10 to-muted/30 rounded-3xl p-4 border border-border/20 shadow-sm cursor-pointer hover:scale-[1.01] transition-transform"
+        >
+          <div className="flex items-center gap-4">
+            <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-accent to-primary flex items-center justify-center">
+              <Heart className="w-6 h-6 text-white" />
+            </div>
+            <div className="flex-1">
+              <p className="text-sm font-semibold text-foreground">Reflect Your Day</p>
+              <p className="text-xs text-muted-foreground">Take a moment to write or record a short reflection</p>
+            </div>
+            <ChevronRight className="w-4 h-4 text-muted-foreground" />
           </div>
         </motion.div>
 

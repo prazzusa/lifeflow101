@@ -79,6 +79,7 @@
     --gradient-action-workout: linear-gradient(135deg, hsl(142 60% 45% / 0.8) 0%, hsl(168 70% 40% / 0.6) 100%);
     --gradient-action-nutrition: linear-gradient(135deg, hsl(25 90% 50% / 0.8) 0%, hsl(38 92% 45% / 0.6) 100%);
     --gradient-action-tips: linear-gradient(135deg, hsl(280 70% 55% / 0.8) 0%, hsl(310 60% 50% / 0.6) 100%);
+    --gradient-action-reflect: linear-gradient(135deg, #ff8fd6 0%, #6D5DF6 100%);
 
     /* Life Ring colors */
     --ring-habits: 217 91% 60%;
@@ -98,6 +99,11 @@
 
     /* Reminder colors */
     --reminder-bg: 48 96% 89%;
+
+    /* Light beige (Dover White) - warm supportive tone */
+    --beige: #F6EBD9; /* Dover White */
+    --beige-foreground: #342318; /* darker warm text for contrast */
+    --beige-border: rgba(0,0,0,0.06);
 
     /* Shadows */
     --shadow-soft: 0 4px 20px -4px hsl(280 50% 10% / 0.3);
@@ -188,6 +194,10 @@
     background: var(--gradient-action-tips);
   }
 
+  .action-card-reflect {
+    background: var(--gradient-action-reflect);
+  }
+
   .gradient-primary {
     background: var(--gradient-primary);
   }
@@ -199,6 +209,12 @@
   .gradient-warm {
     background: var(--gradient-warm);
   }
+
+  /* Beige utilities */
+  .bg-beige { background: var(--beige); }
+  .text-beige-foreground { color: var(--beige-foreground); }
+  .border-beige { border: 1px solid var(--beige-border); }
+  .ring-beige { box-shadow: 0 8px 30px rgba(0,0,0,0.06); }
 
   .bg-gradient-radial {
     background-image: radial-gradient(circle, var(--tw-gradient-stops));
