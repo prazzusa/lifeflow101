@@ -13,6 +13,12 @@ import HomePage from "./pages/HomePage";
 import FitnessPage from "./pages/FitnessPage";
 import CheckInPage from "./pages/CheckInPage";
 import InsightsPage from "./pages/InsightsPage";
+import WorkoutDetailPage from "./pages/insights/WorkoutDetailPage";
+import NutritionDetailPage from "./pages/insights/NutritionDetailPage";
+import WeightDetailPage from "./pages/insights/WeightDetailPage";
+import HabitsDetailPage from "./pages/insights/HabitsDetailPage";
+import MoodDetailPage from "./pages/insights/MoodDetailPage";
+import RemindersDetailPage from "./pages/insights/RemindersDetailPage";
 import DiscoverPage from "./pages/DiscoverPage";
 import ReflectPage from "./pages/ReflectPage";
 import AddHabitPage from "./pages/AddHabitPage";
@@ -109,6 +115,12 @@ const App = () => {
             <Route path="/fitness" element={<FitnessPage />} />
             <Route path="/check-in" element={<CheckInPage />} />
             <Route path="/insights" element={<InsightsPage />} />
+            <Route path="/insights/workout" element={<WorkoutDetailPage />} />
+            <Route path="/insights/nutrition" element={<NutritionDetailPage />} />
+            <Route path="/insights/weight" element={<WeightDetailPage />} />
+            <Route path="/insights/habits" element={<HabitsDetailPage />} />
+            <Route path="/insights/mood" element={<MoodDetailPage />} />
+            <Route path="/insights/reminders" element={<RemindersDetailPage />} />
             <Route path="/discover" element={<DiscoverPage />} />
             <Route path="/reflect" element={<ReflectPage />} />
             <Route path="/add-habit" element={<AddHabitPage />} />

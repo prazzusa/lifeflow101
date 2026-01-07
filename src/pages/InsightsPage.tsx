@@ -1,12 +1,11 @@
 import { motion, AnimatePresence } from "framer-motion";
 import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import { MobileLayout } from "@/components/ui/mobile-layout";
 import { BottomNav } from "@/components/BottomNav";
 import {
   TrendingUp,
   TrendingDown,
-  Dumbbell,
-  Apple,
   Scale,
   Sparkles,
   Calendar,
@@ -16,6 +15,7 @@ import {
   Bell,
   Activity,
   ExternalLink,
+  ChevronRight,
 } from "lucide-react";
 import {
   AreaChart,
@@ -158,7 +158,7 @@ function AnimatedCounter({ value, suffix = "" }: { value: number; suffix?: strin
 }
 
 // Workout Insight Tile
-function WorkoutTile({ timeFilter }: { timeFilter: string }) {
+function WorkoutTile({ timeFilter, onTap }: { timeFilter: string; onTap: () => void }) {
   const [data, setData] = useState<{ workouts: number; calories: number; trend: number; chartData: any[] }>({
     workouts: 0,
     calories: 0,
@@ -219,7 +219,9 @@ function WorkoutTile({ timeFilter }: { timeFilter: string }) {
       initial={{ opacity: 0, scale: 0.95 }}
       animate={{ opacity: 1, scale: 1 }}
       transition={{ delay: 0.05 }}
-      className={`rounded-2xl p-4 bg-gradient-to-br ${config.gradient} backdrop-blur-xl border ${config.border} relative overflow-hidden`}
+      whileTap={{ scale: 0.97 }}
+      onClick={onTap}
+      className={`rounded-2xl p-4 bg-gradient-to-br ${config.gradient} backdrop-blur-xl border ${config.border} relative overflow-hidden cursor-pointer`}
     >
       {/* Glow effect */}
       <div
@@ -228,9 +230,12 @@ function WorkoutTile({ timeFilter }: { timeFilter: string }) {
       />
 
       <div className="relative z-10">
-        <div className="flex items-center gap-2 mb-2">
-          <config.icon className="w-4 h-4" style={{ color: config.accent }} />
-          <h3 className="font-semibold text-white text-sm">{config.label}</h3>
+        <div className="flex items-center justify-between mb-2">
+          <div className="flex items-center gap-2">
+            <config.icon className="w-4 h-4" style={{ color: config.accent }} />
+            <h3 className="font-semibold text-white text-sm">{config.label}</h3>
+          </div>
+          <ChevronRight className="w-4 h-4 text-white/40" />
         </div>
 
         <p className="text-xs text-white/70 mb-1">
@@ -265,7 +270,7 @@ function WorkoutTile({ timeFilter }: { timeFilter: string }) {
 }
 
 // Nutrition Insight Tile
-function NutritionTile({ timeFilter }: { timeFilter: string }) {
+function NutritionTile({ timeFilter, onTap }: { timeFilter: string; onTap: () => void }) {
   const [data, setData] = useState<{ avgCalories: number; daysOnGoal: number; chartData: any[] }>({
     avgCalories: 0,
     daysOnGoal: 0,
@@ -320,7 +325,9 @@ function NutritionTile({ timeFilter }: { timeFilter: string }) {
       initial={{ opacity: 0, scale: 0.95 }}
       animate={{ opacity: 1, scale: 1 }}
       transition={{ delay: 0.1 }}
-      className={`rounded-2xl p-4 bg-gradient-to-br ${config.gradient} backdrop-blur-xl border ${config.border} relative overflow-hidden`}
+      whileTap={{ scale: 0.97 }}
+      onClick={onTap}
+      className={`rounded-2xl p-4 bg-gradient-to-br ${config.gradient} backdrop-blur-xl border ${config.border} relative overflow-hidden cursor-pointer`}
     >
       <div
         className="absolute -top-10 -right-10 w-32 h-32 rounded-full blur-3xl opacity-40"
@@ -328,9 +335,12 @@ function NutritionTile({ timeFilter }: { timeFilter: string }) {
       />
 
       <div className="relative z-10">
-        <div className="flex items-center gap-2 mb-2">
-          <config.icon className="w-4 h-4" style={{ color: config.accent }} />
-          <h3 className="font-semibold text-white text-sm">{config.label}</h3>
+        <div className="flex items-center justify-between mb-2">
+          <div className="flex items-center gap-2">
+            <config.icon className="w-4 h-4" style={{ color: config.accent }} />
+            <h3 className="font-semibold text-white text-sm">{config.label}</h3>
+          </div>
+          <ChevronRight className="w-4 h-4 text-white/40" />
         </div>
 
         <p className="text-xs text-white/70 mb-1">
@@ -358,7 +368,7 @@ function NutritionTile({ timeFilter }: { timeFilter: string }) {
 }
 
 // Weight Insight Tile
-function WeightTile({ timeFilter }: { timeFilter: string }) {
+function WeightTile({ timeFilter, onTap }: { timeFilter: string; onTap: () => void }) {
   const [data, setData] = useState<{ startWeight: number; currentWeight: number; change: number; chartData: any[] }>({
     startWeight: 0,
     currentWeight: 0,
@@ -415,7 +425,9 @@ function WeightTile({ timeFilter }: { timeFilter: string }) {
       initial={{ opacity: 0, scale: 0.95 }}
       animate={{ opacity: 1, scale: 1 }}
       transition={{ delay: 0.15 }}
-      className={`rounded-2xl p-4 bg-gradient-to-br ${config.gradient} backdrop-blur-xl border ${config.border} relative overflow-hidden`}
+      whileTap={{ scale: 0.97 }}
+      onClick={onTap}
+      className={`rounded-2xl p-4 bg-gradient-to-br ${config.gradient} backdrop-blur-xl border ${config.border} relative overflow-hidden cursor-pointer`}
     >
       <div
         className="absolute -top-10 -right-10 w-32 h-32 rounded-full blur-3xl opacity-40"
@@ -423,9 +435,12 @@ function WeightTile({ timeFilter }: { timeFilter: string }) {
       />
 
       <div className="relative z-10">
-        <div className="flex items-center gap-2 mb-2">
-          <config.icon className="w-4 h-4" style={{ color: config.accent }} />
-          <h3 className="font-semibold text-white text-sm">{config.label}</h3>
+        <div className="flex items-center justify-between mb-2">
+          <div className="flex items-center gap-2">
+            <config.icon className="w-4 h-4" style={{ color: config.accent }} />
+            <h3 className="font-semibold text-white text-sm">{config.label}</h3>
+          </div>
+          <ChevronRight className="w-4 h-4 text-white/40" />
         </div>
 
         <p className="text-xs text-white/70 mb-1">
@@ -454,7 +469,7 @@ function WeightTile({ timeFilter }: { timeFilter: string }) {
 }
 
 // Habits Insight Tile
-function HabitsTile({ timeFilter }: { timeFilter: string }) {
+function HabitsTile({ timeFilter, onTap }: { timeFilter: string; onTap: () => void }) {
   const [data, setData] = useState<{ completed: number; total: number; rate: number }>({
     completed: 0,
     total: 0,
@@ -492,7 +507,9 @@ function HabitsTile({ timeFilter }: { timeFilter: string }) {
       initial={{ opacity: 0, scale: 0.95 }}
       animate={{ opacity: 1, scale: 1 }}
       transition={{ delay: 0.2 }}
-      className={`rounded-2xl p-4 bg-gradient-to-br ${config.gradient} backdrop-blur-xl border ${config.border} relative overflow-hidden`}
+      whileTap={{ scale: 0.97 }}
+      onClick={onTap}
+      className={`rounded-2xl p-4 bg-gradient-to-br ${config.gradient} backdrop-blur-xl border ${config.border} relative overflow-hidden cursor-pointer`}
     >
       <div
         className="absolute -top-10 -right-10 w-32 h-32 rounded-full blur-3xl opacity-40"
@@ -500,9 +517,12 @@ function HabitsTile({ timeFilter }: { timeFilter: string }) {
       />
 
       <div className="relative z-10">
-        <div className="flex items-center gap-2 mb-2">
-          <config.icon className="w-4 h-4" style={{ color: config.accent }} />
-          <h3 className="font-semibold text-white text-sm">{config.label}</h3>
+        <div className="flex items-center justify-between mb-2">
+          <div className="flex items-center gap-2">
+            <config.icon className="w-4 h-4" style={{ color: config.accent }} />
+            <h3 className="font-semibold text-white text-sm">{config.label}</h3>
+          </div>
+          <ChevronRight className="w-4 h-4 text-white/40" />
         </div>
 
         <div className="flex items-baseline gap-1">
@@ -533,7 +553,7 @@ function HabitsTile({ timeFilter }: { timeFilter: string }) {
 }
 
 // Mood Insight Tile
-function MoodTile({ timeFilter }: { timeFilter: string }) {
+function MoodTile({ timeFilter, onTap }: { timeFilter: string; onTap: () => void }) {
   const [data, setData] = useState<{ avgMood: number; checkIns: number }>({
     avgMood: 3.8,
     checkIns: 12,
@@ -581,7 +601,9 @@ function MoodTile({ timeFilter }: { timeFilter: string }) {
       initial={{ opacity: 0, scale: 0.95 }}
       animate={{ opacity: 1, scale: 1 }}
       transition={{ delay: 0.25 }}
-      className={`rounded-2xl p-4 bg-gradient-to-br ${config.gradient} backdrop-blur-xl border ${config.border} relative overflow-hidden`}
+      whileTap={{ scale: 0.97 }}
+      onClick={onTap}
+      className={`rounded-2xl p-4 bg-gradient-to-br ${config.gradient} backdrop-blur-xl border ${config.border} relative overflow-hidden cursor-pointer`}
     >
       <div
         className="absolute -top-10 -right-10 w-32 h-32 rounded-full blur-3xl opacity-40"
@@ -589,9 +611,12 @@ function MoodTile({ timeFilter }: { timeFilter: string }) {
       />
 
       <div className="relative z-10">
-        <div className="flex items-center gap-2 mb-2">
-          <config.icon className="w-4 h-4" style={{ color: config.accent }} />
-          <h3 className="font-semibold text-white text-sm">{config.label}</h3>
+        <div className="flex items-center justify-between mb-2">
+          <div className="flex items-center gap-2">
+            <config.icon className="w-4 h-4" style={{ color: config.accent }} />
+            <h3 className="font-semibold text-white text-sm">{config.label}</h3>
+          </div>
+          <ChevronRight className="w-4 h-4 text-white/40" />
         </div>
 
         <div className="flex items-center gap-3">
@@ -609,7 +634,7 @@ function MoodTile({ timeFilter }: { timeFilter: string }) {
 }
 
 // Reminders Insight Tile
-function RemindersTile({ timeFilter }: { timeFilter: string }) {
+function RemindersTile({ timeFilter, onTap }: { timeFilter: string; onTap: () => void }) {
   const [data, setData] = useState<{ completed: number; pending: number; rate: number }>({
     completed: 24,
     pending: 3,
@@ -654,7 +679,9 @@ function RemindersTile({ timeFilter }: { timeFilter: string }) {
       initial={{ opacity: 0, scale: 0.95 }}
       animate={{ opacity: 1, scale: 1 }}
       transition={{ delay: 0.3 }}
-      className={`rounded-2xl p-4 bg-gradient-to-br ${config.gradient} backdrop-blur-xl border ${config.border} relative overflow-hidden`}
+      whileTap={{ scale: 0.97 }}
+      onClick={onTap}
+      className={`rounded-2xl p-4 bg-gradient-to-br ${config.gradient} backdrop-blur-xl border ${config.border} relative overflow-hidden cursor-pointer`}
     >
       <div
         className="absolute -top-10 -right-10 w-32 h-32 rounded-full blur-3xl opacity-40"
@@ -662,9 +689,12 @@ function RemindersTile({ timeFilter }: { timeFilter: string }) {
       />
 
       <div className="relative z-10">
-        <div className="flex items-center gap-2 mb-2">
-          <config.icon className="w-4 h-4" style={{ color: config.accent }} />
-          <h3 className="font-semibold text-white text-sm">{config.label}</h3>
+        <div className="flex items-center justify-between mb-2">
+          <div className="flex items-center gap-2">
+            <config.icon className="w-4 h-4" style={{ color: config.accent }} />
+            <h3 className="font-semibold text-white text-sm">{config.label}</h3>
+          </div>
+          <ChevronRight className="w-4 h-4 text-white/40" />
         </div>
 
         <div className="flex items-center gap-3">
@@ -695,6 +725,7 @@ function RemindersTile({ timeFilter }: { timeFilter: string }) {
 }
 
 export default function InsightsPage() {
+  const navigate = useNavigate();
   const [timeFilter, setTimeFilter] = useState("30D");
   const [showFilterMenu, setShowFilterMenu] = useState(false);
 
@@ -773,12 +804,12 @@ export default function InsightsPage() {
               exit={{ opacity: 0 }}
               className="grid grid-cols-2 gap-3"
             >
-              <WorkoutTile timeFilter={timeFilter} />
-              <NutritionTile timeFilter={timeFilter} />
-              <WeightTile timeFilter={timeFilter} />
-              <HabitsTile timeFilter={timeFilter} />
-              <MoodTile timeFilter={timeFilter} />
-              <RemindersTile timeFilter={timeFilter} />
+              <WorkoutTile timeFilter={timeFilter} onTap={() => navigate("/insights/workout")} />
+              <NutritionTile timeFilter={timeFilter} onTap={() => navigate("/insights/nutrition")} />
+              <WeightTile timeFilter={timeFilter} onTap={() => navigate("/insights/weight")} />
+              <HabitsTile timeFilter={timeFilter} onTap={() => navigate("/insights/habits")} />
+              <MoodTile timeFilter={timeFilter} onTap={() => navigate("/insights/mood")} />
+              <RemindersTile timeFilter={timeFilter} onTap={() => navigate("/insights/reminders")} />
             </motion.div>
           </AnimatePresence>
         </div>
