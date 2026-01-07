@@ -117,7 +117,17 @@ function HabitRow({ habit, accent, onSetProgress, onComplete }: { habit: HabitPr
 
   return (
     <motion.div layout initial={{ opacity: 0, y: -6 }} animate={isCompleting ? { opacity: 0, y: 8, scale: 0.98 } : { opacity: 1, y: 0 }} exit={{ opacity: 0, y: 20 }} transition={{ duration: 0.24 }} className="flex items-center gap-4 p-3 rounded-xl" style={{ background: 'linear-gradient(135deg, rgba(255,255,255,0.03), rgba(255,255,255,0.02))' }}>
-      <motion.button onClick={handleCompleteTap} className="flex items-center justify-center" style={{ width: '22px', height: '22px', borderRadius: 999, border: '2px solid rgba(255,255,255,0.18)', background: habit.progress >= 100 ? accent : 'transparent' }} whileTap={{ scale: 0.95 }}>
+      <motion.button
+        type="button"
+        onClick={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          handleCompleteTap();
+        }}
+        className="flex items-center justify-center"
+        style={{ width: '22px', height: '22px', borderRadius: 999, border: '2px solid rgba(255,255,255,0.18)', background: habit.progress >= 100 ? accent : 'transparent' }}
+        whileTap={{ scale: 0.95 }}
+      >
         {habit.progress >= 100 && <Check className="w-3 h-3 text-white" />}
       </motion.button>
 
@@ -136,7 +146,19 @@ function HabitRow({ habit, accent, onSetProgress, onComplete }: { habit: HabitPr
             {Array.from({ length: 5 }).map((_, i) => {
               const filled = i < pipCount || (isDragging && hoverIndex !== null && i <= hoverIndex);
               return (
-                <motion.button key={i} onClick={() => handlePipTap(i)} onPointerEnter={() => { if (isDragging) setHoverIndex(i); }} whileTap={{ scale: 0.98 }} className="rounded-full" style={{ width: '22px', height: '8px', borderRadius: 999, background: filled ? accent : 'rgba(255,255,255,0.10)', boxShadow: filled ? `0 0 10px ${accent}66` : 'none' }} />
+                <motion.button
+                  key={i}
+                  type="button"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    handlePipTap(i);
+                  }}
+                  onPointerEnter={() => { if (isDragging) setHoverIndex(i); }}
+                  whileTap={{ scale: 0.98 }}
+                  className="rounded-full"
+                  style={{ width: '22px', height: '8px', borderRadius: 999, background: filled ? accent : 'rgba(255,255,255,0.10)', boxShadow: filled ? `0 0 10px ${accent}66` : 'none' }}
+                />
               );
             })}
           </div>
