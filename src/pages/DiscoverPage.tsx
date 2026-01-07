@@ -231,7 +231,7 @@ export default function DiscoverPage() {
   return (
     <MobileLayout>
       <MobileHeader 
-        title="Discover" 
+        title="Glow" 
         subtitle="Fresh ideas for your day"
         rightAction={
           <div className="w-10 h-10 rounded-full bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center">

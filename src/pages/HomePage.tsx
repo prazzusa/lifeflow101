@@ -5,6 +5,7 @@ import { MobileLayout, MobileContent } from "@/components/ui/mobile-layout";
 import { LifeRing, LifeRingLegend } from "@/components/LifeRing";
 import { HabitProgressCard } from "@/components/HabitProgressCard";
 import { CompletedToday } from "@/components/CompletedToday";
+import { DailySnapshot } from "@/components/DailySnapshot";
 import { BottomNav } from "@/components/BottomNav";
 import { FloatingActionButton } from "@/components/FloatingActionButton";
 import { NewUserWelcomeScreen } from "@/components/NewUserWelcomeScreen";
@@ -193,6 +194,7 @@ export default function HomePage() {
   const [habitsInitialized, setHabitsInitialized] = useState(false);
   const [isTourOpen, setIsTourOpen] = useState(false);
   const [todayMood, setTodayMood] = useState<string | null>(null);
+  const [snapshotDelta, setSnapshotDelta] = useState(0);
 
   // Fetch today's check-in mood
   useEffect(() => {
@@ -250,6 +252,10 @@ export default function HomePage() {
   const { toast } = useToast();
 
   const behaviorInsight = getBehaviorInsight(habits);
+  const personaType = detectPersonaFromProfile({
+    focusAreas: profile.focusAreas,
+    experience: profile.experience,
+  });
 
   const handleSetProgress = (id: string, progress: number) => {
     setHabits(prev => prev.map(h => h.id === id ? { ...h, progress } : h));
@@ -315,10 +321,31 @@ export default function HomePage() {
       time: "Earlier today",
     }));
 
+  const totalHabits = habits.length;
+  const completedCount = completedItems.length;
+  const todayCompletion = totalHabits > 0 ? Math.round((completedCount / totalHabits) * 100) : 0;
+  const reflectionCount = habits.filter((h) => h.category === "personal" && h.completed).length;
+  const hasFinancialFocus = profile.focusAreas.includes("financial");
+
+  useEffect(() => {
+    if (!habitsInitialized || isLoading) return;
+    try {
+      const prev = localStorage.getItem("lifeflow_daily_snapshot_prev_completion");
+      const prevValue = prev ? parseInt(prev, 10) : null;
+      if (prevValue !== null && !Number.isNaN(prevValue)) {
+        setSnapshotDelta(todayCompletion - prevValue);
+      } else {
+        setSnapshotDelta(0);
+      }
+      localStorage.setItem("lifeflow_daily_snapshot_prev_completion", String(todayCompletion));
+    } catch {
+      setSnapshotDelta(0);
+    }
+  }, [todayCompletion, habitsInitialized, isLoading]);
+
   const isNewUser = habits.length === 0 && !isLoading && habitsInitialized;
   
   const handleNeedHelpSettingHabits = () => {
-    const personaType = detectPersonaFromProfile(profile);
     const suggestions = getPersonaBasedHabitSuggestions(
       personaType,
       profile.focusAreas,
@@ -509,6 +536,21 @@ export default function HomePage() {
         >
           <CompletedToday items={completedItems} />
         </motion.div>
+
+        {/* Daily Snapshot */}
+        <DailySnapshot
+          personaType={personaType}
+          habitsCompletion={todayCompletion}
+          habitsDelta={snapshotDelta}
+          hasFitness={hasFitness}
+          hasPersonal={hasPersonal}
+          hasProfessional={hasProfessional}
+          hasFinancial={hasFinancialFocus}
+          weightValue={profile.currentWeightValue}
+          weightUnit={profile.currentWeightUnit}
+          reflectionCount={reflectionCount}
+          onViewDetails={() => navigate("/insights")}
+        />
 
         {/* Bottom spacing for nav */}
         <div className="h-24" />

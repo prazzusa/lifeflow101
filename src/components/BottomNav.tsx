@@ -5,7 +5,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 const navItems = [
   { path: "/", icon: Home, label: "Today", action: "navigate" },
   { path: "/insights", icon: BarChart3, label: "Insights", action: "navigate" },
-  { path: "/discover", icon: Compass, label: "Discover", action: "navigate" },
+  { path: "/discover", icon: Compass, label: "Glow", action: "navigate" },
   { path: "/more", icon: MoreHorizontal, label: "More", action: "navigate" },
 ];
 

@@ -71,7 +71,7 @@ export default function NotificationsScreen() {
     {
       key: "discoverTips" as const,
       icon: Lightbulb,
-      label: "Discover Tips",
+      label: "Glow Tips",
       description: "New tips and insights for you",
     },
   ];

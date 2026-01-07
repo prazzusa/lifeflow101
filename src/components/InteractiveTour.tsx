@@ -19,7 +19,7 @@ const tourSteps: TourStep[] = [
     description: "Let's take a quick tour to help you get the most out of your journey.",
     position: "center",
     icon: <Sparkles className="w-8 h-8 text-primary" />,
-    motivational: "Every great journey begins with a single step. You're about to discover how LifeFlow can transform your daily routine!"
+    motivational: "Every great journey begins with a single step. You're about to glow up how LifeFlow can transform your daily routine!"
   },
   {
     id: "habits",
@@ -51,7 +51,7 @@ const tourSteps: TourStep[] = [
   {
     id: "bottom-nav",
     title: "Navigation Made Easy 🧭",
-    description: "Use the bottom navigation to explore different sections: Today, Fitness, Finance, and Discover.",
+    description: "Use the bottom navigation to explore different sections: Today, Fitness, Finance, and Glow.",
     targetSelector: "[data-tour='bottom-nav']",
     position: "top",
     icon: <CheckCircle2 className="w-6 h-6 text-primary" />,

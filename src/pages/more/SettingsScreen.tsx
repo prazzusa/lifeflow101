@@ -185,7 +185,7 @@ export default function SettingsScreen() {
             {[
               { value: "today", label: "Today" },
               { value: "insights", label: "Insights" },
-              { value: "discover", label: "Discover" },
+              { value: "discover", label: "Glow" },
               { value: "more", label: "More" },
             ].map((tab) => (
               <button
