@@ -7,7 +7,6 @@ import { HabitProgressCard } from "@/components/HabitProgressCard";
 import { CompletedToday } from "@/components/CompletedToday";
 import { BottomNav } from "@/components/BottomNav";
 import { FloatingActionButton } from "@/components/FloatingActionButton";
-import StreakCard from "@/components/StreakCard";
 import { NewUserWelcomeScreen } from "@/components/NewUserWelcomeScreen";
 import { InteractiveTour } from "@/components/InteractiveTour";
 import { Bell, Sparkles, CheckSquare, Dumbbell, Apple, Heart, } from "lucide-react";
@@ -50,12 +49,18 @@ function getGreeting() {
   return "Good evening";
 }
 
-function getMotivationalMessage() {
-  return "Let's build healthy habits together.";
-}
+function getBehaviorInsight(habits: Habit[]): string {
+  const completedToday = habits.filter((h) => h.completed).length;
 
-function getSubMessage() {
-  return "Small, consistent actions lead to big change.";
+  if (completedToday > 0) {
+    return `You've already completed ${completedToday} ${completedToday === 1 ? "habit" : "habits"} today.`;
+  }
+
+  if (habits.length > 0) {
+    return "Your habits are starting to take shape.";
+  }
+
+  return "Start with one small habit you can commit to today.";
 }
 
 // Detect persona from profile data
@@ -244,6 +249,8 @@ export default function HomePage() {
 
   const { toast } = useToast();
 
+  const behaviorInsight = getBehaviorInsight(habits);
+
   const handleSetProgress = (id: string, progress: number) => {
     setHabits(prev => prev.map(h => h.id === id ? { ...h, progress } : h));
   };
@@ -338,37 +345,64 @@ export default function HomePage() {
 
   return (
     <MobileLayout className="cosmic-bg">
-      {/* Header */}
+      {/* Header / Hero */}
       <motion.header
         initial={{ opacity: 0, y: -20 }}
         animate={{ opacity: 1, y: 0 }}
-        className="px-4 pt-safe-top pb-3 flex items-start justify-between relative z-10"
+        className="px-4 pt-safe-top pb-4 flex items-start justify-between relative z-10 rounded-b-3xl"
+        style={{ background: "linear-gradient(180deg, #2A123D, #0B0F1A)" }}
       >
-        <div>
-          <div className="flex items-center gap-2 mb-1">
-            <h1 className="text-[22px] font-bold text-foreground leading-tight">
-              {getGreeting()}!
-            </h1>
-            <Sparkles className="w-5 h-5 text-warning" />
+        <div className="max-w-[75%]">
+          <motion.div
+            className="flex items-center gap-2 mb-1"
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.1, duration: 0.2 }}
+          >
+            <p className="text-[24px] font-semibold text-white tracking-[-0.03em]">
+              {getGreeting()} ✨
+            </p>
             {todayMood && (
               <motion.div
                 initial={{ scale: 0, opacity: 0 }}
                 animate={{ scale: 1, opacity: 1 }}
+                transition={{ delay: 0.16, duration: 0.18 }}
                 className="w-3 h-3 rounded-full"
-                style={{ 
+                style={{
                   backgroundColor: moodColors[todayMood] || "#4CAF8C",
-                  boxShadow: `0 0 8px ${moodColors[todayMood] || "#4CAF8C"}66`
+                  boxShadow: `0 0 8px ${moodColors[todayMood] || "#4CAF8C"}66`,
                 }}
                 title={`Today's mood: ${todayMood}`}
               />
             )}
-          </div>
-          <p className="text-body text-foreground/90 font-medium">
-            {getMotivationalMessage()}
-          </p>
-          <p className="text-caption text-muted-foreground">
-            {getSubMessage()}
-          </p>
+          </motion.div>
+
+          <motion.p
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.14, duration: 0.2 }}
+            className="text-[15px] font-medium text-[#B8B3D6] max-w-[90%]"
+          >
+            {behaviorInsight}
+          </motion.p>
+
+          <motion.p
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.18, duration: 0.2 }}
+            className="text-[14px] font-normal text-[#8F8AA8] leading-relaxed mt-2"
+          >
+            Keep taking it one step at a time.
+          </motion.p>
+
+          <motion.p
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.2, duration: 0.2 }}
+            className="text-[14px] font-normal text-[#8F8AA8] leading-relaxed"
+          >
+            Small steps lead to big change.
+          </motion.p>
         </div>
         <div className="flex items-center gap-3">
           <motion.button
@@ -392,11 +426,6 @@ export default function HomePage() {
           </motion.div>
         </div>
       </motion.header>
-
-      {/* Streak card */}
-      <motion.div initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 }} className="px-4 mt-2 relative z-10">
-        <StreakCard />
-      </motion.div>
 
       <MobileContent className="space-y-6 relative z-10">
         {/* Life Ring Section */}
