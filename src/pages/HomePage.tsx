@@ -11,8 +11,10 @@ import StreakCard from "@/components/StreakCard";
 import { NewUserWelcomeScreen } from "@/components/NewUserWelcomeScreen";
 import { InteractiveTour } from "@/components/InteractiveTour";
 import { Bell, Sparkles, CheckSquare, Dumbbell, Apple, Stars, Heart, ChevronRight, MoreHorizontal } from "lucide-react";
-import { useUserProfile } from "@/hooks/useUserProfile";
-import { Button } from "@/components/ui/button";
+import { useUserProfile } from "@/hooks/useUserProfile";import { useToast } from "@/hooks/use-toast";
+import { ToastAction } from "@/components/ui/toast";
+import { Haptics, ImpactStyle } from "@capacitor/haptics";
+import { Capacitor } from "@capacitor/core";import { Button } from "@/components/ui/button";
 
 interface Habit {
   id: string;
@@ -187,7 +189,12 @@ export default function HomePage() {
     if (!isLoading && !habitsInitialized) {
       const saved = localStorage.getItem("lifeflow_habits");
       if (saved) {
-        const parsedHabits = JSON.parse(saved);
+        const parsedHabits = JSON.parse(saved).map((h:any) => ({
+          ...h,
+          progress: h.progress ?? 0,
+          completed: h.completed ?? false,
+          streak: h.streak ?? 0,
+        }));
         setHabits(parsedHabits.length > 0 ? parsedHabits : []);
       } else {
         setHabits([]);
@@ -202,10 +209,40 @@ export default function HomePage() {
     }
   }, [habits, habitsInitialized]);
 
-  const handleToggleComplete = (id: string) => {
-    setHabits(prev => prev.map(h => 
-      h.id === id ? { ...h, completed: !h.completed } : h
-    ));
+  const { toast } = useToast();
+
+  const handleSetProgress = (id: string, progress: number) => {
+    setHabits(prev => prev.map(h => h.id === id ? { ...h, progress } : h));
+  };
+
+  const handleComplete = (id: string) => {
+    const prevSnapshot = JSON.parse(JSON.stringify(habits));
+    const habit = habits.find(h => h.id === id);
+    if (!habit) return;
+
+    // mark complete
+    setHabits(prev => prev.map(h => h.id === id ? { ...h, completed: true, progress: 100 } : h));
+
+    // Haptic feedback
+    if (Capacitor.isNativePlatform()) {
+      Haptics.impact({ style: ImpactStyle.Medium }).catch(() => {});
+    } else {
+      navigator.vibrate?.(50);
+    }
+
+    // Show undo toast
+    const t = toast({
+      title: "Marked complete",
+      description: habit.title,
+      action: (
+        <ToastAction onClick={() => {
+          setHabits(prevSnapshot);
+          t.dismiss && t.dismiss();
+        }}>
+          Undo
+        </ToastAction>
+      ),
+    });
   };
 
   const calculateProgress = (category: string) => {
@@ -223,9 +260,10 @@ export default function HomePage() {
     id: h.id,
     title: h.title,
     icon: h.icon,
-    progress: h.completed ? 100 : 0,
+    progress: h.progress ?? (h.completed ? 100 : 0),
     color: categoryColors[h.category],
     completed: h.completed,
+    category: h.category,
   }));
 
   const completedItems = habits
@@ -383,7 +421,8 @@ export default function HomePage() {
         >
           <HabitProgressCard 
             habits={habitProgressData} 
-            onToggleComplete={handleToggleComplete}
+            onSetProgress={handleSetProgress}
+            onComplete={handleComplete}
             onNeedHelp={handleNeedHelpSettingHabits}
           />
         </motion.div>
