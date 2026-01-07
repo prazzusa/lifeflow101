@@ -1,30 +1,27 @@
 import { motion, AnimatePresence } from "framer-motion";
 import { useState, useEffect } from "react";
-import { MobileLayout, MobileContent } from "@/components/ui/mobile-layout";
+import { MobileLayout } from "@/components/ui/mobile-layout";
 import { BottomNav } from "@/components/BottomNav";
-import { MoodInsights } from "@/components/MoodInsights";
 import {
-  Bell, 
-  Filter, 
-  TrendingUp, 
+  TrendingUp,
   TrendingDown,
   Dumbbell,
   Apple,
   Scale,
-  Clock,
   Sparkles,
-  ChevronRight,
   Calendar,
   Flame,
-  ChevronLeft,
   ChevronDown,
-  Edit2
+  Brain,
+  Bell,
+  Activity,
+  ExternalLink,
 } from "lucide-react";
-import { 
-  AreaChart, 
-  Area, 
-  XAxis, 
-  YAxis, 
+import {
+  AreaChart,
+  Area,
+  XAxis,
+  YAxis,
   ResponsiveContainer,
   BarChart,
   Bar,
@@ -32,768 +29,771 @@ import {
   Line,
   PieChart,
   Pie,
-  Cell
+  Cell,
 } from "recharts";
-import { format, addDays, startOfWeek, isSameDay } from "date-fns";
+import { supabase } from "@/integrations/supabase/client";
+import { format, subDays, startOfYear, differenceInDays } from "date-fns";
 
-// Category configuration
-const categories = [
-  { id: "habits", label: "Habits", color: "hsl(217, 91%, 60%)" },
-  { id: "mood", label: "Mood", color: "hsl(330, 81%, 60%)" },
-  { id: "workout", label: "Workout", color: "hsl(142, 71%, 45%)" },
-  { id: "nutrition", label: "Nutrition", color: "hsl(32, 95%, 55%)" },
-  { id: "weight", label: "Weight", color: "hsl(271, 91%, 65%)" },
-  { id: "reminders", label: "Reminders", color: "hsl(45, 93%, 58%)" },
-  { id: "reflection", label: "Reflection", color: "hsl(180, 70%, 50%)" },
+// Time filters including YTD
+const timeFilters = [
+  { id: "7D", label: "Last 7 Days" },
+  { id: "30D", label: "Last 30 Days" },
+  { id: "90D", label: "Last 90 Days" },
+  { id: "YTD", label: "Year to Date" },
+  { id: "1Y", label: "Last Year" },
 ];
 
-const timeFilters = ["7D", "4W", "6M", "1Y"];
+// Category configuration with distinct gradients
+const categoryConfig = {
+  workout: {
+    id: "workout",
+    label: "Workout",
+    icon: Activity,
+    gradient: "from-emerald-500/20 via-emerald-600/10 to-transparent",
+    border: "border-emerald-500/30",
+    accent: "#10B981",
+    chartColor: "#34D399",
+    glowColor: "rgba(16, 185, 129, 0.3)",
+  },
+  nutrition: {
+    id: "nutrition",
+    label: "Nutrition",
+    icon: Flame,
+    gradient: "from-orange-500/20 via-amber-600/10 to-transparent",
+    border: "border-orange-500/30",
+    accent: "#F97316",
+    chartColor: "#FB923C",
+    glowColor: "rgba(249, 115, 22, 0.3)",
+  },
+  weight: {
+    id: "weight",
+    label: "Weight",
+    icon: Scale,
+    gradient: "from-violet-500/20 via-purple-600/10 to-transparent",
+    border: "border-violet-500/30",
+    accent: "#8B5CF6",
+    chartColor: "#A78BFA",
+    glowColor: "rgba(139, 92, 246, 0.3)",
+  },
+  habits: {
+    id: "habits",
+    label: "Habits",
+    icon: TrendingUp,
+    gradient: "from-blue-500/20 via-cyan-600/10 to-transparent",
+    border: "border-blue-500/30",
+    accent: "#3B82F6",
+    chartColor: "#60A5FA",
+    glowColor: "rgba(59, 130, 246, 0.3)",
+  },
+  mood: {
+    id: "mood",
+    label: "Mood",
+    icon: Brain,
+    gradient: "from-yellow-500/20 via-amber-500/10 to-transparent",
+    border: "border-yellow-500/30",
+    accent: "#EAB308",
+    chartColor: "#FACC15",
+    glowColor: "rgba(234, 179, 8, 0.3)",
+  },
+  reminders: {
+    id: "reminders",
+    label: "Reminders",
+    icon: Bell,
+    gradient: "from-pink-500/20 via-rose-600/10 to-transparent",
+    border: "border-pink-500/30",
+    accent: "#EC4899",
+    chartColor: "#F472B6",
+    glowColor: "rgba(236, 72, 153, 0.3)",
+  },
+};
+
+// Helper to get date range based on filter
+const getDateRange = (filter: string) => {
+  const now = new Date();
+  switch (filter) {
+    case "7D":
+      return { start: subDays(now, 7), end: now, days: 7 };
+    case "30D":
+      return { start: subDays(now, 30), end: now, days: 30 };
+    case "90D":
+      return { start: subDays(now, 90), end: now, days: 90 };
+    case "YTD":
+      return { start: startOfYear(now), end: now, days: differenceInDays(now, startOfYear(now)) };
+    case "1Y":
+      return { start: subDays(now, 365), end: now, days: 365 };
+    default:
+      return { start: subDays(now, 30), end: now, days: 30 };
+  }
+};
 
 // Animated counter component
-function AnimatedCounter({ value, duration = 1000 }: { value: number; duration?: number }) {
+function AnimatedCounter({ value, suffix = "" }: { value: number; suffix?: string }) {
   const [count, setCount] = useState(0);
 
   useEffect(() => {
-    let startTime: number;
-    let animationFrame: number;
+    const duration = 800;
+    const steps = 20;
+    const increment = value / steps;
+    let current = 0;
 
-    const animate = (timestamp: number) => {
-      if (!startTime) startTime = timestamp;
-      const progress = Math.min((timestamp - startTime) / duration, 1);
-      setCount(Math.floor(progress * value));
-      if (progress < 1) {
-        animationFrame = requestAnimationFrame(animate);
+    const timer = setInterval(() => {
+      current += increment;
+      if (current >= value) {
+        setCount(value);
+        clearInterval(timer);
+      } else {
+        setCount(Math.floor(current));
+      }
+    }, duration / steps);
+
+    return () => clearInterval(timer);
+  }, [value]);
+
+  return (
+    <span>
+      {count.toLocaleString()}
+      {suffix}
+    </span>
+  );
+}
+
+// Workout Insight Tile
+function WorkoutTile({ timeFilter }: { timeFilter: string }) {
+  const [data, setData] = useState<{ workouts: number; calories: number; trend: number; chartData: any[] }>({
+    workouts: 0,
+    calories: 0,
+    trend: 0,
+    chartData: [],
+  });
+  const config = categoryConfig.workout;
+  const { start, end } = getDateRange(timeFilter);
+
+  useEffect(() => {
+    const fetchData = async () => {
+      const { data: session } = await supabase.auth.getSession();
+      if (!session.session) return;
+
+      const { data: workouts } = await supabase
+        .from("workouts")
+        .select("*")
+        .eq("user_id", session.session.user.id)
+        .gte("workout_date", format(start, "yyyy-MM-dd"))
+        .lte("workout_date", format(end, "yyyy-MM-dd"));
+
+      if (workouts) {
+        const totalCalories = workouts.reduce((sum, w) => sum + (w.calories || 0), 0);
+
+        // Group by week for chart
+        const weeklyData: Record<string, number> = {};
+        workouts.forEach((w) => {
+          const weekNum = `W${Math.ceil(new Date(w.workout_date).getDate() / 7)}`;
+          weeklyData[weekNum] = (weeklyData[weekNum] || 0) + 1;
+        });
+
+        const chartData = Object.entries(weeklyData).map(([week, count]) => ({
+          week,
+          count,
+        }));
+
+        setData({
+          workouts: workouts.length,
+          calories: totalCalories,
+          trend: 37, // Mock trend
+          chartData:
+            chartData.length > 0
+              ? chartData
+              : [
+                  { week: "W1", count: 2 },
+                  { week: "W2", count: 3 },
+                  { week: "W3", count: 4 },
+                  { week: "W4", count: 5 },
+                ],
+        });
       }
     };
-
-    animationFrame = requestAnimationFrame(animate);
-    return () => cancelAnimationFrame(animationFrame);
-  }, [value, duration]);
-
-  return <span>{count.toLocaleString()}</span>;
-}
-
-// Donut Chart Component for Macros
-function MacroDonut({ 
-  value, 
-  label, 
-  color, 
-  size = 80 
-}: { 
-  value: number; 
-  label: string; 
-  color: string;
-  size?: number;
-}) {
-  const data = [
-    { value: value, fill: color },
-    { value: 100 - value, fill: "rgba(255,255,255,0.1)" }
-  ];
-
-  return (
-    <div className="flex flex-col items-center">
-      <div style={{ width: size, height: size }} className="relative">
-        <ResponsiveContainer width="100%" height="100%">
-          <PieChart>
-            <Pie
-              data={data}
-              innerRadius={size * 0.35}
-              outerRadius={size * 0.45}
-              dataKey="value"
-              startAngle={90}
-              endAngle={-270}
-              strokeWidth={0}
-            >
-              {data.map((entry, index) => (
-                <Cell key={`cell-${index}`} fill={entry.fill} />
-              ))}
-            </Pie>
-          </PieChart>
-        </ResponsiveContainer>
-        <div className="absolute inset-0 flex items-center justify-center">
-          <span className="text-white font-bold text-sm">{value}%</span>
-        </div>
-      </div>
-      <div className="flex items-center gap-1 mt-1">
-        <div className="w-2 h-2 rounded-full" style={{ background: color }} />
-        <span className="text-muted-foreground text-xs">{label}</span>
-      </div>
-    </div>
-  );
-}
-
-// Reminders Insights Component with Calendar & Next 7 Days
-function RemindersInsights() {
-  const [currentMonth, setCurrentMonth] = useState(new Date());
-  const [selectedDate, setSelectedDate] = useState<Date | null>(null);
-
-  // Generate calendar days
-  const generateCalendarDays = () => {
-    const start = startOfWeek(new Date(currentMonth.getFullYear(), currentMonth.getMonth(), 1));
-    const days = [];
-    for (let i = 0; i < 35; i++) {
-      days.push(addDays(start, i));
-    }
-    return days;
-  };
-
-  const calendarDays = generateCalendarDays();
-
-  // Mock data for reminders
-  const upcomingReminders = [
-    { id: "1", title: "Team standup", time: "Tomorrow 9:00 AM", category: "work" },
-    { id: "2", title: "Dentist appointment", time: "Wed 2:00 PM", category: "health" },
-    { id: "3", title: "Call mom", time: "Thu 6:00 PM", category: "personal" },
-    { id: "4", title: "Review budget", time: "Fri 10:00 AM", category: "finance" },
-    { id: "5", title: "Gym session", time: "Sat 8:00 AM", category: "fitness" },
-  ];
-
-  const remindersByDate: Record<number, number> = {
-    5: 2, 8: 1, 12: 3, 15: 1, 18: 2, 22: 1, 25: 4, 28: 1
-  };
-
-  const getHeatmapColor = (value: number) => {
-    if (value === 0) return "transparent";
-    const opacity = Math.min(0.3 + (value / 4) * 0.5, 0.8);
-    return `hsl(330, 81%, 60%, ${opacity})`;
-  };
+    fetchData();
+  }, [timeFilter, start, end]);
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      className="space-y-4"
+      initial={{ opacity: 0, scale: 0.95 }}
+      animate={{ opacity: 1, scale: 1 }}
+      transition={{ delay: 0.05 }}
+      className={`rounded-2xl p-4 bg-gradient-to-br ${config.gradient} backdrop-blur-xl border ${config.border} relative overflow-hidden`}
     >
-      {/* Main Stats Card */}
-      <motion.div
-        className="p-5 rounded-3xl border border-white/10 relative overflow-hidden"
-        style={{ 
-          background: "linear-gradient(135deg, hsl(330, 81%, 60%, 0.15) 0%, hsl(330, 81%, 60%, 0.05) 100%)",
-          borderColor: "hsl(330, 81%, 60%, 0.3)"
-        }}
-      >
-        <div className="absolute top-0 right-0 w-40 h-40 bg-[hsl(330,81%,60%)] blur-3xl opacity-20" />
-        
-        <div className="relative">
-          <div className="flex items-center gap-2 mb-3">
-            <div className="w-8 h-8 rounded-lg bg-[hsl(330,81%,60%)]/20 flex items-center justify-center">
-              <Bell className="w-4 h-4 text-[hsl(330,81%,60%)]" />
-            </div>
-            <span className="text-[hsl(330,81%,60%)] font-semibold text-lg">Reminders</span>
-          </div>
+      {/* Glow effect */}
+      <div
+        className="absolute -top-10 -right-10 w-32 h-32 rounded-full blur-3xl opacity-40"
+        style={{ background: config.glowColor }}
+      />
 
-          <div className="flex items-center gap-4 mb-4">
-            <div>
-              <p className="text-white text-3xl font-bold">87%</p>
-              <p className="text-muted-foreground text-sm">Completion rate</p>
-            </div>
-            <div className="flex items-center gap-1">
-              <TrendingUp className="w-4 h-4 text-[hsl(142,71%,45%)]" />
-              <span className="text-[hsl(142,71%,45%)] font-semibold">+12%</span>
-              <span className="text-muted-foreground text-xs">vs last month</span>
-            </div>
-          </div>
-        </div>
-      </motion.div>
-
-      {/* Calendar View */}
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.22 }}
-        className="p-5 rounded-3xl bg-gradient-to-br from-white/10 to-white/5 border border-white/10"
-      >
-        <div className="flex items-center justify-between mb-4">
-          <h3 className="text-white font-semibold flex items-center gap-2">
-            <Calendar className="w-4 h-4 text-[hsl(330,81%,60%)]" />
-            {format(currentMonth, "MMMM yyyy")}
-          </h3>
-          <div className="flex gap-1">
-            <motion.button
-              whileTap={{ scale: 0.9 }}
-              onClick={() => setCurrentMonth(prev => new Date(prev.getFullYear(), prev.getMonth() - 1))}
-              className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center"
-            >
-              <ChevronLeft className="w-4 h-4 text-white" />
-            </motion.button>
-            <motion.button
-              whileTap={{ scale: 0.9 }}
-              onClick={() => setCurrentMonth(prev => new Date(prev.getFullYear(), prev.getMonth() + 1))}
-              className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center"
-            >
-              <ChevronRight className="w-4 h-4 text-white" />
-            </motion.button>
-          </div>
+      <div className="relative z-10">
+        <div className="flex items-center gap-2 mb-2">
+          <config.icon className="w-4 h-4" style={{ color: config.accent }} />
+          <h3 className="font-semibold text-white text-sm">{config.label}</h3>
         </div>
 
-        {/* Day headers */}
-        <div className="grid grid-cols-7 gap-1 mb-2">
-          {["S", "M", "T", "W", "T", "F", "S"].map((day, i) => (
-            <div key={i} className="text-xs text-muted-foreground text-center py-1">{day}</div>
-          ))}
+        <p className="text-xs text-white/70 mb-1">
+          <span className="text-white font-bold text-lg">
+            <AnimatedCounter value={data.workouts} />
+          </span>{" "}
+          workouts
+        </p>
+
+        <div className="flex items-center gap-1 mb-2">
+          <TrendingUp className="w-3 h-3 text-emerald-400" />
+          <span className="text-emerald-400 text-xs font-medium">+{data.trend}%</span>
         </div>
 
-        {/* Calendar grid */}
-        <div className="grid grid-cols-7 gap-1">
-          {calendarDays.map((day, i) => {
-            const isCurrentMonth = day.getMonth() === currentMonth.getMonth();
-            const isToday = isSameDay(day, new Date());
-            const reminderCount = remindersByDate[day.getDate()] || 0;
-            
-            return (
-              <motion.button
-                key={i}
-                whileTap={{ scale: 0.95 }}
-                onClick={() => setSelectedDate(day)}
-                className={`aspect-square rounded-lg flex flex-col items-center justify-center text-xs relative ${
-                  !isCurrentMonth ? "opacity-30" : ""
-                } ${isToday ? "ring-2 ring-[hsl(330,81%,60%)]" : ""} ${
-                  selectedDate && isSameDay(day, selectedDate) ? "bg-[hsl(330,81%,60%)]" : ""
-                }`}
-                style={{ 
-                  background: reminderCount > 0 && !(selectedDate && isSameDay(day, selectedDate)) 
-                    ? getHeatmapColor(reminderCount) 
-                    : undefined 
-                }}
-              >
-                <span className={`font-medium ${
-                  selectedDate && isSameDay(day, selectedDate) ? "text-white" : "text-white"
-                }`}>
-                  {day.getDate()}
-                </span>
-                {reminderCount > 0 && (
-                  <div className="w-1 h-1 rounded-full bg-[hsl(330,81%,60%)] mt-0.5" />
-                )}
-              </motion.button>
-            );
-          })}
+        <div className="h-16 -mx-1">
+          <ResponsiveContainer width="100%" height="100%">
+            <AreaChart data={data.chartData}>
+              <defs>
+                <linearGradient id="workoutGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor={config.chartColor} stopOpacity={0.5} />
+                  <stop offset="100%" stopColor={config.chartColor} stopOpacity={0} />
+                </linearGradient>
+              </defs>
+              <XAxis dataKey="week" tick={{ fill: "#8B87A6", fontSize: 9 }} axisLine={false} tickLine={false} />
+              <Area type="monotone" dataKey="count" stroke={config.chartColor} strokeWidth={2} fill="url(#workoutGrad)" />
+            </AreaChart>
+          </ResponsiveContainer>
         </div>
-      </motion.div>
+      </div>
+    </motion.div>
+  );
+}
 
-      {/* Next 7 Days */}
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.22 }}
-        className="p-5 rounded-3xl bg-gradient-to-br from-white/10 to-white/5 border border-white/10"
-      >
-        <h3 className="text-white font-semibold mb-4 flex items-center gap-2">
-          <Clock className="w-4 h-4 text-[hsl(330,81%,60%)]" />
-          Next 7 Days
-        </h3>
-        
-        <div className="space-y-3">
-          {upcomingReminders.map((reminder) => (
+// Nutrition Insight Tile
+function NutritionTile({ timeFilter }: { timeFilter: string }) {
+  const [data, setData] = useState<{ avgCalories: number; daysOnGoal: number; chartData: any[] }>({
+    avgCalories: 0,
+    daysOnGoal: 0,
+    chartData: [],
+  });
+  const config = categoryConfig.nutrition;
+  const { start, end } = getDateRange(timeFilter);
+
+  useEffect(() => {
+    const fetchData = async () => {
+      const { data: session } = await supabase.auth.getSession();
+      if (!session.session) return;
+
+      const { data: logs } = await supabase
+        .from("food_logs")
+        .select("*")
+        .eq("user_id", session.session.user.id)
+        .gte("log_date", format(start, "yyyy-MM-dd"))
+        .lte("log_date", format(end, "yyyy-MM-dd"));
+
+      if (logs) {
+        const dailyCalories: Record<string, number> = {};
+        logs.forEach((log) => {
+          dailyCalories[log.log_date] = (dailyCalories[log.log_date] || 0) + log.total_calories;
+        });
+
+        const days = Object.keys(dailyCalories).length || 1;
+        const totalCalories = Object.values(dailyCalories).reduce((a, b) => a + b, 0);
+        const daysOnGoal = Object.values(dailyCalories).filter((cal) => cal >= 1800 && cal <= 2400).length;
+
+        const chartData = Object.entries(dailyCalories)
+          .slice(-5)
+          .map(([, cal]) => ({
+            calories: cal,
+          }));
+
+        setData({
+          avgCalories: Math.round(totalCalories / days),
+          daysOnGoal,
+          chartData:
+            chartData.length > 0
+              ? chartData
+              : [{ calories: 1800 }, { calories: 2100 }, { calories: 1950 }, { calories: 2200 }, { calories: 1900 }],
+        });
+      }
+    };
+    fetchData();
+  }, [timeFilter, start, end]);
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, scale: 0.95 }}
+      animate={{ opacity: 1, scale: 1 }}
+      transition={{ delay: 0.1 }}
+      className={`rounded-2xl p-4 bg-gradient-to-br ${config.gradient} backdrop-blur-xl border ${config.border} relative overflow-hidden`}
+    >
+      <div
+        className="absolute -top-10 -right-10 w-32 h-32 rounded-full blur-3xl opacity-40"
+        style={{ background: config.glowColor }}
+      />
+
+      <div className="relative z-10">
+        <div className="flex items-center gap-2 mb-2">
+          <config.icon className="w-4 h-4" style={{ color: config.accent }} />
+          <h3 className="font-semibold text-white text-sm">{config.label}</h3>
+        </div>
+
+        <p className="text-xs text-white/70 mb-1">
+          Avg.{" "}
+          <span className="text-white font-bold text-lg">
+            <AnimatedCounter value={data.avgCalories} />
+          </span>{" "}
+          cal/day
+        </p>
+
+        <div className="h-16 -mx-1 mt-2">
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart data={data.chartData}>
+              <Bar dataKey="calories" radius={[3, 3, 0, 0]}>
+                {data.chartData.map((_, index) => (
+                  <Cell key={index} fill={config.chartColor} fillOpacity={0.6 + index * 0.08} />
+                ))}
+              </Bar>
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+      </div>
+    </motion.div>
+  );
+}
+
+// Weight Insight Tile
+function WeightTile({ timeFilter }: { timeFilter: string }) {
+  const [data, setData] = useState<{ startWeight: number; currentWeight: number; change: number; chartData: any[] }>({
+    startWeight: 0,
+    currentWeight: 0,
+    change: 0,
+    chartData: [],
+  });
+  const config = categoryConfig.weight;
+  const { start, end } = getDateRange(timeFilter);
+
+  useEffect(() => {
+    const fetchData = async () => {
+      const { data: session } = await supabase.auth.getSession();
+      if (!session.session) return;
+
+      const { data: logs } = await supabase
+        .from("weight_logs")
+        .select("*")
+        .eq("user_id", session.session.user.id)
+        .gte("log_date", format(start, "yyyy-MM-dd"))
+        .lte("log_date", format(end, "yyyy-MM-dd"))
+        .order("log_date", { ascending: true });
+
+      if (logs && logs.length > 0) {
+        const startWeight = logs[0].weight_value;
+        const currentWeight = logs[logs.length - 1].weight_value;
+
+        const chartData = logs.slice(-6).map((log) => ({
+          weight: log.weight_value,
+        }));
+
+        setData({
+          startWeight,
+          currentWeight,
+          change: currentWeight - startWeight,
+          chartData,
+        });
+      } else {
+        // Mock data
+        setData({
+          startWeight: 186.3,
+          currentWeight: 183.2,
+          change: -3.1,
+          chartData: [{ weight: 186.3 }, { weight: 185.8 }, { weight: 185.2 }, { weight: 184.5 }, { weight: 183.8 }, { weight: 183.2 }],
+        });
+      }
+    };
+    fetchData();
+  }, [timeFilter, start, end]);
+
+  const isLoss = data.change <= 0;
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, scale: 0.95 }}
+      animate={{ opacity: 1, scale: 1 }}
+      transition={{ delay: 0.15 }}
+      className={`rounded-2xl p-4 bg-gradient-to-br ${config.gradient} backdrop-blur-xl border ${config.border} relative overflow-hidden`}
+    >
+      <div
+        className="absolute -top-10 -right-10 w-32 h-32 rounded-full blur-3xl opacity-40"
+        style={{ background: config.glowColor }}
+      />
+
+      <div className="relative z-10">
+        <div className="flex items-center gap-2 mb-2">
+          <config.icon className="w-4 h-4" style={{ color: config.accent }} />
+          <h3 className="font-semibold text-white text-sm">{config.label}</h3>
+        </div>
+
+        <p className="text-xs text-white/70 mb-1">
+          {isLoss ? "Lost" : "Gained"}{" "}
+          <span className="text-white font-bold text-lg">{Math.abs(data.change).toFixed(1)}</span> lbs
+        </p>
+
+        <div className="flex items-center gap-1 mb-2">
+          {isLoss ? <TrendingDown className="w-3 h-3 text-violet-400" /> : <TrendingUp className="w-3 h-3 text-violet-400" />}
+          <span className="text-violet-400 text-xs font-medium">
+            {isLoss ? "-" : "+"}
+            {((Math.abs(data.change) / data.startWeight) * 100).toFixed(1)}%
+          </span>
+        </div>
+
+        <div className="h-14 -mx-1">
+          <ResponsiveContainer width="100%" height="100%">
+            <LineChart data={data.chartData}>
+              <Line type="monotone" dataKey="weight" stroke={config.chartColor} strokeWidth={2} dot={{ fill: config.chartColor, r: 2 }} />
+            </LineChart>
+          </ResponsiveContainer>
+        </div>
+      </div>
+    </motion.div>
+  );
+}
+
+// Habits Insight Tile
+function HabitsTile({ timeFilter }: { timeFilter: string }) {
+  const [data, setData] = useState<{ completed: number; total: number; rate: number }>({
+    completed: 0,
+    total: 0,
+    rate: 0,
+  });
+  const config = categoryConfig.habits;
+  const { start, end } = getDateRange(timeFilter);
+
+  useEffect(() => {
+    const fetchData = async () => {
+      const { data: session } = await supabase.auth.getSession();
+      if (!session.session) return;
+
+      const { data: habits } = await supabase
+        .from("habits")
+        .select("*")
+        .eq("user_id", session.session.user.id)
+        .gte("created_at", format(start, "yyyy-MM-dd"))
+        .lte("created_at", format(end, "yyyy-MM-dd"));
+
+      if (habits) {
+        const completed = habits.filter((h) => h.completed).length;
+        setData({
+          completed,
+          total: habits.length,
+          rate: habits.length > 0 ? Math.round((completed / habits.length) * 100) : 68, // Default mock
+        });
+      }
+    };
+    fetchData();
+  }, [timeFilter, start, end]);
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, scale: 0.95 }}
+      animate={{ opacity: 1, scale: 1 }}
+      transition={{ delay: 0.2 }}
+      className={`rounded-2xl p-4 bg-gradient-to-br ${config.gradient} backdrop-blur-xl border ${config.border} relative overflow-hidden`}
+    >
+      <div
+        className="absolute -top-10 -right-10 w-32 h-32 rounded-full blur-3xl opacity-40"
+        style={{ background: config.glowColor }}
+      />
+
+      <div className="relative z-10">
+        <div className="flex items-center gap-2 mb-2">
+          <config.icon className="w-4 h-4" style={{ color: config.accent }} />
+          <h3 className="font-semibold text-white text-sm">{config.label}</h3>
+        </div>
+
+        <div className="flex items-baseline gap-1">
+          <span className="text-2xl font-bold text-white">
+            <AnimatedCounter value={data.rate || 68} suffix="%" />
+          </span>
+          <span className="text-xs text-white/60">completion</span>
+        </div>
+
+        <div className="mt-3">
+          <div className="h-2 bg-white/10 rounded-full overflow-hidden">
             <motion.div
-              key={reminder.id}
-              whileTap={{ scale: 0.98 }}
-              className="flex items-center gap-3 p-3 rounded-xl bg-white/5 border border-white/10"
-            >
-              <div className="w-10 h-10 rounded-full bg-[hsl(330,81%,60%)]/20 flex items-center justify-center">
-                <Bell className="w-4 h-4 text-[hsl(330,81%,60%)]" />
-              </div>
-              <div className="flex-1">
-                <p className="text-white font-medium text-sm">{reminder.title}</p>
-                <p className="text-muted-foreground text-xs">{reminder.time}</p>
-              </div>
-              <motion.button
-                whileTap={{ scale: 0.9 }}
-                className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center"
-              >
-                <Edit2 className="w-3.5 h-3.5 text-muted-foreground" />
-              </motion.button>
-            </motion.div>
-          ))}
+              initial={{ width: 0 }}
+              animate={{ width: `${data.rate || 68}%` }}
+              transition={{ duration: 1, ease: "easeOut" }}
+              className="h-full rounded-full"
+              style={{ backgroundColor: config.chartColor }}
+            />
+          </div>
         </div>
-      </motion.div>
 
-      {/* Insight Blocks */}
-      <div className="grid grid-cols-2 gap-3">
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.22 }}
-          className="p-4 rounded-2xl bg-white/5 border border-white/10"
-        >
-          <Sparkles className="w-5 h-5 text-[hsl(330,81%,60%)] mb-2" />
-          <p className="text-white font-medium text-sm">Morning Hero</p>
-          <p className="text-muted-foreground text-xs mt-1">Most reminders completed before noon</p>
-        </motion.div>
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.22 }}
-          className="p-4 rounded-2xl bg-white/5 border border-white/10"
-        >
-          <TrendingDown className="w-5 h-5 text-warning mb-2" />
-          <p className="text-white font-medium text-sm">Weekend Dip</p>
-          <p className="text-muted-foreground text-xs mt-1">Lower response rates on weekends</p>
-        </motion.div>
+        <p className="text-[10px] text-white/50 mt-2">
+          {data.completed || 12} of {data.total || 18} completed
+        </p>
       </div>
     </motion.div>
   );
 }
 
-// Workout Insights Component
-function WorkoutInsights() {
-  const workoutChartData = [
-    { week: "W1", workouts: 2, calories: 800 },
-    { week: "W2", workouts: 3, calories: 1200 },
-    { week: "W3", workouts: 4, calories: 1600 },
-    { week: "W4", workouts: 5, calories: 2100 },
-  ];
+// Mood Insight Tile
+function MoodTile({ timeFilter }: { timeFilter: string }) {
+  const [data, setData] = useState<{ avgMood: number; checkIns: number }>({
+    avgMood: 3.8,
+    checkIns: 12,
+  });
+  const config = categoryConfig.mood;
+  const { start, end } = getDateRange(timeFilter);
+
+  const moodValues: Record<string, number> = {
+    drained: 1,
+    low: 2,
+    okay: 3,
+    good: 4,
+    great: 5,
+  };
+
+  useEffect(() => {
+    const fetchData = async () => {
+      const { data: session } = await supabase.auth.getSession();
+      if (!session.session) return;
+
+      const { data: checkIns } = await supabase
+        .from("check_ins")
+        .select("*")
+        .eq("user_id", session.session.user.id)
+        .gte("check_in_date", format(start, "yyyy-MM-dd"))
+        .lte("check_in_date", format(end, "yyyy-MM-dd"));
+
+      if (checkIns && checkIns.length > 0) {
+        const moodSum = checkIns.reduce((sum, c) => sum + (moodValues[c.mood] || 3), 0);
+        const avgMood = moodSum / checkIns.length;
+
+        setData({
+          avgMood: Math.round(avgMood * 10) / 10,
+          checkIns: checkIns.length,
+        });
+      }
+    };
+    fetchData();
+  }, [timeFilter, start, end]);
+
+  const moodEmoji = data.avgMood >= 4 ? "😊" : data.avgMood >= 3 ? "😌" : data.avgMood >= 2 ? "😐" : "😔";
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      className="space-y-4"
+      initial={{ opacity: 0, scale: 0.95 }}
+      animate={{ opacity: 1, scale: 1 }}
+      transition={{ delay: 0.25 }}
+      className={`rounded-2xl p-4 bg-gradient-to-br ${config.gradient} backdrop-blur-xl border ${config.border} relative overflow-hidden`}
     >
-      <motion.div
-        className="p-5 rounded-3xl border border-white/10 relative overflow-hidden"
-        style={{ 
-          background: "linear-gradient(135deg, hsl(142, 71%, 45%, 0.15) 0%, hsl(142, 71%, 45%, 0.05) 100%)",
-          borderColor: "hsl(142, 71%, 45%, 0.3)"
-        }}
-      >
-        <div className="absolute top-0 right-0 w-40 h-40 bg-[hsl(142,71%,45%)] blur-3xl opacity-20" />
-        
-        <div className="relative">
-          <div className="flex items-center gap-2 mb-3">
-            <div className="w-8 h-8 rounded-lg bg-[hsl(142,71%,45%)]/20 flex items-center justify-center">
-              <Dumbbell className="w-4 h-4 text-[hsl(142,71%,45%)]" />
-            </div>
-            <span className="text-[hsl(142,71%,45%)] font-semibold text-lg">Workout</span>
-          </div>
+      <div
+        className="absolute -top-10 -right-10 w-32 h-32 rounded-full blur-3xl opacity-40"
+        style={{ background: config.glowColor }}
+      />
 
-          <p className="text-white/80 text-sm mb-1">
-            You completed <span className="text-white font-semibold">11 workouts</span> last month
-          </p>
-          <div className="flex items-center gap-1 mb-4">
-            <TrendingUp className="w-4 h-4 text-[hsl(142,71%,45%)]" />
-            <span className="text-[hsl(142,71%,45%)] font-semibold">+37%</span>
-            <span className="text-muted-foreground text-sm">from the previous month</span>
-          </div>
+      <div className="relative z-10">
+        <div className="flex items-center gap-2 mb-2">
+          <config.icon className="w-4 h-4" style={{ color: config.accent }} />
+          <h3 className="font-semibold text-white text-sm">{config.label}</h3>
+        </div>
 
-          <div className="h-40 -mx-2">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={workoutChartData}>
-                <defs>
-                  <linearGradient id="workoutGradient" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="hsl(142, 71%, 45%)" stopOpacity={0.4} />
-                    <stop offset="100%" stopColor="hsl(142, 71%, 45%)" stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <XAxis 
-                  dataKey="week" 
-                  axisLine={false}
-                  tickLine={false}
-                  tick={{ fill: 'hsl(215, 16%, 55%)', fontSize: 12 }}
-                />
-                <YAxis hide />
-                <Area 
-                  type="monotone"
-                  dataKey="calories" 
-                  stroke="hsl(142, 71%, 45%)"
-                  strokeWidth={3}
-                  fill="url(#workoutGradient)"
-                />
-              </AreaChart>
-            </ResponsiveContainer>
+        <div className="flex items-center gap-3">
+          <span className="text-3xl">{moodEmoji}</span>
+          <div>
+            <p className="text-xl font-bold text-white">{data.avgMood}/5</p>
+            <p className="text-[10px] text-white/50">avg. score</p>
           </div>
         </div>
-      </motion.div>
+
+        <p className="text-[10px] text-white/50 mt-2">{data.checkIns} check-ins</p>
+      </div>
     </motion.div>
   );
 }
 
-// Nutrition Insights Component
-function NutritionInsights() {
-  const nutritionChartData = [
-    { week: "W1", calories: 1800 },
-    { week: "W2", calories: 1950 },
-    { week: "W3", calories: 2100 },
-    { week: "W4", calories: 2050 },
+// Reminders Insight Tile
+function RemindersTile({ timeFilter }: { timeFilter: string }) {
+  const [data, setData] = useState<{ completed: number; pending: number; rate: number }>({
+    completed: 24,
+    pending: 3,
+    rate: 89,
+  });
+  const config = categoryConfig.reminders;
+  const { start, end } = getDateRange(timeFilter);
+
+  useEffect(() => {
+    const fetchData = async () => {
+      const { data: session } = await supabase.auth.getSession();
+      if (!session.session) return;
+
+      const { data: reminders } = await supabase
+        .from("reminders")
+        .select("*")
+        .eq("user_id", session.session.user.id)
+        .gte("created_at", format(start, "yyyy-MM-dd"))
+        .lte("created_at", format(end, "yyyy-MM-dd"));
+
+      if (reminders) {
+        const completed = reminders.filter((r) => r.completed).length;
+        const pending = reminders.filter((r) => !r.completed).length;
+        setData({
+          completed,
+          pending,
+          rate: reminders.length > 0 ? Math.round((completed / reminders.length) * 100) : 89,
+        });
+      }
+    };
+    fetchData();
+  }, [timeFilter, start, end]);
+
+  // Simple donut data
+  const donutData = [
+    { value: data.rate, fill: config.chartColor },
+    { value: 100 - data.rate, fill: "rgba(255,255,255,0.1)" },
   ];
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      className="space-y-4"
+      initial={{ opacity: 0, scale: 0.95 }}
+      animate={{ opacity: 1, scale: 1 }}
+      transition={{ delay: 0.3 }}
+      className={`rounded-2xl p-4 bg-gradient-to-br ${config.gradient} backdrop-blur-xl border ${config.border} relative overflow-hidden`}
     >
-      <motion.div
-        className="p-5 rounded-3xl border border-white/10 relative overflow-hidden"
-        style={{ 
-          background: "linear-gradient(135deg, hsl(32, 95%, 55%, 0.15) 0%, hsl(32, 95%, 55%, 0.05) 100%)",
-          borderColor: "hsl(32, 95%, 55%, 0.3)"
-        }}
-      >
-        <div className="absolute top-0 right-0 w-40 h-40 bg-[hsl(32,95%,55%)] blur-3xl opacity-20" />
-        
-        <div className="relative">
-          <div className="flex items-center gap-2 mb-3">
-            <div className="w-8 h-8 rounded-lg bg-[hsl(32,95%,55%)]/20 flex items-center justify-center">
-              <Apple className="w-4 h-4 text-[hsl(32,95%,55%)]" />
-            </div>
-            <span className="text-[hsl(32,95%,55%)] font-semibold text-lg">Nutrition</span>
-          </div>
+      <div
+        className="absolute -top-10 -right-10 w-32 h-32 rounded-full blur-3xl opacity-40"
+        style={{ background: config.glowColor }}
+      />
 
-          <p className="text-white/80 text-sm mb-4">
-            You hit your calorie goal <span className="text-white font-semibold">20 days</span> last month
-          </p>
+      <div className="relative z-10">
+        <div className="flex items-center gap-2 mb-2">
+          <config.icon className="w-4 h-4" style={{ color: config.accent }} />
+          <h3 className="font-semibold text-white text-sm">{config.label}</h3>
+        </div>
 
-          <div className="h-36 -mx-2 mb-2">
+        <div className="flex items-center gap-3">
+          <div className="w-14 h-14 relative">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={nutritionChartData} barCategoryGap="15%">
-                <defs>
-                  <linearGradient id="nutritionGradient" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="hsl(32, 95%, 55%)" stopOpacity={1} />
-                    <stop offset="100%" stopColor="hsl(32, 95%, 55%)" stopOpacity={0.4} />
-                  </linearGradient>
-                </defs>
-                <XAxis 
-                  dataKey="week" 
-                  axisLine={false}
-                  tickLine={false}
-                  tick={{ fill: 'hsl(215, 16%, 55%)', fontSize: 12 }}
-                />
-                <YAxis hide />
-                <Bar 
-                  dataKey="calories" 
-                  fill="url(#nutritionGradient)"
-                  radius={[4, 4, 0, 0]}
-                />
-              </BarChart>
+              <PieChart>
+                <Pie data={donutData} innerRadius={18} outerRadius={26} dataKey="value" startAngle={90} endAngle={-270} strokeWidth={0}>
+                  {donutData.map((entry, index) => (
+                    <Cell key={`cell-${index}`} fill={entry.fill} />
+                  ))}
+                </Pie>
+              </PieChart>
             </ResponsiveContainer>
-          </div>
-        </div>
-      </motion.div>
-
-      {/* Macro Balance Card */}
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.22 }}
-        className="p-5 rounded-3xl bg-gradient-to-br from-white/10 to-white/5 border border-white/10"
-      >
-        <h3 className="text-white font-semibold mb-4">Macro Balance</h3>
-        
-        <div className="flex justify-around items-center">
-          <MacroDonut value={50} label="Protein" color="hsl(32, 95%, 55%)" size={70} />
-          <MacroDonut value={25} label="Carbs" color="hsl(142, 71%, 45%)" size={70} />
-          <MacroDonut value={25} label="Fat" color="hsl(271, 91%, 65%)" size={70} />
-        </div>
-      </motion.div>
-    </motion.div>
-  );
-}
-
-// Weight Insights Component
-function WeightInsights() {
-  const weightChartData = [
-    { week: "W1", weight: 186.3 },
-    { week: "W2", weight: 185.2 },
-    { week: "W3", weight: 184.5 },
-    { week: "W4", weight: 183.2 },
-  ];
-
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      className="space-y-4"
-    >
-      <motion.div
-        className="p-5 rounded-3xl border border-white/10 relative overflow-hidden"
-        style={{ 
-          background: "linear-gradient(135deg, hsl(271, 91%, 65%, 0.15) 0%, hsl(271, 91%, 65%, 0.05) 100%)",
-          borderColor: "hsl(271, 91%, 65%, 0.3)"
-        }}
-      >
-        <div className="absolute top-0 right-0 w-40 h-40 bg-[hsl(271,91%,65%)] blur-3xl opacity-20" />
-        
-        <div className="relative">
-          <div className="flex items-center gap-2 mb-3">
-            <div className="w-8 h-8 rounded-lg bg-[hsl(271,91%,65%)]/20 flex items-center justify-center">
-              <Scale className="w-4 h-4 text-[hsl(271,91%,65%)]" />
-            </div>
-            <span className="text-[hsl(271,91%,65%)] font-semibold text-lg">Weight</span>
-          </div>
-
-          <p className="text-white/80 text-sm mb-4">
-            You lost <span className="text-white font-semibold">3.1 lbs</span> last month
-          </p>
-
-          <div className="h-40 -mx-2">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={weightChartData}>
-                <XAxis 
-                  dataKey="week" 
-                  axisLine={false}
-                  tickLine={false}
-                  tick={{ fill: 'hsl(215, 16%, 55%)', fontSize: 12 }}
-                />
-                <YAxis hide domain={[182, 188]} />
-                <Line 
-                  type="monotone"
-                  dataKey="weight" 
-                  stroke="hsl(271, 91%, 65%)"
-                  strokeWidth={3}
-                  dot={{ fill: "hsl(271, 91%, 65%)", strokeWidth: 0, r: 4 }}
-                />
-              </LineChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
-      </motion.div>
-    </motion.div>
-  );
-}
-
-// Habits Insights Component
-function HabitsInsights() {
-  const habitsChartData = [
-    { day: "M", percent: 40 },
-    { day: "T", percent: 55 },
-    { day: "W", percent: 65 },
-    { day: "T", percent: 50 },
-    { day: "F", percent: 75 },
-    { day: "S", percent: 90 },
-    { day: "S", percent: 100 },
-  ];
-
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      className="space-y-4"
-    >
-      <motion.div
-        className="p-5 rounded-3xl border border-white/10 relative overflow-hidden"
-        style={{ 
-          background: "linear-gradient(135deg, hsl(217, 91%, 60%, 0.15) 0%, hsl(217, 91%, 60%, 0.05) 100%)",
-          borderColor: "hsl(217, 91%, 60%, 0.3)"
-        }}
-      >
-        <div className="absolute top-0 right-0 w-40 h-40 bg-[hsl(217,91%,60%)] blur-3xl opacity-20" />
-        
-        <div className="relative">
-          <div className="flex items-center gap-2 mb-3">
-            <div className="w-8 h-8 rounded-lg bg-[hsl(217,91%,60%)]/20 flex items-center justify-center">
-              <Sparkles className="w-4 h-4 text-[hsl(217,91%,60%)]" />
-            </div>
-            <span className="text-[hsl(217,91%,60%)] font-semibold text-lg">Habits</span>
-          </div>
-
-          <p className="text-white/80 text-sm mb-1">
-            <span className="text-white font-semibold">68%</span> completion rate this week
-          </p>
-          <div className="flex items-center gap-1 mb-4">
-            <TrendingUp className="w-4 h-4 text-[hsl(142,71%,45%)]" />
-            <span className="text-[hsl(142,71%,45%)] font-semibold">+8%</span>
-            <span className="text-muted-foreground text-sm">from last week</span>
-          </div>
-
-          <div className="h-32 -mx-2">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={habitsChartData} barCategoryGap="20%">
-                <XAxis 
-                  dataKey="day" 
-                  axisLine={false}
-                  tickLine={false}
-                  tick={{ fill: 'hsl(215, 16%, 55%)', fontSize: 12 }}
-                />
-                <YAxis hide />
-                <Bar 
-                  dataKey="percent" 
-                  fill="hsl(217, 91%, 60%)"
-                  radius={[4, 4, 0, 0]}
-                />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
-      </motion.div>
-    </motion.div>
-  );
-}
-
-// Reflection Insights Component
-function ReflectionInsights() {
-  const reflectionMoodData = [
-    { mood: "Calm", value: 35, color: "hsl(200, 70%, 60%)" },
-    { mood: "Happy", value: 28, color: "hsl(45, 93%, 58%)" },
-    { mood: "Focused", value: 22, color: "hsl(142, 71%, 45%)" },
-    { mood: "Stressed", value: 10, color: "hsl(330, 81%, 60%)" },
-    { mood: "Tired", value: 5, color: "hsl(271, 91%, 65%)" },
-  ];
-
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      className="space-y-4"
-    >
-      <motion.div
-        className="p-5 rounded-3xl border border-white/10 relative overflow-hidden"
-        style={{ 
-          background: "linear-gradient(135deg, hsl(45, 93%, 58%, 0.15) 0%, hsl(45, 93%, 58%, 0.05) 100%)",
-          borderColor: "hsl(45, 93%, 58%, 0.3)"
-        }}
-      >
-        <div className="absolute top-0 right-0 w-40 h-40 bg-[hsl(45,93%,58%)] blur-3xl opacity-20" />
-        
-        <div className="relative">
-          <div className="flex items-center gap-2 mb-3">
-            <div className="w-8 h-8 rounded-lg bg-[hsl(45,93%,58%)]/20 flex items-center justify-center">
-              <Sparkles className="w-4 h-4 text-[hsl(45,93%,58%)]" />
-            </div>
-            <span className="text-[hsl(45,93%,58%)] font-semibold text-lg">Reflection</span>
-          </div>
-
-          <p className="text-white/80 text-sm mb-4">
-            You logged <span className="text-white font-semibold">24 reflections</span> this month
-          </p>
-
-          {/* Mood Distribution */}
-          <div className="flex items-center justify-center gap-4">
-            <div style={{ width: 120, height: 120 }} className="relative">
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={reflectionMoodData}
-                    innerRadius={35}
-                    outerRadius={55}
-                    dataKey="value"
-                    startAngle={90}
-                    endAngle={-270}
-                    strokeWidth={0}
-                  >
-                    {reflectionMoodData.map((entry, index) => (
-                      <Cell key={`cell-${index}`} fill={entry.color} />
-                    ))}
-                  </Pie>
-                </PieChart>
-              </ResponsiveContainer>
-              <div className="absolute inset-0 flex flex-col items-center justify-center">
-                <span className="text-white font-bold text-lg">24</span>
-                <span className="text-muted-foreground text-xs">entries</span>
-              </div>
-            </div>
-
-            <div className="space-y-1">
-              {reflectionMoodData.slice(0, 3).map((mood) => (
-                <div key={mood.mood} className="flex items-center gap-2">
-                  <div className="w-2 h-2 rounded-full" style={{ background: mood.color }} />
-                  <span className="text-muted-foreground text-xs">{mood.mood}</span>
-                  <span className="text-white text-xs font-medium">{mood.value}%</span>
-                </div>
-              ))}
+            <div className="absolute inset-0 flex items-center justify-center">
+              <span className="text-white font-bold text-xs">{data.rate}%</span>
             </div>
           </div>
+          <div>
+            <p className="text-lg font-bold text-white">{data.completed}</p>
+            <p className="text-[10px] text-white/50">completed</p>
+          </div>
         </div>
-      </motion.div>
+
+        <p className="text-[10px] text-white/50 mt-2">{data.pending} pending</p>
+      </div>
     </motion.div>
   );
 }
 
 export default function InsightsPage() {
-  const [activeCategory, setActiveCategory] = useState("habits");
-  const [activeTimeFilter, setActiveTimeFilter] = useState("4W");
+  const [timeFilter, setTimeFilter] = useState("30D");
+  const [showFilterMenu, setShowFilterMenu] = useState(false);
 
-  const renderCategoryContent = () => {
-    switch (activeCategory) {
-      case "habits":
-        return <HabitsInsights />;
-      case "mood":
-        return <MoodInsights />;
-      case "workout":
-        return <WorkoutInsights />;
-      case "nutrition":
-        return <NutritionInsights />;
-      case "weight":
-        return <WeightInsights />;
-      case "reminders":
-        return <RemindersInsights />;
-      case "reflection":
-        return <ReflectionInsights />;
-      default:
-        return <HabitsInsights />;
-    }
-  };
+  const currentFilterLabel = timeFilters.find((f) => f.id === timeFilter)?.label || "Last 30 Days";
 
   return (
     <MobileLayout>
-      {/* Header */}
-      <motion.div
-        initial={{ opacity: 0, y: -20 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="px-5 pt-safe-top pb-4"
-      >
-        <div className="flex items-center justify-between mb-4">
-          <h1 className="text-2xl font-bold text-foreground">Insights</h1>
+      <div className="min-h-screen bg-gradient-to-b from-[#2A123D] to-[#0B0F1A] overflow-hidden">
+        {/* Header */}
+        <motion.div initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }} className="px-5 pt-6 pb-4">
+          <div className="flex items-center justify-between mb-4">
+            <div className="flex items-center gap-2">
+              <Sparkles className="w-5 h-5 text-violet-400" />
+              <h1 className="text-2xl font-bold text-white">Insights</h1>
+            </div>
+
+            {/* Time Filter Dropdown */}
+            <div className="relative">
+              <motion.button
+                whileTap={{ scale: 0.95 }}
+                onClick={() => setShowFilterMenu(!showFilterMenu)}
+                className="flex items-center gap-2 px-3 py-2 rounded-full bg-white/10 border border-white/10 text-sm text-white"
+              >
+                <Calendar className="w-4 h-4 text-violet-400" />
+                <span className="text-xs">{currentFilterLabel}</span>
+                <ChevronDown className={`w-4 h-4 transition-transform ${showFilterMenu ? "rotate-180" : ""}`} />
+              </motion.button>
+
+              <AnimatePresence>
+                {showFilterMenu && (
+                  <>
+                    {/* Backdrop */}
+                    <motion.div
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      exit={{ opacity: 0 }}
+                      className="fixed inset-0 z-40"
+                      onClick={() => setShowFilterMenu(false)}
+                    />
+
+                    <motion.div
+                      initial={{ opacity: 0, y: -10, scale: 0.95 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: -10, scale: 0.95 }}
+                      className="absolute right-0 top-12 z-50 w-48 rounded-xl bg-[#1a1a2e]/98 backdrop-blur-xl border border-white/10 shadow-2xl overflow-hidden"
+                    >
+                      {timeFilters.map((filter) => (
+                        <button
+                          key={filter.id}
+                          onClick={() => {
+                            setTimeFilter(filter.id);
+                            setShowFilterMenu(false);
+                          }}
+                          className={`w-full px-4 py-3 text-left text-sm transition-colors ${
+                            timeFilter === filter.id ? "bg-violet-500/20 text-violet-300" : "text-white/70 hover:bg-white/5"
+                          }`}
+                        >
+                          {filter.label}
+                        </button>
+                      ))}
+                    </motion.div>
+                  </>
+                )}
+              </AnimatePresence>
+            </div>
+          </div>
+        </motion.div>
+
+        {/* Grid Layout - 2 columns */}
+        <div className="px-4 pb-6">
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={timeFilter}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="grid grid-cols-2 gap-3"
+            >
+              <WorkoutTile timeFilter={timeFilter} />
+              <NutritionTile timeFilter={timeFilter} />
+              <WeightTile timeFilter={timeFilter} />
+              <HabitsTile timeFilter={timeFilter} />
+              <MoodTile timeFilter={timeFilter} />
+              <RemindersTile timeFilter={timeFilter} />
+            </motion.div>
+          </AnimatePresence>
+        </div>
+
+        {/* Export Button */}
+        <div className="px-4 pb-28">
           <motion.button
-            whileTap={{ scale: 0.95 }}
-            className="w-10 h-10 rounded-full bg-muted/50 border border-border/50 flex items-center justify-center"
+            whileTap={{ scale: 0.98 }}
+            className="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-white/5 border border-white/10 text-white/60 hover:bg-white/10 transition-colors"
           >
-            <Filter className="w-5 h-5 text-muted-foreground" />
+            <ExternalLink className="w-4 h-4" />
+            <span className="text-sm">Export All Data</span>
           </motion.button>
         </div>
-
-        {/* Time Filters */}
-        <div className="flex gap-2 mb-4">
-          {timeFilters.map((filter) => (
-            <motion.button
-              key={filter}
-              whileTap={{ scale: 0.95 }}
-              onClick={() => setActiveTimeFilter(filter)}
-              className={`px-4 py-2 rounded-full text-sm font-medium transition-all ${
-                activeTimeFilter === filter
-                  ? "bg-primary text-white"
-                  : "bg-muted/50 text-muted-foreground border border-border/50"
-              }`}
-            >
-              {filter}
-            </motion.button>
-          ))}
-        </div>
-
-        {/* Category Pills */}
-        <div className="flex gap-2 overflow-x-auto pb-2 -mx-5 px-5">
-          {categories.map((cat) => (
-            <motion.button
-              key={cat.id}
-              whileTap={{ scale: 0.95 }}
-              onClick={() => setActiveCategory(cat.id)}
-              className={`px-4 py-2 rounded-full text-sm font-medium whitespace-nowrap transition-all ${
-                activeCategory === cat.id
-                  ? "text-white"
-                  : "bg-muted/50 text-muted-foreground border border-border/50"
-              }`}
-              style={{
-                background: activeCategory === cat.id ? cat.color : undefined,
-              }}
-            >
-              {cat.label}
-            </motion.button>
-          ))}
-        </div>
-      </motion.div>
-
-      <MobileContent className="pb-24">
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={activeCategory}
-            initial={{ opacity: 0, x: 20 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -20 }}
-            transition={{ duration: 0.2 }}
-          >
-            {renderCategoryContent()}
-          </motion.div>
-        </AnimatePresence>
-      </MobileContent>
+      </div>
 
       <BottomNav />
     </MobileLayout>
