@@ -30,12 +30,6 @@ import LogStrengthPage from "./pages/LogStrengthPage";
 import LogFoodPage from "./pages/LogFoodPage";
 import LogWeightPage from "./pages/LogWeightPage";
 import AlcoholTrackerPage from "./pages/AlcoholTrackerPage";
-import WorkoutInsightDetail from "./pages/insights/WorkoutInsightDetail";
-import NutritionInsightDetail from "./pages/insights/NutritionInsightDetail";
-import WeightInsightDetail from "./pages/insights/WeightInsightDetail";
-import HabitsInsightDetail from "./pages/insights/HabitsInsightDetail";
-import MoodInsightDetail from "./pages/insights/MoodInsightDetail";
-import RemindersInsightDetail from "./pages/insights/RemindersInsightDetail";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -115,12 +109,6 @@ const App = () => {
             <Route path="/fitness" element={<FitnessPage />} />
             <Route path="/check-in" element={<CheckInPage />} />
             <Route path="/insights" element={<InsightsPage />} />
-            <Route path="/insights/workout" element={<WorkoutInsightDetail />} />
-            <Route path="/insights/nutrition" element={<NutritionInsightDetail />} />
-            <Route path="/insights/weight" element={<WeightInsightDetail />} />
-            <Route path="/insights/habits" element={<HabitsInsightDetail />} />
-            <Route path="/insights/mood" element={<MoodInsightDetail />} />
-            <Route path="/insights/reminders" element={<RemindersInsightDetail />} />
             <Route path="/discover" element={<DiscoverPage />} />
             <Route path="/reflect" element={<ReflectPage />} />
             <Route path="/add-habit" element={<AddHabitPage />} />
