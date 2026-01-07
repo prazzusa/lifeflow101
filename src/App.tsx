@@ -18,6 +18,12 @@ import ReflectPage from "./pages/ReflectPage";
 import AddHabitPage from "./pages/AddHabitPage";
 import SettingsPage from "./pages/SettingsPage";
 import MorePage from "./pages/MorePage";
+import ProfileScreen from "./pages/more/ProfileScreen";
+import NotificationsScreen from "./pages/more/NotificationsScreen";
+import PrivacyScreen from "./pages/more/PrivacyScreen";
+import SettingsScreen from "./pages/more/SettingsScreen";
+import HelpScreen from "./pages/more/HelpScreen";
+import RateScreen from "./pages/more/RateScreen";
 import LogWorkoutPage from "./pages/LogWorkoutPage";
 import LogCardioPage from "./pages/LogCardioPage";
 import LogStrengthPage from "./pages/LogStrengthPage";
@@ -108,6 +114,12 @@ const App = () => {
             <Route path="/add-habit" element={<AddHabitPage />} />
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="/more" element={<MorePage />} />
+            <Route path="/more/profile" element={<ProfileScreen />} />
+            <Route path="/more/notifications" element={<NotificationsScreen />} />
+            <Route path="/more/privacy" element={<PrivacyScreen />} />
+            <Route path="/more/settings" element={<SettingsScreen />} />
+            <Route path="/more/help" element={<HelpScreen />} />
+            <Route path="/more/rate" element={<RateScreen />} />
             <Route path="/log-workout" element={<Navigate to="/fitness/log-workout" replace />} />
             <Route path="/fitness/log-workout" element={<LogWorkoutPage />} />
             <Route path="/fitness/log-cardio" element={<LogCardioPage />} />
