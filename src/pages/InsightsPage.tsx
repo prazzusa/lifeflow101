@@ -733,7 +733,7 @@ export default function InsightsPage() {
 
   return (
     <MobileLayout>
-      <div className="min-h-screen bg-gradient-to-b from-[#2A123D] to-[#0B0F1A] overflow-hidden">
+      <div className="min-h-screen bg-gradient-to-b from-[#2A123D] to-[#0B0F1A] overflow-y-auto pb-24">
         {/* Header */}
         <motion.div initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }} className="px-5 pt-6 pb-4">
           <div className="flex items-center justify-between mb-4">
