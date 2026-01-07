@@ -1,5 +1,5 @@
 import { motion, AnimatePresence } from "framer-motion";
-import { Plus, X, Target, Mic, Scale } from "lucide-react";
+import { Plus, X, Scale } from "lucide-react";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 
@@ -8,9 +8,7 @@ export function FloatingActionButton() {
   const navigate = useNavigate();
 
   const actions = [
-    { icon: Target, label: "Add Habit", path: "/add-habit" },
     { icon: Scale, label: "Log Weight", path: "/fitness/log-weight" },
-    { icon: Mic, label: "Reflect", path: "/reflect" },
   ];
 
   return (
