@@ -200,7 +200,7 @@ function RemindersInsights() {
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.1 }}
+        transition={{ duration: 0.22 }}
         className="p-5 rounded-3xl bg-gradient-to-br from-white/10 to-white/5 border border-white/10"
       >
         <div className="flex items-center justify-between mb-4">
@@ -274,7 +274,7 @@ function RemindersInsights() {
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.2 }}
+        transition={{ duration: 0.22 }}
         className="p-5 rounded-3xl bg-gradient-to-br from-white/10 to-white/5 border border-white/10"
       >
         <h3 className="text-white font-semibold mb-4 flex items-center gap-2">
@@ -312,7 +312,7 @@ function RemindersInsights() {
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.3 }}
+          transition={{ duration: 0.22 }}
           className="p-4 rounded-2xl bg-white/5 border border-white/10"
         >
           <Sparkles className="w-5 h-5 text-[hsl(330,81%,60%)] mb-2" />
@@ -322,7 +322,7 @@ function RemindersInsights() {
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.35 }}
+          transition={{ duration: 0.22 }}
           className="p-4 rounded-2xl bg-white/5 border border-white/10"
         >
           <TrendingDown className="w-5 h-5 text-warning mb-2" />
@@ -474,7 +474,7 @@ function NutritionInsights() {
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.1 }}
+        transition={{ duration: 0.22 }}
         className="p-5 rounded-3xl bg-gradient-to-br from-white/10 to-white/5 border border-white/10"
       >
         <h3 className="text-white font-semibold mb-4">Macro Balance</h3>

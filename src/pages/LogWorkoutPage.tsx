@@ -62,7 +62,7 @@ export default function LogWorkoutPage() {
                 key={type.id}
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: index * 0.1, duration: 0.3, ease: "easeOut" }}
+                transition={{ duration: 0.25, ease: "easeOut" }}
                 whileTap={{ scale: 0.97 }}
                 onClick={() => handleTypeSelect(type.path)}
                 className={`w-full p-6 rounded-3xl bg-gradient-to-br ${type.gradient} shadow-lg hover:shadow-xl transition-shadow duration-200`}

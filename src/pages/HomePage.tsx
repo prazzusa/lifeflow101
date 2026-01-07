@@ -357,7 +357,7 @@ export default function HomePage() {
             className="flex items-center gap-2 mb-1"
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.1, duration: 0.2 }}
+            transition={{ duration: 0.18 }}
           >
             <p className="text-[24px] font-semibold text-white tracking-[-0.03em]">
               {getGreeting()} ✨
@@ -366,7 +366,7 @@ export default function HomePage() {
               <motion.div
                 initial={{ scale: 0, opacity: 0 }}
                 animate={{ scale: 1, opacity: 1 }}
-                transition={{ delay: 0.16, duration: 0.18 }}
+                transition={{ duration: 0.16 }}
                 className="w-3 h-3 rounded-full"
                 style={{
                   backgroundColor: moodColors[todayMood] || "#4CAF8C",
@@ -380,7 +380,7 @@ export default function HomePage() {
           <motion.p
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.14, duration: 0.2 }}
+            transition={{ duration: 0.18 }}
             className="text-[15px] font-medium text-[#B8B3D6] max-w-[90%]"
           >
             {behaviorInsight}
@@ -389,7 +389,7 @@ export default function HomePage() {
           <motion.p
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.18, duration: 0.2 }}
+            transition={{ duration: 0.18 }}
             className="text-[14px] font-normal text-[#8F8AA8] leading-relaxed mt-2"
           >
             Keep taking it one step at a time.
@@ -398,7 +398,7 @@ export default function HomePage() {
           <motion.p
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.2, duration: 0.2 }}
+            transition={{ duration: 0.18 }}
             className="text-[14px] font-normal text-[#8F8AA8] leading-relaxed"
           >
             Small steps lead to big change.
@@ -432,7 +432,7 @@ export default function HomePage() {
         <motion.div
           initial={{ opacity: 0, scale: 0.9 }}
           animate={{ opacity: 1, scale: 1 }}
-          transition={{ delay: 0.1 }}
+          transition={{ duration: 0.2 }}
           className="flex flex-col items-center py-6"
           data-tour="life-ring"
         >
@@ -462,7 +462,7 @@ export default function HomePage() {
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.4 }}
+          transition={{ duration: 0.22 }}
           className="grid grid-cols-2 gap-3"
         >
           {quickActions.map((action, index) => (
@@ -490,7 +490,7 @@ export default function HomePage() {
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.7 }}
+          transition={{ duration: 0.22 }}
           data-tour="habits"
         >
           <HabitProgressCard 
@@ -505,7 +505,7 @@ export default function HomePage() {
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.8 }}
+          transition={{ duration: 0.22 }}
         >
           <CompletedToday items={completedItems} />
         </motion.div>

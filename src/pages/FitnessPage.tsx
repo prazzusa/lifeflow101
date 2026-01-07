@@ -29,11 +29,11 @@ export default function FitnessPage() {
           {statsData.map((stat, index) => {
             const Icon = stat.icon;
             return (
-              <motion.div
-                key={stat.label}
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: index * 0.1 }}
+                <motion.div
+                  key={stat.label}
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.2 }}
                 className="glass-card rounded-2xl p-5"
               >
                 <div className="flex items-center gap-4 mb-4">
@@ -54,7 +54,7 @@ export default function FitnessPage() {
                   <motion.div
                     initial={{ width: 0 }}
                     animate={{ width: `${stat.progress}%` }}
-                    transition={{ delay: 0.3 + index * 0.1, duration: 0.8 }}
+                      transition={{ duration: 0.4 }}
                     className={`h-full ${stat.color} rounded-full`}
                   />
                 </div>
@@ -67,7 +67,7 @@ export default function FitnessPage() {
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.3 }}
+            transition={{ duration: 0.22 }}
           className="glass-card rounded-2xl p-5"
         >
           <div className="flex items-center justify-between mb-6">
@@ -84,7 +84,7 @@ export default function FitnessPage() {
                 <motion.div
                   initial={{ height: 0 }}
                   animate={{ height: `${day.value}%` }}
-                  transition={{ delay: 0.5 + index * 0.05, duration: 0.6 }}
+                    transition={{ duration: 0.3 }}
                   className={`w-full max-w-[24px] rounded-full ${
                     index === 6 ? "gradient-success" : "bg-fitness/20"
                   }`}
@@ -99,7 +99,7 @@ export default function FitnessPage() {
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.5 }}
+            transition={{ duration: 0.22 }}
           className="mt-6 glass-card rounded-2xl p-5 border-l-4 border-secondary"
         >
           <div className="flex items-start gap-3">
