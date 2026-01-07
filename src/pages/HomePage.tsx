@@ -10,11 +10,21 @@ import { FloatingActionButton } from "@/components/FloatingActionButton";
 import StreakCard from "@/components/StreakCard";
 import { NewUserWelcomeScreen } from "@/components/NewUserWelcomeScreen";
 import { InteractiveTour } from "@/components/InteractiveTour";
-import { Bell, Sparkles, CheckSquare, Dumbbell, Apple, Stars, Heart, ChevronRight, MoreHorizontal } from "lucide-react";
-import { useUserProfile } from "@/hooks/useUserProfile";import { useToast } from "@/hooks/use-toast";
+import { Bell, Sparkles, CheckSquare, Dumbbell, Apple, Heart, } from "lucide-react";
+import { useUserProfile } from "@/hooks/useUserProfile";
+import { useToast } from "@/hooks/use-toast";
 import { ToastAction } from "@/components/ui/toast";
 import { Haptics, ImpactStyle } from "@capacitor/haptics";
-import { Capacitor } from "@capacitor/core";import { Button } from "@/components/ui/button";
+import { Capacitor } from "@capacitor/core";
+import { supabase } from "@/integrations/supabase/client";
+
+const moodColors: Record<string, string> = {
+  drained: "#6A6D9E",
+  tired: "#5C7CFA",
+  okay: "#4CAF8C",
+  good: "#F2C94C",
+  great: "#F2994A",
+};
 
 interface Habit {
   id: string;
@@ -177,6 +187,28 @@ export default function HomePage() {
   const [habits, setHabits] = useState<Habit[]>([]);
   const [habitsInitialized, setHabitsInitialized] = useState(false);
   const [isTourOpen, setIsTourOpen] = useState(false);
+  const [todayMood, setTodayMood] = useState<string | null>(null);
+
+  // Fetch today's check-in mood
+  useEffect(() => {
+    const fetchTodayMood = async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+      
+      const today = new Date().toISOString().split('T')[0];
+      const { data } = await supabase
+        .from('check_ins')
+        .select('mood')
+        .eq('user_id', user.id)
+        .eq('check_in_date', today)
+        .maybeSingle();
+      
+      if (data?.mood) {
+        setTodayMood(data.mood);
+      }
+    };
+    fetchTodayMood();
+  }, []);
 
   useEffect(() => {
     const shouldStartTour = localStorage.getItem("lifeflow_start_tour");
@@ -318,6 +350,18 @@ export default function HomePage() {
               {getGreeting()}!
             </h1>
             <Sparkles className="w-5 h-5 text-warning" />
+            {todayMood && (
+              <motion.div
+                initial={{ scale: 0, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                className="w-3 h-3 rounded-full"
+                style={{ 
+                  backgroundColor: moodColors[todayMood] || "#4CAF8C",
+                  boxShadow: `0 0 8px ${moodColors[todayMood] || "#4CAF8C"}66`
+                }}
+                title={`Today's mood: ${todayMood}`}
+              />
+            )}
           </div>
           <p className="text-body text-foreground/90 font-medium">
             {getMotivationalMessage()}
