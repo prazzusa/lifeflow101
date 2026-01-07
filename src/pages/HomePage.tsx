@@ -23,6 +23,7 @@ interface Habit {
   category: "personal" | "professional" | "fitness" | "financial";
   completed: boolean;
   note?: string;
+  progress?: number;
 }
 
 const categoryColors: Record<string, string> = {
@@ -235,7 +236,7 @@ export default function HomePage() {
       title: "Marked complete",
       description: habit.title,
       action: (
-        <ToastAction onClick={() => {
+        <ToastAction altText="Undo habit completion" onClick={() => {
           setHabits(prevSnapshot);
           t.dismiss && t.dismiss();
         }}>
