@@ -65,18 +65,27 @@ export default function PrivacyScreen() {
 
     // Export Supabase data if authenticated
     if (session?.user) {
-      const tables = ["profiles", "habits", "check_ins", "workouts", "food_logs", "weight_logs", "reflections", "reminders"];
+      const userId = session.user.id;
       
-      for (const table of tables) {
-        const { data } = await supabase
-          .from(table)
-          .select("*")
-          .eq("user_id", session.user.id);
-        
-        if (data) {
-          exportData[table] = data;
-        }
-      }
+      const [profiles, habits, checkIns, workouts, foodLogs, weightLogs, reflections, reminders] = await Promise.all([
+        supabase.from("profiles").select("*").eq("user_id", userId),
+        supabase.from("habits").select("*").eq("user_id", userId),
+        supabase.from("check_ins").select("*").eq("user_id", userId),
+        supabase.from("workouts").select("*").eq("user_id", userId),
+        supabase.from("food_logs").select("*").eq("user_id", userId),
+        supabase.from("weight_logs").select("*").eq("user_id", userId),
+        supabase.from("reflections").select("*").eq("user_id", userId),
+        supabase.from("reminders").select("*").eq("user_id", userId),
+      ]);
+
+      if (profiles.data) exportData.profiles = profiles.data;
+      if (habits.data) exportData.habits = habits.data;
+      if (checkIns.data) exportData.check_ins = checkIns.data;
+      if (workouts.data) exportData.workouts = workouts.data;
+      if (foodLogs.data) exportData.food_logs = foodLogs.data;
+      if (weightLogs.data) exportData.weight_logs = weightLogs.data;
+      if (reflections.data) exportData.reflections = reflections.data;
+      if (reminders.data) exportData.reminders = reminders.data;
     }
 
     // Download as JSON
@@ -96,12 +105,19 @@ export default function PrivacyScreen() {
     const { data: { session } } = await supabase.auth.getSession();
     
     if (session?.user) {
-      // Delete all user data from tables
-      const tables = ["profiles", "habits", "check_ins", "workouts", "food_logs", "weight_logs", "reflections", "reminders"];
+      const userId = session.user.id;
       
-      for (const table of tables) {
-        await supabase.from(table).delete().eq("user_id", session.user.id);
-      }
+      // Delete all user data from tables
+      await Promise.all([
+        supabase.from("profiles").delete().eq("user_id", userId),
+        supabase.from("habits").delete().eq("user_id", userId),
+        supabase.from("check_ins").delete().eq("user_id", userId),
+        supabase.from("workouts").delete().eq("user_id", userId),
+        supabase.from("food_logs").delete().eq("user_id", userId),
+        supabase.from("weight_logs").delete().eq("user_id", userId),
+        supabase.from("reflections").delete().eq("user_id", userId),
+        supabase.from("reminders").delete().eq("user_id", userId),
+      ]);
 
       // Sign out
       await supabase.auth.signOut();
