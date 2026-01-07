@@ -814,16 +814,6 @@ export default function InsightsPage() {
           </AnimatePresence>
         </div>
 
-        {/* Export Button */}
-        <div className="px-4 pb-28">
-          <motion.button
-            whileTap={{ scale: 0.98 }}
-            className="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-white/5 border border-white/10 text-white/60 hover:bg-white/10 transition-colors"
-          >
-            <ExternalLink className="w-4 h-4" />
-            <span className="text-sm">Export All Data</span>
-          </motion.button>
-        </div>
       </div>
 
       <BottomNav />
