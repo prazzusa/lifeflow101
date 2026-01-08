@@ -171,11 +171,11 @@ export function AddReminderSheet({
         setFormData({
           id: data.id,
           title: data.title,
-          description: data.note || "",
-          notificationType: "time", // Default, could be stored in DB
+          description: "",
+          notificationType: "time",
           date: reminderTime,
           time: reminderTime,
-          repeat: "never", // Could be stored in DB
+          repeat: "never",
           category: (data.icon as any) || undefined,
           priority: "normal",
         });
