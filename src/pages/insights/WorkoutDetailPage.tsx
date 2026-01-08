@@ -827,157 +827,99 @@ export default function WorkoutDetailPage() {
                 </div>
               </div>
 
-              {/* Summary Hero Card */}
+              {/* Stats Grid */}
               <div className="px-4 mb-6">
-                <motion.div
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  className="rounded-2xl p-5"
-                  style={{
-                    background: COLORS.surface.elevated,
-                    border: `1px solid ${COLORS.surface.border}`,
-                    boxShadow: COLORS.shadow,
-                  }}
-                >
-                  <div className="flex items-center justify-between mb-4">
-                    <div>
-                      <h2 className="text-lg font-bold" style={{ color: COLORS.text.primary }}>
-                        Workout Summary
-                      </h2>
-                      <p className="text-xs" style={{ color: COLORS.text.muted }}>
-                        {rangeLabel}
-                      </p>
-                    </div>
-                  </div>
-
-                  {workouts.length === 0 ? (
-                    <div className="text-center py-8">
-                      <p className="text-sm mb-2" style={{ color: COLORS.text.muted }}>
-                        No workouts yet
-                      </p>
-                      <motion.button
-                        whileTap={{ scale: 0.97 }}
-                        onClick={() => navigate("/log-workout")}
-                        className="text-sm font-medium"
-                        style={{ color: COLORS.accent.teal }}
-                      >
-                        Log your first workout
-                      </motion.button>
-                    </div>
-                  ) : (
-                    <>
-                      {/* Summary Equation */}
-                      <div
-                        className="flex items-center justify-between rounded-xl p-4 mb-4"
-                        style={{ background: COLORS.surface.card }}
-                      >
-                        <div className="text-center">
-                          <p className="text-2xl font-bold" style={{ color: COLORS.text.primary }}>
-                            {stats.goal}
-                          </p>
-                          <p className="text-xs" style={{ color: COLORS.text.muted }}>Goal</p>
-                        </div>
-                        <span style={{ color: COLORS.text.muted }}>+</span>
-                        <div className="text-center">
-                          <p className="text-2xl font-bold" style={{ color: COLORS.accent.cyan }}>
-                            <AnimatedCounter value={stats.cardioCalories} />
-                          </p>
-                          <p className="text-xs flex items-center gap-1" style={{ color: COLORS.accent.cyan }}>
-                            <Bike className="w-3 h-3" /> Cardio
-                          </p>
-                        </div>
-                        <span style={{ color: COLORS.text.muted }}>+</span>
-                        <div className="text-center">
-                          <p className="text-2xl font-bold" style={{ color: COLORS.accent.green }}>
-                            <AnimatedCounter value={stats.strengthCalories} />
-                          </p>
-                          <p className="text-xs flex items-center gap-1" style={{ color: COLORS.accent.green }}>
-                            <Dumbbell className="w-3 h-3" /> Strength
-                          </p>
-                        </div>
-                        <span style={{ color: COLORS.text.muted }}>=</span>
-                        <div className="text-center">
-                          <p className="text-2xl font-bold" style={{ color: COLORS.accent.teal }}>
-                            <AnimatedCounter value={stats.totalCalories} />
-                          </p>
-                          <p className="text-xs" style={{ color: COLORS.accent.teal }}>Total</p>
-                        </div>
-                      </div>
-
-                      {/* Stats Grid */}
-                      <div className="grid grid-cols-2 gap-3">
-                        <div
-                          className="rounded-xl p-3"
-                          style={{
-                            background: COLORS.surface.card,
-                            borderLeft: `3px solid ${COLORS.accent.teal}`,
-                          }}
-                        >
-                          <Activity className="w-4 h-4 mb-1" style={{ color: COLORS.accent.teal }} />
-                          <p className="text-lg font-bold" style={{ color: COLORS.text.primary }}>
-                            <AnimatedCounter value={stats.totalWorkouts} />
-                          </p>
-                          <p className="text-xs" style={{ color: COLORS.text.muted }}>Workouts</p>
-                        </div>
-                        <div
-                          className="rounded-xl p-3"
-                          style={{
-                            background: COLORS.surface.card,
-                            borderLeft: `3px solid ${COLORS.accent.amber}`,
-                          }}
-                        >
-                          <Flame className="w-4 h-4 mb-1" style={{ color: COLORS.accent.amber }} />
-                          <p className="text-lg font-bold" style={{ color: COLORS.text.primary }}>
-                            <AnimatedCounter value={stats.totalCalories} />
-                          </p>
-                          <p className="text-xs" style={{ color: COLORS.text.muted }}>Calories</p>
-                        </div>
-                        <div
-                          className="rounded-xl p-3"
-                          style={{
-                            background: COLORS.surface.card,
-                            borderLeft: `3px solid ${COLORS.accent.cyan}`,
-                          }}
-                        >
-                          <Clock className="w-4 h-4 mb-1" style={{ color: COLORS.accent.cyan }} />
-                          <p className="text-lg font-bold" style={{ color: COLORS.text.primary }}>
-                            <AnimatedCounter value={stats.totalDuration} />
-                          </p>
-                          <p className="text-xs" style={{ color: COLORS.text.muted }}>Minutes</p>
-                        </div>
-                        <div
-                          className="rounded-xl p-3"
-                          style={{
-                            background: COLORS.surface.card,
-                            borderLeft: `3px solid ${COLORS.accent.green}`,
-                          }}
-                        >
-                          <Activity className="w-4 h-4 mb-1" style={{ color: COLORS.accent.green }} />
-                          <p className="text-lg font-bold" style={{ color: COLORS.text.primary }}>
-                            <AnimatedCounter value={stats.avgCalories} />
-                          </p>
-                          <p className="text-xs" style={{ color: COLORS.text.muted }}>Avg Cal</p>
-                        </div>
-                      </div>
-                    </>
-                  )}
-                </motion.div>
-              </div>
-
-              {/* Trend Chart */}
-              {workouts.length > 0 && (
-                <div className="px-4 mb-6">
-                  <div
+                <div className="grid grid-cols-2 gap-3">
+                  <motion.div
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
                     className="rounded-2xl p-4"
                     style={{
-                      background: COLORS.surface.card,
+                      background: COLORS.surface.elevated,
                       border: `1px solid ${COLORS.surface.border}`,
                     }}
                   >
-                    <h3 className="text-sm font-semibold mb-4" style={{ color: COLORS.text.primary }}>
-                      Calories Trend
-                    </h3>
-                    <div className="h-36">
+                    <Activity className="w-5 h-5 mb-2" style={{ color: COLORS.accent.teal }} />
+                    <p className="text-2xl font-bold" style={{ color: COLORS.text.primary }}>
+                      <AnimatedCounter value={stats.totalWorkouts} />
+                    </p>
+                    <p className="text-xs" style={{ color: COLORS.text.muted }}>Total Workouts</p>
+                  </motion.div>
+
+                  <motion.div
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: 0.05 }}
+                    className="rounded-2xl p-4"
+                    style={{
+                      background: COLORS.surface.elevated,
+                      border: `1px solid ${COLORS.surface.border}`,
+                    }}
+                  >
+                    <Flame className="w-5 h-5 mb-2" style={{ color: COLORS.accent.amber }} />
+                    <p className="text-2xl font-bold" style={{ color: COLORS.text.primary }}>
+                      <AnimatedCounter value={stats.totalCalories} />
+                    </p>
+                    <p className="text-xs" style={{ color: COLORS.text.muted }}>Calories Burned</p>
+                  </motion.div>
+
+                  <motion.div
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: 0.1 }}
+                    className="rounded-2xl p-4"
+                    style={{
+                      background: COLORS.surface.elevated,
+                      border: `1px solid ${COLORS.surface.border}`,
+                    }}
+                  >
+                    <Clock className="w-5 h-5 mb-2" style={{ color: COLORS.accent.cyan }} />
+                    <p className="text-2xl font-bold" style={{ color: COLORS.text.primary }}>
+                      <AnimatedCounter value={stats.totalDuration} />
+                    </p>
+                    <p className="text-xs" style={{ color: COLORS.text.muted }}>Minutes Active</p>
+                  </motion.div>
+
+                  <motion.div
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: 0.15 }}
+                    className="rounded-2xl p-4"
+                    style={{
+                      background: COLORS.surface.elevated,
+                      border: `1px solid ${COLORS.surface.border}`,
+                    }}
+                  >
+                    <Activity className="w-5 h-5 mb-2" style={{ color: COLORS.accent.green }} />
+                    <p className="text-2xl font-bold" style={{ color: COLORS.text.primary }}>
+                      <AnimatedCounter value={stats.avgCalories} />
+                    </p>
+                    <p className="text-xs" style={{ color: COLORS.text.muted }}>Avg Cal/Workout</p>
+                  </motion.div>
+                </div>
+              </div>
+
+              {/* Calories Trend Chart */}
+              {workouts.length > 0 && (
+                <div className="px-4 mb-6">
+                  <motion.div
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    className="rounded-2xl p-4"
+                    style={{
+                      background: COLORS.surface.elevated,
+                      border: `1px solid ${COLORS.surface.border}`,
+                    }}
+                  >
+                    <div className="flex items-center justify-between mb-4">
+                      <h3 className="text-sm font-semibold" style={{ color: COLORS.text.primary }}>
+                        Calories Trend
+                      </h3>
+                      <span className="text-xs" style={{ color: COLORS.text.muted }}>
+                        {rangeLabel}
+                      </span>
+                    </div>
+                    <div className="h-40">
                       <ResponsiveContainer width="100%" height="100%">
                         <AreaChart data={chartData}>
                           <defs>
@@ -988,9 +930,9 @@ export default function WorkoutDetailPage() {
                           </defs>
                           <XAxis
                             dataKey="day"
-                            tick={{ fill: COLORS.text.muted, fontSize: 10 }}
                             axisLine={false}
                             tickLine={false}
+                            tick={{ fill: COLORS.text.muted, fontSize: 10 }}
                             interval="preserveStartEnd"
                           />
                           <YAxis hide />
@@ -1012,80 +954,32 @@ export default function WorkoutDetailPage() {
                         </AreaChart>
                       </ResponsiveContainer>
                     </div>
-                  </div>
+                  </motion.div>
                 </div>
               )}
 
-              {/* Workout Breakdown */}
-              {workouts.length > 0 && (
+              {/* Empty State */}
+              {workouts.length === 0 && (
                 <div className="px-4">
-                  <h3 className="text-sm font-semibold mb-3" style={{ color: COLORS.text.primary }}>
-                    Workout Breakdown
-                  </h3>
                   <div
-                    className="rounded-2xl p-4 space-y-4"
+                    className="rounded-2xl p-8 text-center"
                     style={{
                       background: COLORS.surface.card,
                       border: `1px solid ${COLORS.surface.border}`,
                     }}
                   >
-                    {/* Cardio Progress */}
-                    <div>
-                      <div className="flex justify-between mb-2">
-                        <span className="text-sm" style={{ color: COLORS.text.primary }}>Cardio</span>
-                        <span className="text-sm" style={{ color: COLORS.accent.cyan }}>
-                          {stats.cardioCalories} cal
-                        </span>
-                      </div>
-                      <div
-                        className="h-2 rounded-full overflow-hidden"
-                        style={{ background: COLORS.surface.elevated }}
-                      >
-                        <motion.div
-                          initial={{ width: 0 }}
-                          animate={{
-                            width: `${Math.min((stats.cardioCalories / (stats.totalCalories || 1)) * 100, 100)}%`,
-                          }}
-                          transition={{ duration: 0.6 }}
-                          className="h-full rounded-full"
-                          style={{ background: COLORS.accent.cyan }}
-                        />
-                      </div>
-                      <p className="text-xs mt-1" style={{ color: COLORS.text.muted }}>
-                        {stats.totalCalories > 0
-                          ? `${Math.round((stats.cardioCalories / stats.totalCalories) * 100)}%`
-                          : "0%"} of total
-                      </p>
-                    </div>
-
-                    {/* Strength Progress */}
-                    <div>
-                      <div className="flex justify-between mb-2">
-                        <span className="text-sm" style={{ color: COLORS.text.primary }}>Strength</span>
-                        <span className="text-sm" style={{ color: COLORS.accent.green }}>
-                          {stats.strengthCalories} cal
-                        </span>
-                      </div>
-                      <div
-                        className="h-2 rounded-full overflow-hidden"
-                        style={{ background: COLORS.surface.elevated }}
-                      >
-                        <motion.div
-                          initial={{ width: 0 }}
-                          animate={{
-                            width: `${Math.min((stats.strengthCalories / (stats.totalCalories || 1)) * 100, 100)}%`,
-                          }}
-                          transition={{ duration: 0.6 }}
-                          className="h-full rounded-full"
-                          style={{ background: COLORS.accent.green }}
-                        />
-                      </div>
-                      <p className="text-xs mt-1" style={{ color: COLORS.text.muted }}>
-                        {stats.totalCalories > 0
-                          ? `${Math.round((stats.strengthCalories / stats.totalCalories) * 100)}%`
-                          : "0%"} of total
-                      </p>
-                    </div>
+                    <Activity className="w-12 h-12 mx-auto mb-4" style={{ color: COLORS.text.muted }} />
+                    <p className="text-sm mb-2" style={{ color: COLORS.text.muted }}>
+                      No workouts logged for this period
+                    </p>
+                    <motion.button
+                      whileTap={{ scale: 0.97 }}
+                      onClick={() => navigate("/log-workout")}
+                      className="text-sm font-medium"
+                      style={{ color: COLORS.accent.teal }}
+                    >
+                      Log your first workout
+                    </motion.button>
                   </div>
                 </div>
               )}
