@@ -16,6 +16,12 @@ import {
   Check,
 } from "lucide-react";
 import { AddReminderSheet } from "@/components/AddReminderSheet";
+import FullCalendar from "@fullcalendar/react";
+import dayGridPlugin from "@fullcalendar/daygrid";
+import timeGridPlugin from "@fullcalendar/timegrid";
+import interactionPlugin from "@fullcalendar/interaction";
+import listPlugin from "@fullcalendar/list";
+// FullCalendar styles are optional; remove if bundler complains.
 import { supabase } from "@/integrations/supabase/client";
 import {
   format,
@@ -36,6 +42,7 @@ import {
 } from "date-fns";
 import { Haptics, ImpactStyle } from "@capacitor/haptics";
 import { Capacitor } from "@capacitor/core";
+import { connectGoogleCalendar, connectAppleCalendar, getLinkStatus, markGoogleLinkedIfCallbackPresent } from "@/lib/calendarIntegrations";
 
 // Color system
 const COLORS = {
@@ -71,8 +78,6 @@ const COLORS = {
 const timeFilters = [
   { id: "7D", label: "7D" },
   { id: "30D", label: "30D" },
-  { id: "YTD", label: "YTD" },
-  { id: "1Y", label: "1Y" },
 ];
 
 const getDateRange = (filter: string) => {
@@ -82,10 +87,6 @@ const getDateRange = (filter: string) => {
       return { start: subDays(now, 7), end: now };
     case "30D":
       return { start: subDays(now, 30), end: now };
-    case "YTD":
-      return { start: startOfYear(now), end: now };
-    case "1Y":
-      return { start: subDays(now, 365), end: now };
     default:
       return { start: subDays(now, 30), end: now };
   }
@@ -129,6 +130,7 @@ export default function RemindersDetailPage() {
   const [scrollY, setScrollY] = useState(0);
   const [isAddReminderOpen, setIsAddReminderOpen] = useState(false);
   const [editingReminderId, setEditingReminderId] = useState<string | undefined>();
+  const [linkStatus, setLinkStatus] = useState(getLinkStatus());
 
   const { start, end } = getDateRange(timeFilter);
 
@@ -165,6 +167,14 @@ export default function RemindersDetailPage() {
 
     fetchReminders();
   }, [timeFilter, start, end]);
+
+  // Handle Google OAuth callback to mark linked
+  useEffect(() => {
+    (async () => {
+      await markGoogleLinkedIfCallbackPresent();
+      setLinkStatus(getLinkStatus());
+    })();
+  }, []);
 
   // Handle scroll for header
   useEffect(() => {
@@ -308,155 +318,92 @@ export default function RemindersDetailPage() {
   };
 
   const renderCalendarGrid = () => {
-    const weekDays = ["S", "M", "T", "W", "T", "F", "S"];
+    const events = reminders.map((r) => ({
+      id: r.id,
+      title: r.title,
+      start: r.reminder_time,
+      color: getCategoryColor(r.category),
+    }));
 
     return (
-      <div className="space-y-4">
-        {/* Calendar Header */}
-        <div className="flex items-center justify-between px-1">
-          <motion.button
-            whileTap={{ scale: 0.96 }}
-            onClick={async () => {
-              await triggerHaptic();
-              setCurrentMonth(subMonths(currentMonth, 1));
-            }}
-            className="p-2 rounded-lg"
-            style={{ background: COLORS.surface.card }}
-          >
-            <ChevronLeft className="w-5 h-5" style={{ color: COLORS.text.secondary }} />
-          </motion.button>
-
-          <motion.h3
-            key={format(currentMonth, "MMMM yyyy")}
-            initial={{ opacity: 0, y: -12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.22 }}
-            className="text-lg font-semibold"
-            style={{ color: COLORS.text.primary }}
-          >
-            {format(currentMonth, "MMMM yyyy")}
-          </motion.h3>
-
+      <div className="space-y-3">
+        {/* Connection & mini calendar bar */}
+        <div
+          className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between"
+        >
           <div className="flex items-center gap-2">
             <motion.button
               whileTap={{ scale: 0.96 }}
               onClick={async () => {
                 await triggerHaptic();
-                const today = new Date();
-                setCurrentMonth(today);
-                setSelectedDate(today);
+                try {
+                  await connectGoogleCalendar();
+                } catch {}
               }}
-              className="px-3 py-1 rounded-full text-xs font-medium"
+              className="px-3 py-2 rounded-lg text-sm font-medium"
               style={{
                 background: COLORS.surface.card,
-                color: COLORS.text.secondary,
+                color: linkStatus.googleLinked ? COLORS.teal.primary : COLORS.text.secondary,
+                border: `1px solid ${COLORS.surface.border}`,
               }}
             >
-              Today
+              {linkStatus.googleLinked ? "Google Calendar: Connected" : "Connect Google Calendar"}
             </motion.button>
+
             <motion.button
               whileTap={{ scale: 0.96 }}
               onClick={async () => {
                 await triggerHaptic();
-                setCurrentMonth(addMonths(currentMonth, 1));
+                try {
+                  const ok = await connectAppleCalendar();
+                  if (ok) setLinkStatus(getLinkStatus());
+                } catch (e) {
+                  console.warn(e);
+                }
               }}
-              className="p-2 rounded-lg"
-              style={{ background: COLORS.surface.card }}
+              className="px-3 py-2 rounded-lg text-sm font-medium"
+              style={{
+                background: COLORS.surface.card,
+                color: linkStatus.appleLinked ? COLORS.teal.primary : COLORS.text.secondary,
+                border: `1px solid ${COLORS.surface.border}`,
+              }}
             >
-              <ChevronRight className="w-5 h-5" style={{ color: COLORS.text.secondary }} />
+              {linkStatus.appleLinked ? "Apple Calendar: Connected" : "Connect Apple Calendar"}
             </motion.button>
           </div>
         </div>
 
-        {/* Week day headers */}
-        <div className="grid grid-cols-7 gap-1 mb-2">
-          {weekDays.map((day) => (
-            <div
-              key={day}
-              className="text-center text-xs font-medium py-2"
-              style={{ color: COLORS.text.muted }}
-            >
-              {day}
-            </div>
-          ))}
-        </div>
-
-        {/* Calendar grid */}
-        <div className="grid grid-cols-7 gap-1">
-          {calendarDays.map((day, idx) => {
-            const dayReminders = getRemindersForDate(day);
-            const activeReminders = dayReminders.filter((r) => !r.completed);
-            const isSelected = selectedDate && isSameDay(day, selectedDate);
-            const isCurrentMonth = isSameMonth(day, currentMonth);
-            const isTodayDate = isToday(day);
-
-            return (
-              <motion.button
-                key={day.toISOString()}
-                initial={{ opacity: 0, scale: 0.9 }}
-                animate={{ opacity: 1, scale: 1 }}
-                transition={{ delay: idx * 0.01 }}
-                whileTap={{ scale: 0.98 }}
-                onClick={() => handleDateClick(day)}
-                className="relative aspect-square rounded-lg flex flex-col items-center justify-center p-1"
-                style={{
-                  background: isSelected
-                    ? `linear-gradient(135deg, ${COLORS.teal.primary}, ${COLORS.teal.deep})`
-                    : isTodayDate
-                    ? COLORS.surface.elevated
-                    : "transparent",
-                  border: isSelected
-                    ? `2px solid ${COLORS.teal.primary}`
-                    : isTodayDate
-                    ? `1px solid ${COLORS.teal.glow}`
-                    : "none",
-                  opacity: isCurrentMonth ? 1 : 0.3,
-                }}
-              >
-                <span
-                  className="text-sm font-medium"
-                  style={{
-                    color: isSelected ? COLORS.text.primary : COLORS.text.secondary,
-                  }}
-                >
-                  {format(day, "d")}
-                </span>
-
-                {/* Reminder indicators */}
-                {activeReminders.length > 0 && (
-                  <div className="absolute bottom-1 left-0 right-0 flex items-center justify-center gap-0.5 px-1">
-                    {activeReminders.slice(0, 3).map((reminder, i) => (
-                      <div
-                        key={reminder.id}
-                        className="w-1 h-1 rounded-full"
-                        style={{
-                          background: getCategoryColor(reminder.category),
-                        }}
-                      />
-                    ))}
-                    {activeReminders.length > 3 && (
-                      <span
-                        className="text-[8px] font-medium ml-0.5"
-                        style={{ color: COLORS.text.muted }}
-                      >
-                        +{activeReminders.length - 3}
-                      </span>
-                    )}
-                  </div>
-                )}
-
-                {/* Today glow */}
-                {isTodayDate && !isSelected && (
-                  <div
-                    className="absolute inset-0 rounded-lg"
-                    style={{
-                      boxShadow: `0 0 8px ${COLORS.teal.glow}`,
-                    }}
-                  />
-                )}
-              </motion.button>
-            );
-          })}
+        {/* FullCalendar main view */}
+        <div className="rounded-2xl overflow-hidden" style={{ border: `1px solid ${COLORS.surface.border}` }}>
+          <FullCalendar
+            plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin, listPlugin]}
+            initialView={"timeGridWeek"}
+            headerToolbar={{
+              left: "prev,next today",
+              center: "title",
+              right: "dayGridMonth,timeGridWeek,timeGridDay,listWeek",
+            }}
+            height="auto"
+            events={events}
+            selectable={true}
+            selectMirror={true}
+            dayMaxEvents={true}
+            nowIndicator={true}
+            slotMinTime="06:00:00"
+            slotMaxTime="22:00:00"
+            dateClick={async (info) => {
+              await triggerHaptic(ImpactStyle.Light);
+              setSelectedDate(new Date(info.dateStr));
+              setIsAddReminderOpen(true);
+            }}
+            eventClick={async (info) => {
+              await triggerHaptic(ImpactStyle.Light);
+              const id = info.event.id;
+              setEditingReminderId(id);
+              setIsAddReminderOpen(true);
+            }}
+            themeSystem="standard"
+          />
         </div>
       </div>
     );

@@ -19,5 +19,8 @@ export default defineConfig(({ mode }) => ({
     outDir: 'dist',
     // Important for mobile apps - use relative paths
     base: './',
+    rollupOptions: {
+      external: ['@capawesome/capacitor-calendar'],
+    },
   },
 }));

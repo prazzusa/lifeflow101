@@ -98,8 +98,6 @@ const timeFilters: { id: TimeFilter; label: string }[] = [
   { id: "7D", label: "7D" },
   { id: "30D", label: "30D" },
   { id: "90D", label: "90D" },
-  { id: "YTD", label: "YTD" },
-  { id: "1Y", label: "1Y" },
   { id: "Custom", label: "Custom" },
 ];
 
@@ -112,10 +110,6 @@ const getDateRange = (filter: TimeFilter, customRange?: CustomRange) => {
       return { start: subDays(now, 30), end: now, label: "Last 30 days" };
     case "90D":
       return { start: subDays(now, 90), end: now, label: "Last 90 days" };
-    case "YTD":
-      return { start: startOfYear(now), end: now, label: "Year to date" };
-    case "1Y":
-      return { start: subDays(now, 365), end: now, label: "Last year" };
     case "Custom":
       if (customRange) {
         return {
