@@ -25,6 +25,9 @@ import {
   YAxis,
   ResponsiveContainer,
   Tooltip,
+  PieChart,
+  Pie,
+  Cell,
 } from "recharts";
 import { supabase } from "@/integrations/supabase/client";
 import {
@@ -953,6 +956,96 @@ export default function WorkoutDetailPage() {
                           />
                         </AreaChart>
                       </ResponsiveContainer>
+                    </div>
+                  </motion.div>
+                </div>
+              )}
+
+              {/* Workout Type Distribution Pie Chart */}
+              {workouts.length > 0 && (
+                <div className="px-4 mb-6">
+                  <motion.div
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: 0.2 }}
+                    className="rounded-2xl p-4"
+                    style={{
+                      background: COLORS.surface.elevated,
+                      border: `1px solid ${COLORS.surface.border}`,
+                    }}
+                  >
+                    <div className="flex items-center justify-between mb-4">
+                      <h3 className="text-sm font-semibold" style={{ color: COLORS.text.primary }}>
+                        Workout Distribution
+                      </h3>
+                      <span className="text-xs" style={{ color: COLORS.text.muted }}>
+                        {rangeLabel}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-4">
+                      <div className="h-32 w-32 flex-shrink-0">
+                        <ResponsiveContainer width="100%" height="100%">
+                          <PieChart>
+                            <Pie
+                              data={[
+                                { 
+                                  name: "Cardio", 
+                                  value: workouts.filter(w => w.workout_type === "cardio").length,
+                                  color: COLORS.accent.cyan 
+                                },
+                                { 
+                                  name: "Strength", 
+                                  value: workouts.filter(w => w.workout_type === "strength").length,
+                                  color: COLORS.accent.green 
+                                },
+                              ].filter(d => d.value > 0)}
+                              cx="50%"
+                              cy="50%"
+                              innerRadius={30}
+                              outerRadius={50}
+                              paddingAngle={4}
+                              dataKey="value"
+                            >
+                              {[
+                                { name: "Cardio", value: workouts.filter(w => w.workout_type === "cardio").length, color: COLORS.accent.cyan },
+                                { name: "Strength", value: workouts.filter(w => w.workout_type === "strength").length, color: COLORS.accent.green },
+                              ].filter(d => d.value > 0).map((entry, index) => (
+                                <Cell key={`cell-${index}`} fill={entry.color} />
+                              ))}
+                            </Pie>
+                          </PieChart>
+                        </ResponsiveContainer>
+                      </div>
+                      <div className="flex-1 space-y-3">
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-2">
+                            <div 
+                              className="w-3 h-3 rounded-full" 
+                              style={{ background: COLORS.accent.cyan }} 
+                            />
+                            <span className="text-sm" style={{ color: COLORS.text.secondary }}>
+                              Cardio
+                            </span>
+                          </div>
+                          <span className="text-sm font-medium" style={{ color: COLORS.text.primary }}>
+                            {workouts.filter(w => w.workout_type === "cardio").length}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-2">
+                            <div 
+                              className="w-3 h-3 rounded-full" 
+                              style={{ background: COLORS.accent.green }} 
+                            />
+                            <span className="text-sm" style={{ color: COLORS.text.secondary }}>
+                              Strength
+                            </span>
+                          </div>
+                          <span className="text-sm font-medium" style={{ color: COLORS.text.primary }}>
+                            {workouts.filter(w => w.workout_type === "strength").length}
+                          </span>
+                        </div>
+                      </div>
                     </div>
                   </motion.div>
                 </div>
