@@ -1,5 +1,5 @@
 import { motion, AnimatePresence } from "framer-motion";
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { MobileLayout, MobileContent } from "@/components/ui/mobile-layout";
 import {
@@ -294,16 +294,16 @@ export default function RemindersDetailPage() {
     }
   };
 
-  const handleFilterChange = async (filter: string) => {
-    await triggerHaptic(ImpactStyle.Light);
+  const handleFilterChange = useCallback(async (filter: string) => {
+    triggerHaptic(ImpactStyle.Light).catch(() => {});
     setTimeFilter(filter);
-  };
+  }, []);
 
-  const handleViewToggle = async (mode: "calendar" | "list") => {
-    await triggerHaptic(ImpactStyle.Light);
+  const handleViewToggle = useCallback(async (mode: "calendar" | "list") => {
+    triggerHaptic(ImpactStyle.Light).catch(() => {});
     setViewMode(mode);
     localStorage.setItem("lifeflow_reminders_view", mode);
-  };
+  }, []);
 
   useEffect(() => {
     const savedView = localStorage.getItem("lifeflow_reminders_view");
@@ -317,14 +317,32 @@ export default function RemindersDetailPage() {
     return remindersByDate.get(dateKey) || [];
   };
 
-  const renderCalendarGrid = () => {
-    const events = reminders.map((r) => ({
+  // Memoize calendar events to prevent unnecessary re-renders
+  const calendarEvents = useMemo(() => {
+    return reminders.map((r) => ({
       id: r.id,
       title: r.title,
       start: r.reminder_time,
       color: getCategoryColor(r.category),
     }));
+  }, [reminders]);
 
+  // Memoize date click handler
+  const handleDateClickCalendar = useCallback(async (info: any) => {
+    triggerHaptic(ImpactStyle.Light).catch(() => {});
+    setSelectedDate(new Date(info.dateStr));
+    setIsAddReminderOpen(true);
+  }, []);
+
+  // Memoize event click handler
+  const handleEventClick = useCallback(async (info: any) => {
+    triggerHaptic(ImpactStyle.Light).catch(() => {});
+    const id = info.event.id;
+    setEditingReminderId(id);
+    setIsAddReminderOpen(true);
+  }, []);
+
+  const renderCalendarGrid = useCallback(() => {
     return (
       <div className="space-y-3">
         {/* Connection & mini calendar bar */}
@@ -335,7 +353,7 @@ export default function RemindersDetailPage() {
             <motion.button
               whileTap={{ scale: 0.96 }}
               onClick={async () => {
-                await triggerHaptic();
+                triggerHaptic().catch(() => {});
                 try {
                   await connectGoogleCalendar();
                 } catch {}
@@ -353,7 +371,7 @@ export default function RemindersDetailPage() {
             <motion.button
               whileTap={{ scale: 0.96 }}
               onClick={async () => {
-                await triggerHaptic();
+                triggerHaptic().catch(() => {});
                 try {
                   const ok = await connectAppleCalendar();
                   if (ok) setLinkStatus(getLinkStatus());
@@ -384,30 +402,27 @@ export default function RemindersDetailPage() {
               right: "dayGridMonth,timeGridWeek,timeGridDay,listWeek",
             }}
             height="auto"
-            events={events}
+            events={calendarEvents}
             selectable={true}
             selectMirror={true}
             dayMaxEvents={true}
             nowIndicator={true}
             slotMinTime="06:00:00"
             slotMaxTime="22:00:00"
-            dateClick={async (info) => {
-              await triggerHaptic(ImpactStyle.Light);
-              setSelectedDate(new Date(info.dateStr));
-              setIsAddReminderOpen(true);
-            }}
-            eventClick={async (info) => {
-              await triggerHaptic(ImpactStyle.Light);
-              const id = info.event.id;
-              setEditingReminderId(id);
-              setIsAddReminderOpen(true);
-            }}
+            dateClick={handleDateClickCalendar}
+            eventClick={handleEventClick}
             themeSystem="standard"
+            // Prevent unnecessary re-renders
+            lazyFetching={true}
+            eventDisplay="block"
+            // Optimize rendering performance
+            eventResizableFromStart={false}
+            moreLinkClick="popover"
           />
         </div>
       </div>
     );
-  };
+  }, [calendarEvents, linkStatus, handleDateClickCalendar, handleEventClick]);
 
   const renderSelectedDayCard = () => {
     if (!selectedDate) return null;
@@ -744,14 +759,14 @@ export default function RemindersDetailPage() {
 
         {/* Content */}
         <MobileContent className="pt-4">
-          <AnimatePresence mode="wait">
+          <AnimatePresence mode="wait" initial={false}>
             {viewMode === "calendar" ? (
               <motion.div
                 key="calendar"
-                initial={{ opacity: 0, x: -20 }}
+                initial={{ opacity: 0, x: -10 }}
                 animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: 20 }}
-                transition={{ duration: 0.2 }}
+                exit={{ opacity: 0, x: 10 }}
+                transition={{ duration: 0.15, ease: "easeOut" }}
               >
                 <div
                   className="rounded-2xl p-4 mb-4"
@@ -769,10 +784,10 @@ export default function RemindersDetailPage() {
             ) : (
               <motion.div
                 key="list"
-                initial={{ opacity: 0, x: 20 }}
+                initial={{ opacity: 0, x: 10 }}
                 animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: -20 }}
-                transition={{ duration: 0.2 }}
+                exit={{ opacity: 0, x: -10 }}
+                transition={{ duration: 0.15, ease: "easeOut" }}
               >
                 {renderListView()}
               </motion.div>
