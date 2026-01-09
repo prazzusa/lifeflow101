@@ -7,44 +7,6 @@ import { Capacitor } from "@capacitor/core";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
-// Animated counter component
-function AnimatedCounter({ value, duration = 2000, delay = 0 }: { value: number; duration?: number; delay?: number }) {
-  const [count, setCount] = useState(0);
-  const [hasStarted, setHasStarted] = useState(false);
-
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setHasStarted(true);
-    }, delay);
-
-    return () => clearTimeout(timer);
-  }, [delay]);
-
-  useEffect(() => {
-    if (!hasStarted) return;
-    
-    let startTime: number;
-    let animationFrame: number;
-
-    const animate = (timestamp: number) => {
-      if (!startTime) startTime = timestamp;
-      const progress = Math.min((timestamp - startTime) / duration, 1);
-      const easedProgress = 1 - Math.pow(1 - progress, 3); // easeOut cubic
-      setCount(Math.floor(easedProgress * value));
-      if (progress < 1) {
-        animationFrame = requestAnimationFrame(animate);
-      } else {
-        setCount(value);
-      }
-    };
-
-    animationFrame = requestAnimationFrame(animate);
-    return () => cancelAnimationFrame(animationFrame);
-  }, [value, duration, hasStarted]);
-
-  return <span>{count.toLocaleString()}</span>;
-}
-
 // Feature showcase data
 const features = [
   {
@@ -196,43 +158,6 @@ export default function WelcomePage() {
               <Sparkles className="w-6 h-6 text-primary-foreground" />
             </div>
             <span className="text-xl font-bold text-foreground">LifeFlow</span>
-          </motion.div>
-
-          {/* Dynamic Stats Bar */}
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.4 }}
-            className="mb-8 grid grid-cols-3 gap-3"
-          >
-            <motion.div
-              whileHover={{ scale: 1.05 }}
-              className="bg-card/50 backdrop-blur-sm rounded-xl p-3 border border-border/50 text-center"
-            >
-              <div className="text-2xl font-bold text-primary">
-                <AnimatedCounter value={50} duration={2000} delay={500} />
-                <span>K+</span>
-              </div>
-              <div className="text-xs text-muted-foreground mt-1">Users</div>
-            </motion.div>
-            <motion.div
-              whileHover={{ scale: 1.05 }}
-              className="bg-card/50 backdrop-blur-sm rounded-xl p-3 border border-border/50 text-center"
-            >
-              <div className="text-2xl font-bold text-success">
-                <AnimatedCounter value={4} duration={1500} delay={800} />
-              </div>
-              <div className="text-xs text-muted-foreground mt-1">Life Areas</div>
-            </motion.div>
-            <motion.div
-              whileHover={{ scale: 1.05 }}
-              className="bg-card/50 backdrop-blur-sm rounded-xl p-3 border border-border/50 text-center"
-            >
-              <div className="text-2xl font-bold text-warning">
-                <AnimatedCounter value={127} duration={1800} delay={1000} />
-              </div>
-              <div className="text-xs text-muted-foreground mt-1">Avg Streak</div>
-            </motion.div>
           </motion.div>
 
           {/* Main Hero Content */}
