@@ -1,6 +1,6 @@
 import { motion, AnimatePresence } from "framer-motion";
-import { useEffect, useRef, useState } from "react";
-import { Mic, Check, Sparkles, Plus, Search } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Check, Sparkles, Plus, Search } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { MobileLayout, MobileHeader, MobileContent } from "@/components/ui/mobile-layout";
 import { BottomNav } from "@/components/BottomNav";
@@ -12,7 +12,6 @@ type Reflection = {
   date: string;
   timeframe: Timeframe;
   text?: string;
-  transcription?: string;
   mood?: string | null;
 };
 
@@ -57,15 +56,10 @@ export default function ReflectPage() {
   const [timeframe, setTimeframe] = useState<Timeframe>("daily");
   const [insights, setInsights] = useState<string[]>(getInsights("daily"));
 
-  const [isRecording, setIsRecording] = useState(false);
-  const [recordingTime, setRecordingTime] = useState(0);
-  const [transcription, setTranscription] = useState("");
   const [textValue, setTextValue] = useState("");
   const [savedAt, setSavedAt] = useState<number | null>(null);
   const [showSavedIndicator, setShowSavedIndicator] = useState(false);
   const [showPastModal, setShowPastModal] = useState(false);
-
-  const recordingIntervalRef = useRef<number | null>(null);
 
   // Choose subtitle per visit (rotate on each visit)
   useEffect(() => {
@@ -83,31 +77,6 @@ export default function ReflectPage() {
     daily: "You kept up your hydration goal! 💧 How did that make you feel?",
     weekly: "Workout consistency improved +18% — what helped you maintain momentum this week?",
     monthly: "Meditation was your most consistent habit this month — what did you learn?",
-  };
-
-  const startRecording = () => {
-    if (isRecording) return;
-    setIsRecording(true);
-    setRecordingTime(0);
-    recordingIntervalRef.current = window.setInterval(() => {
-      setRecordingTime((t) => t + 1);
-    }, 1000);
-  };
-
-  const stopRecording = () => {
-    if (recordingIntervalRef.current) {
-      clearInterval(recordingIntervalRef.current);
-      recordingIntervalRef.current = null;
-    }
-    setIsRecording(false);
-    // Mock transcription
-    const mock = {
-      daily: "I felt focused and grateful today. I took a mindful walk.",
-      weekly: "This week I noticed consistent progress in my workouts and better sleep.",
-      monthly: "This month I reduced screen time and felt more present on weekends.",
-    }[timeframe];
-    setTranscription(mock);
-    setTextValue((t) => (t ? t + "\n\n" + mock : mock));
   };
 
   // Auto-save text with debounce
@@ -138,7 +107,6 @@ export default function ReflectPage() {
       date: new Date().toISOString(),
       timeframe,
       text: textValue,
-      transcription: transcription || undefined,
     };
     reflections.push(item);
     localStorage.setItem("lifeflow_reflections", JSON.stringify(reflections));
@@ -247,33 +215,9 @@ export default function ReflectPage() {
               })}
             </div>
 
-            {/* Mic and Recording Area */}
+            {/* Reflection Input Area */}
             <div className="flex flex-col items-center">
-              <motion.button
-                onClick={() => {
-                  if (isRecording) stopRecording(); else startRecording();
-                }}
-                whileTap={{ scale: 0.98 }}
-                className={`w-24 h-24 rounded-full flex items-center justify-center shadow-md transition-all relative ${isRecording ? 'ring-4 ring-[rgba(250,204,21,0.12)]' : ''}`}
-                style={{ background: 'linear-gradient(135deg,#6D5DF6,#9B6CFF)' }}
-              >
-                {!isRecording ? (
-                  <motion.div animate={{ scale: [1, 1.02, 1] }} transition={{ duration: 2, repeat: Infinity }}>
-                    <Mic className="w-7 h-7 text-white" />
-                  </motion.div>
-                ) : (
-                  <div className="flex items-center gap-2 flex-col">
-                    <div className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center">
-                      <div className="w-2 h-2 rounded-full bg-destructive animate-pulse" />
-                    </div>
-                    <div className="text-sm text-white">Recording {Math.floor(recordingTime/60)}:{(recordingTime%60).toString().padStart(2,'0')}</div>
-                  </div>
-                )}
-              </motion.button>
-
-              <p className="text-sm text-muted-foreground mt-4">Tap to start recording</p>
-
-              <p className="text-sm text-muted-foreground mt-3 text-center">Hint: <span className="text-foreground font-semibold">{hints[timeframe]}</span></p>
+              <p className="text-sm text-muted-foreground mb-3 text-center">Hint: <span className="text-foreground font-semibold">{hints[timeframe]}</span></p>
 
               {/* Text input for reflection + suggestion chips derived from insights */}
               <div className="w-full mt-4">
@@ -287,23 +231,6 @@ export default function ReflectPage() {
                 />
 
                 <div className="flex items-center justify-between mt-2">
-                  <div className="flex gap-2 flex-wrap">
-                    {insights.map((ins, i) => {
-                      const colors = [ 'linear-gradient(90deg,#6D5DF6,#9B6CFF)', 'linear-gradient(90deg,#22C55E,#4FD1C5)', 'linear-gradient(90deg,#FACC15,#FFB86B)' ];
-                      const bg = colors[i % colors.length];
-                      return (
-                        <button
-                          key={ins}
-                          onClick={() => insertPrompt(`${ins} — How did that affect you?`)}
-                          className="px-3 py-1 rounded-full text-sm text-white shadow-sm"
-                          style={{ background: bg, minWidth: 120, textAlign: 'center' }}
-                        >
-                          {ins}
-                        </button>
-                      );
-                    })}
-                  </div>
-
                   <div className="text-xs text-muted-foreground">{textValue.length} chars</div>
                 </div>
 
@@ -334,14 +261,14 @@ export default function ReflectPage() {
               </div>
 
               <div className="space-y-3 max-h-[50vh] overflow-auto">
-                {loadPastReflections().length === 0 && <div className="text-sm text-muted-foreground">No past reflections yet. Try recording or writing a short reflection to get started.</div>}
+                {loadPastReflections().length === 0 && <div className="text-sm text-muted-foreground">No past reflections yet. Try writing a short reflection to get started.</div>}
                 {loadPastReflections().map(r => (
                   <div key={r.id} className="p-3 rounded-xl bg-[rgba(255,255,255,0.02)] border border-[rgba(255,255,255,0.03)]">
                     <div className="flex items-center justify-between mb-1">
                       <div className="text-sm text-muted-foreground">{new Date(r.date).toLocaleString()}</div>
                       <div className="text-xs text-muted-foreground">{r.timeframe}</div>
                     </div>
-                    <div className="text-sm text-foreground whitespace-pre-wrap">{r.text || r.transcription}</div>
+                    <div className="text-sm text-foreground whitespace-pre-wrap">{r.text}</div>
                   </div>
                 ))}
               </div>
