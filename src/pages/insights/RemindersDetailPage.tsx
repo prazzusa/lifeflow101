@@ -4,7 +4,6 @@ import { useNavigate } from "react-router-dom";
 import { MobileLayout, MobileContent } from "@/components/ui/mobile-layout";
 import {
   ArrowLeft,
-  Search,
   Plus,
   ChevronLeft,
   ChevronRight,
@@ -14,14 +13,10 @@ import {
   Calendar as CalendarIcon,
   List,
   Check,
+  ChevronDown,
+  Bell,
 } from "lucide-react";
 import { AddReminderSheet } from "@/components/AddReminderSheet";
-import FullCalendar from "@fullcalendar/react";
-import dayGridPlugin from "@fullcalendar/daygrid";
-import timeGridPlugin from "@fullcalendar/timegrid";
-import interactionPlugin from "@fullcalendar/interaction";
-import listPlugin from "@fullcalendar/list";
-// FullCalendar styles are optional; remove if bundler complains.
 import { supabase } from "@/integrations/supabase/client";
 import {
   format,
@@ -36,60 +31,45 @@ import {
   startOfWeek,
   endOfWeek,
   parseISO,
-  startOfYear,
   subDays,
-  getHours,
+  addDays,
 } from "date-fns";
 import { Haptics, ImpactStyle } from "@capacitor/haptics";
 import { Capacitor } from "@capacitor/core";
-import { connectGoogleCalendar, connectAppleCalendar, getLinkStatus, markGoogleLinkedIfCallbackPresent } from "@/lib/calendarIntegrations";
+import { Sheet, SheetContent, SheetOverlay } from "@/components/ui/sheet";
 
-// Color system
+// Design System Colors (Dark Glass, No Purple)
 const COLORS = {
   background: {
-    base: "#0B0F1A",
-    gradient: "linear-gradient(to bottom, #0F1B2D, #0B0F1A)",
+    base: "#0E1117",
+    gradient: "linear-gradient(180deg, #141822 0%, #0E1117 100%)",
   },
   surface: {
-    card: "rgba(255,255,255,0.06)",
-    elevated: "rgba(255,255,255,0.08)",
-    border: "rgba(255,255,255,0.10)",
-    divider: "rgba(255,255,255,0.06)",
+    glass: "rgba(255,255,255,0.05)",
+    elevated: "rgba(255,255,255,0.07)",
+    border: "rgba(255,255,255,0.08)",
+    borderSubtle: "rgba(255,255,255,0.05)",
   },
   text: {
-    primary: "#FFFFFF",
-    secondary: "#B7BED6",
-    muted: "#7C84A3",
+    primary: "#E5E7EB",
+    secondary: "#9CA3AF",
+    muted: "#6B7280",
   },
-  teal: {
-    primary: "#22D3EE",
-    deep: "#0891B2",
-    glow: "rgba(34,211,238,0.25)",
+  accent: {
+    teal: "#22D3EE",
+    tealGlow: "rgba(34,211,238,0.18)",
+    tealBorder: "rgba(34,211,238,0.22)",
+    mint: "#34D399",
+    amber: "#FBBF24",
+    coral: "#FB7185",
   },
   category: {
-    health: "#2ED573",
-    work: "#4F8BFF",
-    finance: "#FFC857",
-    personal: "#FF6B81",
-    reflection: "#FDE047",
+    health: "#34D399",
+    work: "#60A5FA",
+    finance: "#FBBF24",
+    personal: "#FB7185",
+    task: "#22D3EE",
   },
-};
-
-const timeFilters = [
-  { id: "7D", label: "7D" },
-  { id: "30D", label: "30D" },
-];
-
-const getDateRange = (filter: string) => {
-  const now = new Date();
-  switch (filter) {
-    case "7D":
-      return { start: subDays(now, 7), end: now };
-    case "30D":
-      return { start: subDays(now, 30), end: now };
-    default:
-      return { start: subDays(now, 30), end: now };
-  }
 };
 
 interface Reminder {
@@ -100,39 +80,53 @@ interface Reminder {
   completed_at: string | null;
   urgent: boolean;
   icon: string;
-  category?: "health" | "work" | "finance" | "personal" | "reflection";
-  note?: string;
+  category?: string;
 }
 
 const getCategoryColor = (category?: string): string => {
-  if (!category) return COLORS.teal.primary;
-  return COLORS.category[category as keyof typeof COLORS.category] || COLORS.teal.primary;
+  if (!category) return COLORS.accent.teal;
+  return COLORS.category[category as keyof typeof COLORS.category] || COLORS.accent.teal;
 };
 
 const triggerHaptic = async (style: ImpactStyle = ImpactStyle.Light) => {
   if (Capacitor.isNativePlatform()) {
     try {
       await Haptics.impact({ style });
-    } catch (e) {
-      // Haptics not available
-    }
+    } catch (e) {}
   }
 };
 
 export default function RemindersDetailPage() {
   const navigate = useNavigate();
-  const [timeFilter, setTimeFilter] = useState("30D");
   const [viewMode, setViewMode] = useState<"calendar" | "list">("calendar");
+  const [rangeFilter, setRangeFilter] = useState<"7D" | "30D" | "custom">("30D");
   const [currentMonth, setCurrentMonth] = useState(new Date());
-  const [selectedDate, setSelectedDate] = useState<Date | null>(new Date());
+  const [selectedDate, setSelectedDate] = useState<Date>(new Date());
   const [reminders, setReminders] = useState<Reminder[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [scrollY, setScrollY] = useState(0);
   const [isAddReminderOpen, setIsAddReminderOpen] = useState(false);
   const [editingReminderId, setEditingReminderId] = useState<string | undefined>();
-  const [linkStatus, setLinkStatus] = useState(getLinkStatus());
+  const [customRangeOpen, setCustomRangeOpen] = useState(false);
+  const [customStartDate, setCustomStartDate] = useState<Date>(subDays(new Date(), 30));
+  const [customEndDate, setCustomEndDate] = useState<Date>(addDays(new Date(), 30));
+  const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({
+    completed: true,
+  });
 
-  const { start, end } = getDateRange(timeFilter);
+  // Calculate date range based on filter
+  const dateRange = useMemo(() => {
+    const now = new Date();
+    switch (rangeFilter) {
+      case "7D":
+        return { start: subDays(now, 3), end: addDays(now, 7) };
+      case "30D":
+        return { start: subDays(now, 7), end: addDays(now, 30) };
+      case "custom":
+        return { start: customStartDate, end: customEndDate };
+      default:
+        return { start: subDays(now, 7), end: addDays(now, 30) };
+    }
+  }, [rangeFilter, customStartDate, customEndDate]);
 
   // Fetch reminders
   useEffect(() => {
@@ -146,15 +140,15 @@ export default function RemindersDetailPage() {
           .from("reminders")
           .select("*")
           .eq("user_id", session.session.user.id)
-          .gte("reminder_time", format(start, "yyyy-MM-dd"))
-          .lte("reminder_time", format(end, "yyyy-MM-dd"))
+          .gte("reminder_time", format(dateRange.start, "yyyy-MM-dd"))
+          .lte("reminder_time", format(dateRange.end, "yyyy-MM-dd"))
           .order("reminder_time", { ascending: true });
 
         if (data) {
           setReminders(
             data.map((r) => ({
               ...r,
-              category: (r.icon as any) || undefined,
+              category: r.icon || "task",
             }))
           );
         }
@@ -166,22 +160,7 @@ export default function RemindersDetailPage() {
     };
 
     fetchReminders();
-  }, [timeFilter, start, end]);
-
-  // Handle Google OAuth callback to mark linked
-  useEffect(() => {
-    (async () => {
-      await markGoogleLinkedIfCallbackPresent();
-      setLinkStatus(getLinkStatus());
-    })();
-  }, []);
-
-  // Handle scroll for header
-  useEffect(() => {
-    const handleScroll = () => setScrollY(window.scrollY);
-    window.addEventListener("scroll", handleScroll);
-    return () => window.removeEventListener("scroll", handleScroll);
-  }, []);
+  }, [dateRange]);
 
   // Calendar helpers
   const monthStart = startOfMonth(currentMonth);
@@ -189,6 +168,7 @@ export default function RemindersDetailPage() {
   const calendarStart = startOfWeek(monthStart);
   const calendarEnd = endOfWeek(monthEnd);
   const calendarDays = eachDayOfInterval({ start: calendarStart, end: calendarEnd });
+  const weekDays = ["S", "M", "T", "W", "T", "F", "S"];
 
   const remindersByDate = useMemo(() => {
     const map = new Map<string, Reminder[]>();
@@ -203,7 +183,6 @@ export default function RemindersDetailPage() {
   }, [reminders]);
 
   const selectedDateReminders = useMemo(() => {
-    if (!selectedDate) return [];
     const dateKey = format(selectedDate, "yyyy-MM-dd");
     const dayReminders = remindersByDate.get(dateKey) || [];
     return dayReminders.sort((a, b) => {
@@ -217,9 +196,8 @@ export default function RemindersDetailPage() {
   const groupedReminders = useMemo(() => {
     const today = new Date();
     const todayKey = format(today, "yyyy-MM-dd");
-    const nextWeek = new Date(today);
-    nextWeek.setDate(today.getDate() + 7);
-    const nextWeekKey = format(nextWeek, "yyyy-MM-dd");
+    const next7Days = addDays(today, 7);
+    const next7DaysKey = format(next7Days, "yyyy-MM-dd");
 
     const groups = {
       today: [] as Reminder[],
@@ -234,14 +212,13 @@ export default function RemindersDetailPage() {
         groups.completed.push(reminder);
       } else if (reminderDate === todayKey) {
         groups.today.push(reminder);
-      } else if (reminderDate > todayKey && reminderDate <= nextWeekKey) {
+      } else if (reminderDate > todayKey && reminderDate <= next7DaysKey) {
         groups.next7Days.push(reminder);
-      } else {
+      } else if (reminderDate > next7DaysKey) {
         groups.later.push(reminder);
       }
     });
 
-    // Sort each group by time
     Object.keys(groups).forEach((key) => {
       groups[key as keyof typeof groups].sort((a, b) => {
         const timeA = parseISO(a.reminder_time);
@@ -253,11 +230,6 @@ export default function RemindersDetailPage() {
     return groups;
   }, [reminders]);
 
-  const handleDateClick = async (date: Date) => {
-    await triggerHaptic(ImpactStyle.Light);
-    setSelectedDate(date);
-  };
-
   const handleToggleComplete = async (reminderId: string) => {
     await triggerHaptic(ImpactStyle.Medium);
     const reminder = reminders.find((r) => r.id === reminderId);
@@ -265,7 +237,6 @@ export default function RemindersDetailPage() {
 
     const newCompleted = !reminder.completed;
 
-    // Optimistic update
     setReminders((prev) =>
       prev.map((r) =>
         r.id === reminderId
@@ -287,154 +258,220 @@ export default function RemindersDetailPage() {
           .eq("user_id", session.session.user.id);
       }
     } catch (error) {
-      // Revert on error
       setReminders((prev) =>
         prev.map((r) => (r.id === reminderId ? { ...r, completed: reminder.completed } : r))
       );
     }
   };
 
-  const handleFilterChange = useCallback(async (filter: string) => {
-    triggerHaptic(ImpactStyle.Light).catch(() => {});
-    setTimeFilter(filter);
-  }, []);
-
-  const handleViewToggle = useCallback(async (mode: "calendar" | "list") => {
-    triggerHaptic(ImpactStyle.Light).catch(() => {});
-    setViewMode(mode);
-    localStorage.setItem("lifeflow_reminders_view", mode);
-  }, []);
-
-  useEffect(() => {
-    const savedView = localStorage.getItem("lifeflow_reminders_view");
-    if (savedView === "calendar" || savedView === "list") {
-      setViewMode(savedView);
-    }
-  }, []);
-
-  const getRemindersForDate = (date: Date): Reminder[] => {
-    const dateKey = format(date, "yyyy-MM-dd");
-    return remindersByDate.get(dateKey) || [];
+  const handleDateClick = async (date: Date) => {
+    await triggerHaptic(ImpactStyle.Light);
+    setSelectedDate(date);
   };
 
-  // Memoize calendar events to prevent unnecessary re-renders
-  const calendarEvents = useMemo(() => {
-    return reminders.map((r) => ({
-      id: r.id,
-      title: r.title,
-      start: r.reminder_time,
-      color: getCategoryColor(r.category),
-    }));
-  }, [reminders]);
+  const handlePrevMonth = async () => {
+    await triggerHaptic(ImpactStyle.Light);
+    setCurrentMonth(subMonths(currentMonth, 1));
+  };
 
-  // Memoize date click handler
-  const handleDateClickCalendar = useCallback(async (info: any) => {
-    triggerHaptic(ImpactStyle.Light).catch(() => {});
-    setSelectedDate(new Date(info.dateStr));
-    setIsAddReminderOpen(true);
-  }, []);
+  const handleNextMonth = async () => {
+    await triggerHaptic(ImpactStyle.Light);
+    setCurrentMonth(addMonths(currentMonth, 1));
+  };
 
-  // Memoize event click handler
-  const handleEventClick = useCallback(async (info: any) => {
-    triggerHaptic(ImpactStyle.Light).catch(() => {});
-    const id = info.event.id;
-    setEditingReminderId(id);
-    setIsAddReminderOpen(true);
-  }, []);
+  const handleTodayClick = async () => {
+    await triggerHaptic(ImpactStyle.Light);
+    setCurrentMonth(new Date());
+    setSelectedDate(new Date());
+  };
 
-  const renderCalendarGrid = useCallback(() => {
-    return (
-      <div className="space-y-3">
-        {/* Connection & mini calendar bar */}
-        <div
-          className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between"
+  const toggleGroup = (group: string) => {
+    triggerHaptic(ImpactStyle.Light);
+    setCollapsedGroups(prev => ({ ...prev, [group]: !prev[group] }));
+  };
+
+  const refreshReminders = () => {
+    const fetchReminders = async () => {
+      try {
+        const { data: session } = await supabase.auth.getSession();
+        if (!session.session) return;
+
+        const { data } = await supabase
+          .from("reminders")
+          .select("*")
+          .eq("user_id", session.session.user.id)
+          .gte("reminder_time", format(dateRange.start, "yyyy-MM-dd"))
+          .lte("reminder_time", format(dateRange.end, "yyyy-MM-dd"))
+          .order("reminder_time", { ascending: true });
+
+        if (data) {
+          setReminders(
+            data.map((r) => ({
+              ...r,
+              category: r.icon || "task",
+            }))
+          );
+        }
+      } catch (error) {
+        console.error("Error fetching reminders:", error);
+      }
+    };
+    fetchReminders();
+  };
+
+  // Get category dots for a day
+  const getDayDots = (date: Date) => {
+    const dateKey = format(date, "yyyy-MM-dd");
+    const dayReminders = remindersByDate.get(dateKey) || [];
+    const categories = [...new Set(dayReminders.map(r => r.category || "task"))];
+    return categories.slice(0, 4);
+  };
+
+  // Render Calendar Grid
+  const renderCalendarView = () => (
+    <motion.div
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, y: -10 }}
+      transition={{ duration: 0.15 }}
+      className="space-y-4"
+    >
+      {/* Month Header */}
+      <div className="flex items-center justify-between px-2">
+        <motion.button
+          whileTap={{ scale: 0.95 }}
+          onClick={handlePrevMonth}
+          className="p-2 rounded-full"
+          style={{ background: COLORS.surface.glass }}
         >
-          <div className="flex items-center gap-2">
-            <motion.button
-              whileTap={{ scale: 0.96 }}
-              onClick={async () => {
-                triggerHaptic().catch(() => {});
-                try {
-                  await connectGoogleCalendar();
-                } catch {}
-              }}
-              className="px-3 py-2 rounded-lg text-sm font-medium"
-              style={{
-                background: COLORS.surface.card,
-                color: linkStatus.googleLinked ? COLORS.teal.primary : COLORS.text.secondary,
-                border: `1px solid ${COLORS.surface.border}`,
-              }}
-            >
-              {linkStatus.googleLinked ? "Google Calendar: Connected" : "Connect Google Calendar"}
-            </motion.button>
-
-            <motion.button
-              whileTap={{ scale: 0.96 }}
-              onClick={async () => {
-                triggerHaptic().catch(() => {});
-                try {
-                  const ok = await connectAppleCalendar();
-                  if (ok) setLinkStatus(getLinkStatus());
-                } catch (e) {
-                  console.warn(e);
-                }
-              }}
-              className="px-3 py-2 rounded-lg text-sm font-medium"
-              style={{
-                background: COLORS.surface.card,
-                color: linkStatus.appleLinked ? COLORS.teal.primary : COLORS.text.secondary,
-                border: `1px solid ${COLORS.surface.border}`,
-              }}
-            >
-              {linkStatus.appleLinked ? "Apple Calendar: Connected" : "Connect Apple Calendar"}
-            </motion.button>
-          </div>
-        </div>
-
-        {/* FullCalendar main view */}
-        <div className="rounded-2xl overflow-hidden" style={{ border: `1px solid ${COLORS.surface.border}` }}>
-          <FullCalendar
-            plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin, listPlugin]}
-            initialView={"timeGridWeek"}
-            headerToolbar={{
-              left: "prev,next today",
-              center: "title",
-              right: "dayGridMonth,timeGridWeek,timeGridDay,listWeek",
+          <ChevronLeft className="w-5 h-5" style={{ color: COLORS.text.secondary }} />
+        </motion.button>
+        
+        <h3 className="text-lg font-semibold" style={{ color: COLORS.text.primary }}>
+          {format(currentMonth, "MMMM yyyy")}
+        </h3>
+        
+        <div className="flex items-center gap-2">
+          <motion.button
+            whileTap={{ scale: 0.95 }}
+            onClick={handleTodayClick}
+            className="px-3 py-1.5 rounded-full text-sm font-medium flex items-center gap-1"
+            style={{ 
+              background: COLORS.surface.glass,
+              color: COLORS.text.secondary,
             }}
-            height="auto"
-            events={calendarEvents}
-            selectable={true}
-            selectMirror={true}
-            dayMaxEvents={true}
-            nowIndicator={true}
-            slotMinTime="06:00:00"
-            slotMaxTime="22:00:00"
-            dateClick={handleDateClickCalendar}
-            eventClick={handleEventClick}
-            themeSystem="standard"
-            // Prevent unnecessary re-renders
-            lazyFetching={true}
-            eventDisplay="block"
-            // Optimize rendering performance
-            eventResizableFromStart={false}
-            moreLinkClick="popover"
-          />
+          >
+            Today
+            <ChevronRight className="w-4 h-4" />
+          </motion.button>
+          <motion.button
+            whileTap={{ scale: 0.95 }}
+            onClick={handleNextMonth}
+            className="p-2 rounded-full"
+            style={{ background: COLORS.surface.glass }}
+          >
+            <ChevronRight className="w-5 h-5" style={{ color: COLORS.text.secondary }} />
+          </motion.button>
         </div>
       </div>
-    );
-  }, [calendarEvents, linkStatus, handleDateClickCalendar, handleEventClick]);
 
-  const renderSelectedDayCard = () => {
-    if (!selectedDate) return null;
+      {/* Calendar Grid */}
+      <motion.div
+        className="rounded-2xl p-4"
+        style={{
+          background: COLORS.surface.glass,
+          border: `1px solid ${COLORS.surface.border}`,
+          boxShadow: "0 10px 28px rgba(0,0,0,0.35)",
+        }}
+      >
+        {/* Week Days Header */}
+        <div className="grid grid-cols-7 mb-2">
+          {weekDays.map((day, i) => (
+            <div key={i} className="text-center py-2">
+              <span className="text-sm font-medium" style={{ color: COLORS.text.muted }}>
+                {day}
+              </span>
+            </div>
+          ))}
+        </div>
 
-    return (
+        {/* Days Grid */}
+        <div className="grid grid-cols-7 gap-1">
+          {calendarDays.map((day, i) => {
+            const isCurrentMonth = isSameMonth(day, currentMonth);
+            const isSelected = isSameDay(day, selectedDate);
+            const isTodayDate = isToday(day);
+            const dots = getDayDots(day);
+            
+            return (
+              <motion.button
+                key={i}
+                whileTap={{ scale: 0.95 }}
+                onClick={() => handleDateClick(day)}
+                className="relative aspect-square flex flex-col items-center justify-center rounded-xl transition-all duration-120"
+                style={{
+                  opacity: isCurrentMonth ? 1 : 0.3,
+                }}
+              >
+                {/* Selection Ring */}
+                {isSelected && (
+                  <motion.div
+                    layoutId="selected-day"
+                    className="absolute inset-1 rounded-xl"
+                    style={{
+                      border: `2px solid ${COLORS.accent.teal}`,
+                      boxShadow: `0 0 12px ${COLORS.accent.tealGlow}`,
+                    }}
+                    transition={{ type: "spring", stiffness: 500, damping: 30 }}
+                  />
+                )}
+                
+                {/* Today Indicator */}
+                {isTodayDate && !isSelected && (
+                  <div
+                    className="absolute inset-1 rounded-xl"
+                    style={{
+                      background: COLORS.surface.elevated,
+                    }}
+                  />
+                )}
+
+                <span
+                  className="relative z-10 text-sm font-medium"
+                  style={{
+                    color: isSelected ? COLORS.accent.teal : isTodayDate ? COLORS.text.primary : COLORS.text.secondary,
+                  }}
+                >
+                  {format(day, "d")}
+                </span>
+
+                {/* Category Dots */}
+                {dots.length > 0 && (
+                  <div className="absolute bottom-1 flex gap-0.5">
+                    {dots.map((cat, idx) => (
+                      <div
+                        key={idx}
+                        className="w-1.5 h-1.5 rounded-full"
+                        style={{ background: getCategoryColor(cat) }}
+                      />
+                    ))}
+                  </div>
+                )}
+              </motion.button>
+            );
+          })}
+        </div>
+      </motion.div>
+
+      {/* Selected Day Detail Card */}
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
-        className="mt-6 rounded-2xl p-4"
+        className="rounded-2xl p-4"
         style={{
-          background: COLORS.surface.card,
+          background: COLORS.surface.glass,
           border: `1px solid ${COLORS.surface.border}`,
+          boxShadow: "0 10px 28px rgba(0,0,0,0.35)",
         }}
       >
         {/* Header */}
@@ -448,15 +485,16 @@ export default function RemindersDetailPage() {
             </p>
           </div>
           <motion.button
-            whileTap={{ scale: 0.96 }}
-            onClick={async () => {
-              await triggerHaptic();
-              // TODO: Open add reminder
+            whileTap={{ scale: 0.95 }}
+            onClick={() => {
+              triggerHaptic();
+              setIsAddReminderOpen(true);
             }}
-            className="px-4 py-2 rounded-lg text-sm font-medium"
+            className="px-4 py-2 rounded-xl text-sm font-medium"
             style={{
               background: COLORS.surface.elevated,
               color: COLORS.text.primary,
+              border: `1px solid ${COLORS.surface.border}`,
             }}
           >
             Add
@@ -465,503 +503,538 @@ export default function RemindersDetailPage() {
 
         {/* Reminders List */}
         {selectedDateReminders.length > 0 ? (
-          <div className="space-y-3 mb-4">
-            {selectedDateReminders.map((reminder) => (
-              <motion.div
-                key={reminder.id}
-                initial={{ opacity: 0, x: -10 }}
-                animate={{ opacity: 1, x: 0 }}
-                className="flex items-center gap-3"
-              >
-                <motion.button
-                  whileTap={{ scale: 0.9 }}
-                  onClick={() => handleToggleComplete(reminder.id)}
-                  className="flex-shrink-0"
-                >
-                  {reminder.completed ? (
-                    <CheckCircle2
-                      className="w-5 h-5"
-                      style={{ color: getCategoryColor(reminder.category) }}
-                    />
-                  ) : (
-                    <Circle className="w-5 h-5" style={{ color: COLORS.text.muted }} />
-                  )}
-                </motion.button>
-
-                <div className="flex-1 min-w-0">
-                  <p
-                    className="text-sm font-medium"
-                    style={{
-                      color: reminder.completed ? COLORS.text.muted : COLORS.text.primary,
-                      textDecoration: reminder.completed ? "line-through" : "none",
-                    }}
-                  >
-                    {format(parseISO(reminder.reminder_time), "h:mm a")} - {reminder.title}
-                  </p>
-                </div>
-
-                {reminder.completed && (
-                  <div
-                    className="px-2 py-0.5 rounded-full text-xs font-medium flex items-center gap-1"
-                    style={{
-                      background: getCategoryColor(reminder.category) + "20",
-                      color: getCategoryColor(reminder.category),
-                    }}
-                  >
-                    <Check className="w-3 h-3" />
-                    Completed
-                  </div>
-                )}
-              </motion.div>
-            ))}
+          <div className="space-y-2">
+            <AnimatePresence>
+              {selectedDateReminders.map((reminder) => (
+                <ReminderRow
+                  key={reminder.id}
+                  reminder={reminder}
+                  onToggleComplete={handleToggleComplete}
+                  onEdit={() => {
+                    setEditingReminderId(reminder.id);
+                    setIsAddReminderOpen(true);
+                  }}
+                />
+              ))}
+            </AnimatePresence>
           </div>
         ) : (
-          <p className="text-sm text-center py-4" style={{ color: COLORS.text.muted }}>
-            No reminders for this day
-          </p>
+          <div className="py-8 text-center">
+            <Bell className="w-10 h-10 mx-auto mb-3" style={{ color: COLORS.text.muted }} />
+            <p className="text-sm" style={{ color: COLORS.text.muted }}>
+              No reminders for this day
+            </p>
+          </div>
         )}
 
-        {/* Add Reminder Button */}
+        {/* Add Reminder CTA */}
         <motion.button
-          whileTap={{ scale: 0.96 }}
-          onClick={async () => {
-            await triggerHaptic();
-            // TODO: Open add reminder with selected date
+          whileTap={{ scale: 0.98 }}
+          onClick={() => {
+            triggerHaptic();
+            setIsAddReminderOpen(true);
           }}
-          className="w-full py-3 rounded-xl flex items-center justify-center gap-2 text-sm font-medium"
+          className="w-full mt-4 py-3 rounded-xl flex items-center justify-center gap-2 text-sm font-medium"
           style={{
-            background: COLORS.surface.elevated,
-            color: COLORS.text.primary,
+            background: `linear-gradient(135deg, ${COLORS.accent.tealGlow} 0%, transparent 100%)`,
+            border: `1px solid ${COLORS.accent.tealBorder}`,
+            color: COLORS.accent.teal,
           }}
         >
+          <Plus className="w-4 h-4" />
           Add reminder
-          <Check className="w-4 h-4" />
+          <ChevronRight className="w-4 h-4" />
         </motion.button>
       </motion.div>
-    );
-  };
+    </motion.div>
+  );
 
+  // Render List View
   const renderListView = () => {
-    const { today, next7Days, later, completed } = groupedReminders;
+    const groups = [
+      { key: "today", label: "Today", items: groupedReminders.today },
+      { key: "next7Days", label: "Next 7 Days", items: groupedReminders.next7Days },
+      { key: "later", label: "Later", items: groupedReminders.later },
+      { key: "completed", label: "Completed", items: groupedReminders.completed },
+    ];
 
     return (
-      <div className="space-y-6">
-        {/* Today */}
-        {today.length > 0 && (
-          <div>
-            <h3 className="text-sm font-semibold mb-3" style={{ color: COLORS.text.secondary }}>
-              Today
-            </h3>
-            <div className="space-y-2">
-              {today.map((reminder, i) => (
-                <ReminderRow
-                  key={reminder.id}
-                  reminder={reminder}
-                  index={i}
-                  onToggleComplete={handleToggleComplete}
-                />
-              ))}
-            </div>
-          </div>
-        )}
+      <motion.div
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        exit={{ opacity: 0, y: -10 }}
+        transition={{ duration: 0.15 }}
+        className="space-y-4"
+      >
+        {groups.map(({ key, label, items }) => {
+          if (items.length === 0 && key !== "today") return null;
+          const isCollapsed = collapsedGroups[key];
+          
+          return (
+            <motion.div
+              key={key}
+              className="rounded-2xl overflow-hidden"
+              style={{
+                background: COLORS.surface.glass,
+                border: `1px solid ${COLORS.surface.border}`,
+                boxShadow: "0 10px 28px rgba(0,0,0,0.35)",
+              }}
+            >
+              {/* Group Header */}
+              <motion.button
+                whileTap={{ scale: 0.99 }}
+                onClick={() => toggleGroup(key)}
+                className="w-full p-4 flex items-center justify-between"
+              >
+                <div className="flex items-center gap-3">
+                  <span className="text-base font-semibold" style={{ color: COLORS.text.primary }}>
+                    {label}
+                  </span>
+                  <span
+                    className="px-2 py-0.5 rounded-full text-xs font-medium"
+                    style={{
+                      background: COLORS.surface.elevated,
+                      color: COLORS.text.secondary,
+                    }}
+                  >
+                    {items.length}
+                  </span>
+                </div>
+                <motion.div
+                  animate={{ rotate: isCollapsed ? 0 : 180 }}
+                  transition={{ duration: 0.22 }}
+                >
+                  <ChevronDown className="w-5 h-5" style={{ color: COLORS.text.muted }} />
+                </motion.div>
+              </motion.button>
 
-        {/* Next 7 Days */}
-        {next7Days.length > 0 && (
-          <div>
-            <h3 className="text-sm font-semibold mb-3" style={{ color: COLORS.text.secondary }}>
-              Next 7 Days
-            </h3>
-            <div className="space-y-2">
-              {next7Days.map((reminder, i) => (
-                <ReminderRow
-                  key={reminder.id}
-                  reminder={reminder}
-                  index={i}
-                  onToggleComplete={handleToggleComplete}
-                />
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* Later */}
-        {later.length > 0 && (
-          <div>
-            <h3 className="text-sm font-semibold mb-3" style={{ color: COLORS.text.secondary }}>
-              Later
-            </h3>
-            <div className="space-y-2">
-              {later.map((reminder, i) => (
-                <ReminderRow
-                  key={reminder.id}
-                  reminder={reminder}
-                  index={i}
-                  onToggleComplete={handleToggleComplete}
-                />
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* Completed */}
-        {completed.length > 0 && (
-          <div>
-            <h3 className="text-sm font-semibold mb-3" style={{ color: COLORS.text.secondary }}>
-              Completed ({completed.length})
-            </h3>
-            <div className="space-y-2">
-              {completed.map((reminder, i) => (
-                <ReminderRow
-                  key={reminder.id}
-                  reminder={reminder}
-                  index={i}
-                  onToggleComplete={handleToggleComplete}
-                />
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* Empty state */}
-        {today.length === 0 && next7Days.length === 0 && later.length === 0 && completed.length === 0 && (
-          <EmptyState />
-        )}
-      </div>
+              {/* Group Content */}
+              <AnimatePresence initial={false}>
+                {!isCollapsed && (
+                  <motion.div
+                    initial={{ height: 0, opacity: 0 }}
+                    animate={{ height: "auto", opacity: 1 }}
+                    exit={{ height: 0, opacity: 0 }}
+                    transition={{ duration: 0.22 }}
+                    className="overflow-hidden"
+                  >
+                    <div className="px-4 pb-4 space-y-2">
+                      {items.length > 0 ? (
+                        items.map((reminder) => (
+                          <ReminderRow
+                            key={reminder.id}
+                            reminder={reminder}
+                            onToggleComplete={handleToggleComplete}
+                            onEdit={() => {
+                              setEditingReminderId(reminder.id);
+                              setIsAddReminderOpen(true);
+                            }}
+                            showDate={key !== "today"}
+                          />
+                        ))
+                      ) : (
+                        <div className="py-6 text-center">
+                          <p className="text-sm" style={{ color: COLORS.text.muted }}>
+                            No reminders for today
+                          </p>
+                          <motion.button
+                            whileTap={{ scale: 0.98 }}
+                            onClick={() => {
+                              triggerHaptic();
+                              setIsAddReminderOpen(true);
+                            }}
+                            className="mt-3 px-4 py-2 rounded-xl text-sm font-medium"
+                            style={{
+                              background: COLORS.accent.tealGlow,
+                              border: `1px solid ${COLORS.accent.tealBorder}`,
+                              color: COLORS.accent.teal,
+                            }}
+                          >
+                            Add reminder
+                          </motion.button>
+                        </div>
+                      )}
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </motion.div>
+          );
+        })}
+      </motion.div>
     );
   };
 
   return (
     <MobileLayout>
       <div
-        className="min-h-screen pb-24"
-        style={{
-          background: COLORS.background.gradient,
-        }}
+        className="min-h-screen"
+        style={{ background: COLORS.background.gradient }}
       >
-        {/* Sticky Header */}
-        <motion.div
-          className="sticky top-0 z-30 px-5 pt-safe-top pb-4"
-          style={{
-            background: scrollY > 20 ? `rgba(11, 15, 26, ${0.95 + scrollY / 1000})` : "transparent",
-            backdropFilter: scrollY > 20 ? "blur(20px)" : "none",
-          }}
-        >
-          <div className="flex items-center gap-3 mb-4">
-            <motion.button
-              whileTap={{ scale: 0.96 }}
-              onClick={async () => {
-                await triggerHaptic();
-                navigate("/insights");
-              }}
-              className="p-2 rounded-lg"
-              style={{ background: COLORS.surface.card }}
-            >
-              <ArrowLeft className="w-5 h-5" style={{ color: COLORS.text.primary }} />
-            </motion.button>
-            <div className="flex-1">
-              <h1 className="text-xl font-bold" style={{ color: COLORS.text.primary }}>
-                Reminders
-              </h1>
-              <motion.p
-                className="text-xs"
-                style={{
-                  color: COLORS.text.muted,
-                  opacity: scrollY > 20 ? 0 : 1,
-                }}
-              >
-                Plan your week with clarity
-              </motion.p>
-            </div>
-            <motion.button
-              whileTap={{ scale: 0.96 }}
-              onClick={async () => {
-                await triggerHaptic();
-                // TODO: Open search
-              }}
-              className="p-2 rounded-lg"
-              style={{ background: COLORS.surface.card }}
-            >
-              <Search className="w-5 h-5" style={{ color: COLORS.text.secondary }} />
-            </motion.button>
-            <motion.button
-              whileTap={{ scale: 0.96 }}
-              onClick={async () => {
-                await triggerHaptic();
-                setEditingReminderId(undefined);
-                setIsAddReminderOpen(true);
-              }}
-              className="p-2 rounded-lg"
-              style={{ background: COLORS.surface.card }}
-            >
-              <Plus className="w-5 h-5" style={{ color: COLORS.teal.primary }} />
-            </motion.button>
-          </div>
-
-          {/* Quick Filters */}
-          <div className="flex gap-2 mb-3">
-            {timeFilters.map((filter) => (
-              <motion.button
-                key={filter.id}
-                whileTap={{ scale: 0.96 }}
-                onClick={() => handleFilterChange(filter.id)}
-                className="px-4 py-2 rounded-full text-sm font-medium transition-all"
-                style={{
-                  background:
-                    timeFilter === filter.id
-                      ? `linear-gradient(135deg, ${COLORS.teal.primary}, ${COLORS.teal.deep})`
-                      : COLORS.surface.card,
-                  color: timeFilter === filter.id ? COLORS.text.primary : COLORS.text.secondary,
-                  boxShadow:
-                    timeFilter === filter.id ? `0 0 14px ${COLORS.teal.glow}` : "none",
-                }}
-              >
-                {filter.label}
-              </motion.button>
-            ))}
-          </div>
-
-          {/* View Toggle */}
-          <div
-            className="flex rounded-full p-1"
-            style={{ background: COLORS.surface.card }}
+        <MobileContent className="pb-32">
+          {/* Header */}
+          <motion.div
+            initial={{ opacity: 0, y: -20 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="sticky top-0 z-30 pt-4 pb-4"
+            style={{ background: COLORS.background.base }}
           >
-            <motion.button
-              whileTap={{ scale: 0.96 }}
-              onClick={() => handleViewToggle("calendar")}
-              className="flex-1 py-2 rounded-full text-sm font-medium transition-all"
-              style={{
-                background: viewMode === "calendar" ? COLORS.teal.primary : "transparent",
-                color:
-                  viewMode === "calendar" ? COLORS.text.primary : COLORS.text.muted,
-              }}
-            >
-              <div className="flex items-center justify-center gap-2">
-                <CalendarIcon className="w-4 h-4" />
-                Calendar
-              </div>
-            </motion.button>
-            <motion.button
-              whileTap={{ scale: 0.96 }}
-              onClick={() => handleViewToggle("list")}
-              className="flex-1 py-2 rounded-full text-sm font-medium transition-all"
-              style={{
-                background: viewMode === "list" ? COLORS.teal.primary : "transparent",
-                color: viewMode === "list" ? COLORS.text.primary : COLORS.text.muted,
-              }}
-            >
-              <div className="flex items-center justify-center gap-2">
-                <List className="w-4 h-4" />
-                List
-              </div>
-            </motion.button>
-          </div>
-        </motion.div>
-
-        {/* Content */}
-        <MobileContent className="pt-4">
-          <AnimatePresence mode="wait" initial={false}>
-            {viewMode === "calendar" ? (
-              <motion.div
-                key="calendar"
-                initial={{ opacity: 0, x: -10 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: 10 }}
-                transition={{ duration: 0.15, ease: "easeOut" }}
+            <div className="flex items-center justify-between px-4 mb-3">
+              <motion.button
+                whileTap={{ scale: 0.97 }}
+                onClick={() => navigate(-1)}
+                className="p-2 rounded-full"
+                style={{ background: COLORS.surface.glass }}
               >
-                <div
-                  className="rounded-2xl p-4 mb-4"
+                <ArrowLeft className="w-5 h-5" style={{ color: COLORS.text.primary }} />
+              </motion.button>
+              
+              <div className="text-center">
+                <h1 className="text-2xl font-bold" style={{ color: COLORS.text.primary }}>
+                  Reminders
+                </h1>
+                <p className="text-sm mt-0.5" style={{ color: COLORS.text.secondary }}>
+                  Plan your week with clarity
+                </p>
+              </div>
+              
+              <motion.button
+                whileTap={{ scale: 0.97 }}
+                onClick={() => {
+                  triggerHaptic();
+                  setIsAddReminderOpen(true);
+                }}
+                className="p-2 rounded-full"
+                style={{ background: COLORS.surface.glass }}
+              >
+                <Plus className="w-5 h-5" style={{ color: COLORS.text.primary }} />
+              </motion.button>
+            </div>
+
+            {/* View Mode Toggle */}
+            <div className="px-4 mb-4">
+              <div
+                className="flex rounded-full p-1 relative"
+                style={{
+                  background: COLORS.surface.glass,
+                  border: `1px solid ${COLORS.surface.border}`,
+                }}
+              >
+                <motion.div
+                  className="absolute top-1 bottom-1 rounded-full"
                   style={{
-                    background: COLORS.surface.card,
-                    border: `1px solid ${COLORS.surface.border}`,
+                    width: "calc(33.333% - 4px)",
+                    left: viewMode === "calendar" ? "4px" : "calc(33.333% + 2px)",
+                    background: COLORS.accent.tealGlow,
+                    border: `1px solid ${COLORS.accent.tealBorder}`,
+                    boxShadow: `0 0 14px ${COLORS.accent.tealGlow}`,
+                  }}
+                  transition={{ type: "spring", stiffness: 400, damping: 30 }}
+                />
+                
+                <button
+                  onClick={() => {
+                    triggerHaptic();
+                    setViewMode("calendar");
+                  }}
+                  className="flex-1 py-2.5 rounded-full text-sm font-medium transition-colors relative z-10 flex items-center justify-center gap-2"
+                  style={{
+                    color: viewMode === "calendar" ? COLORS.text.primary : COLORS.text.muted,
                   }}
                 >
-                  {renderCalendarGrid()}
-                </div>
+                  <CalendarIcon className="w-4 h-4" />
+                  Calendar
+                </button>
+                
+                <button
+                  onClick={() => {
+                    triggerHaptic();
+                    setViewMode("list");
+                  }}
+                  className="flex-1 py-2.5 rounded-full text-sm font-medium transition-colors relative z-10 flex items-center justify-center gap-2"
+                  style={{
+                    color: viewMode === "list" ? COLORS.text.primary : COLORS.text.muted,
+                  }}
+                >
+                  <List className="w-4 h-4" />
+                  List
+                </button>
+                
+                <button
+                  onClick={() => {
+                    triggerHaptic();
+                    setCustomRangeOpen(true);
+                  }}
+                  className="flex-1 py-2.5 rounded-full text-sm font-medium transition-colors relative z-10 flex items-center justify-center gap-2"
+                  style={{
+                    color: COLORS.text.muted,
+                  }}
+                >
+                  Custom
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
 
-                {/* Selected Day Card */}
-                {renderSelectedDayCard()}
-              </motion.div>
+            {/* Range Filter Chips */}
+            <div className="px-4 flex gap-2">
+              {[
+                { id: "7D", label: "7D" },
+                { id: "30D", label: "30D" },
+                { id: "custom", label: rangeFilter === "custom" ? `${format(customStartDate, "MMM d")} – ${format(customEndDate, "MMM d")}` : "Custom" },
+              ].map((filter) => (
+                <motion.button
+                  key={filter.id}
+                  whileTap={{ scale: 0.95 }}
+                  onClick={() => {
+                    triggerHaptic();
+                    if (filter.id === "custom") {
+                      setCustomRangeOpen(true);
+                    } else {
+                      setRangeFilter(filter.id as "7D" | "30D" | "custom");
+                    }
+                  }}
+                  className="px-4 py-2 rounded-full text-sm font-medium transition-all"
+                  style={{
+                    background: rangeFilter === filter.id ? COLORS.accent.tealGlow : COLORS.surface.glass,
+                    border: `1px solid ${rangeFilter === filter.id ? COLORS.accent.tealBorder : COLORS.surface.border}`,
+                    color: rangeFilter === filter.id ? COLORS.accent.teal : COLORS.text.secondary,
+                  }}
+                >
+                  {filter.label}
+                </motion.button>
+              ))}
+            </div>
+          </motion.div>
+
+          {/* Content */}
+          <div className="px-4 mt-4">
+            {isLoading ? (
+              <div className="space-y-4">
+                {[1, 2, 3].map((i) => (
+                  <div
+                    key={i}
+                    className="h-40 rounded-2xl animate-pulse"
+                    style={{ background: COLORS.surface.glass }}
+                  />
+                ))}
+              </div>
             ) : (
-              <motion.div
-                key="list"
-                initial={{ opacity: 0, x: 10 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: -10 }}
-                transition={{ duration: 0.15, ease: "easeOut" }}
-              >
-                {renderListView()}
-              </motion.div>
+              <AnimatePresence mode="wait">
+                {viewMode === "calendar" ? renderCalendarView() : renderListView()}
+              </AnimatePresence>
             )}
-          </AnimatePresence>
+          </div>
         </MobileContent>
 
         {/* Floating Action Button */}
         <motion.button
-          whileTap={{ scale: 0.9 }}
-          onClick={async () => {
-            await triggerHaptic(ImpactStyle.Medium);
-            setEditingReminderId(undefined);
+          whileTap={{ scale: 0.95 }}
+          onClick={() => {
+            triggerHaptic(ImpactStyle.Medium);
             setIsAddReminderOpen(true);
           }}
-          className="fixed bottom-24 right-6 w-14 h-14 rounded-full flex items-center justify-center shadow-lg z-40"
+          className="fixed bottom-24 right-4 w-14 h-14 rounded-full flex items-center justify-center z-40"
           style={{
-            background: `linear-gradient(135deg, ${COLORS.teal.primary}, ${COLORS.teal.deep})`,
-            boxShadow: `0 4px 20px ${COLORS.teal.glow}`,
+            background: `linear-gradient(135deg, ${COLORS.accent.teal}, #0891B2)`,
+            boxShadow: `0 4px 20px ${COLORS.accent.tealGlow}`,
           }}
         >
-          <Plus className="w-6 h-6" style={{ color: COLORS.text.primary }} />
+          <Plus className="w-6 h-6" style={{ color: "#fff" }} />
         </motion.button>
 
         {/* Add Reminder Sheet */}
         <AddReminderSheet
           open={isAddReminderOpen}
-          onOpenChange={setIsAddReminderOpen}
-          selectedDate={selectedDate || undefined}
-          reminderId={editingReminderId}
-          onSuccess={() => {
-            // Refetch reminders
-            const fetchReminders = async () => {
-              setIsLoading(true);
-              try {
-                const { data: session } = await supabase.auth.getSession();
-                if (!session.session) return;
-
-                const { data } = await supabase
-                  .from("reminders")
-                  .select("*")
-                  .eq("user_id", session.session.user.id)
-                  .gte("reminder_time", format(start, "yyyy-MM-dd"))
-                  .lte("reminder_time", format(end, "yyyy-MM-dd"))
-                  .order("reminder_time", { ascending: true });
-
-                if (data) {
-                  setReminders(
-                    data.map((r) => ({
-                      ...r,
-                      category: (r.icon as any) || undefined,
-                    }))
-                  );
-                }
-              } catch (error) {
-                console.error("Error fetching reminders:", error);
-              } finally {
-                setIsLoading(false);
-              }
-            };
-            fetchReminders();
+          onOpenChange={(open) => {
+            setIsAddReminderOpen(open);
+            if (!open) setEditingReminderId(undefined);
           }}
+          selectedDate={selectedDate}
+          reminderId={editingReminderId}
+          onSuccess={refreshReminders}
         />
+
+        {/* Custom Range Picker Sheet */}
+        <Sheet open={customRangeOpen} onOpenChange={setCustomRangeOpen}>
+          <SheetOverlay className="bg-black/20" />
+          <SheetContent
+            side="bottom"
+            className="max-h-[50vh] rounded-t-3xl border-0 p-0"
+            style={{ background: COLORS.background.base }}
+          >
+            <div className="flex justify-center pt-3 pb-2">
+              <div className="w-12 h-1 rounded-full" style={{ background: COLORS.surface.border }} />
+            </div>
+            
+            <div className="px-5 pb-8">
+              <h3 className="text-lg font-semibold mb-6" style={{ color: COLORS.text.primary }}>
+                Custom Date Range
+              </h3>
+              
+              <div className="space-y-4">
+                <div>
+                  <label className="text-sm font-medium mb-2 block" style={{ color: COLORS.text.secondary }}>
+                    Start Date
+                  </label>
+                  <input
+                    type="date"
+                    value={format(customStartDate, "yyyy-MM-dd")}
+                    onChange={(e) => setCustomStartDate(new Date(e.target.value))}
+                    className="w-full px-4 py-3 rounded-xl"
+                    style={{
+                      background: COLORS.surface.glass,
+                      border: `1px solid ${COLORS.surface.border}`,
+                      color: COLORS.text.primary,
+                    }}
+                  />
+                </div>
+                
+                <div>
+                  <label className="text-sm font-medium mb-2 block" style={{ color: COLORS.text.secondary }}>
+                    End Date
+                  </label>
+                  <input
+                    type="date"
+                    value={format(customEndDate, "yyyy-MM-dd")}
+                    onChange={(e) => setCustomEndDate(new Date(e.target.value))}
+                    className="w-full px-4 py-3 rounded-xl"
+                    style={{
+                      background: COLORS.surface.glass,
+                      border: `1px solid ${COLORS.surface.border}`,
+                      color: COLORS.text.primary,
+                    }}
+                  />
+                </div>
+              </div>
+              
+              <motion.button
+                whileTap={{ scale: 0.98 }}
+                onClick={() => {
+                  triggerHaptic(ImpactStyle.Medium);
+                  setRangeFilter("custom");
+                  setCustomRangeOpen(false);
+                }}
+                className="w-full mt-6 py-3 rounded-xl text-base font-semibold"
+                style={{
+                  background: `linear-gradient(135deg, ${COLORS.accent.teal}, #0891B2)`,
+                  color: "#fff",
+                }}
+              >
+                Apply
+              </motion.button>
+            </div>
+          </SheetContent>
+        </Sheet>
       </div>
     </MobileLayout>
   );
 }
 
-// Reminder Row Component for List View
-function ReminderRow({
-  reminder,
-  index,
-  onToggleComplete,
-}: {
+// Reminder Row Component
+interface ReminderRowProps {
   reminder: Reminder;
-  index: number;
   onToggleComplete: (id: string) => void;
-}) {
-  const reminderDate = parseISO(reminder.reminder_time);
-  const isToday = format(reminderDate, "yyyy-MM-dd") === format(new Date(), "yyyy-MM-dd");
+  onEdit: () => void;
+  showDate?: boolean;
+}
+
+function ReminderRow({ reminder, onToggleComplete, onEdit, showDate }: ReminderRowProps) {
+  const categoryColor = getCategoryColor(reminder.category);
+  const isOverdue = !reminder.completed && parseISO(reminder.reminder_time) < new Date();
+  const isNear = !reminder.completed && !isOverdue && 
+    parseISO(reminder.reminder_time).getTime() - new Date().getTime() < 2 * 60 * 60 * 1000;
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ delay: index * 0.03 }}
-      className="p-3 rounded-xl flex items-center gap-3"
+      layout
+      initial={{ opacity: 0, x: -20 }}
+      animate={{ opacity: 1, x: 0 }}
+      exit={{ opacity: 0, x: 20 }}
+      className="flex items-center gap-3 py-3 px-3 rounded-xl"
       style={{
-        background: COLORS.surface.card,
-        border: `1px solid ${COLORS.surface.border}`,
+        background: COLORS.surface.glass,
+        opacity: reminder.completed ? 0.6 : 1,
       }}
     >
+      {/* Status Circle */}
       <motion.button
         whileTap={{ scale: 0.9 }}
         onClick={() => onToggleComplete(reminder.id)}
         className="flex-shrink-0"
       >
         {reminder.completed ? (
-          <CheckCircle2
-            className="w-5 h-5"
-            style={{ color: getCategoryColor(reminder.category) }}
-          />
+          <motion.div
+            initial={{ scale: 0 }}
+            animate={{ scale: 1 }}
+            transition={{ type: "spring", stiffness: 500, damping: 30 }}
+          >
+            <CheckCircle2
+              className="w-6 h-6"
+              style={{ color: COLORS.accent.mint }}
+            />
+          </motion.div>
         ) : (
-          <Circle className="w-5 h-5" style={{ color: COLORS.text.muted }} />
+          <Circle
+            className="w-6 h-6"
+            style={{ 
+              color: isOverdue ? COLORS.accent.coral : isNear ? COLORS.accent.amber : categoryColor,
+            }}
+          />
         )}
       </motion.button>
 
-      <div className="flex-1 min-w-0">
+      {/* Content */}
+      <div className="flex-1 min-w-0" onClick={onEdit}>
         <p
-          className="text-sm font-medium"
+          className="text-sm font-medium truncate"
           style={{
             color: reminder.completed ? COLORS.text.muted : COLORS.text.primary,
             textDecoration: reminder.completed ? "line-through" : "none",
           }}
         >
-          {isToday
-            ? `${format(reminderDate, "h:mm a")} - ${reminder.title}`
-            : `${format(reminderDate, "EEE, MMM d")} ${format(reminderDate, "h:mm a")} - ${reminder.title}`}
+          {format(parseISO(reminder.reminder_time), "h:mm a")} - {reminder.title}
         </p>
-        {!isToday && !reminder.completed && (
+        {showDate && (
           <p className="text-xs mt-0.5" style={{ color: COLORS.text.muted }}>
-            {format(reminderDate, "h:mm a")}
+            {format(parseISO(reminder.reminder_time), "EEE, MMM d")}
           </p>
         )}
       </div>
 
+      {/* Near Indicator */}
+      {isNear && !reminder.completed && (
+        <motion.div
+          animate={{ scale: [1, 1.1, 1] }}
+          transition={{ repeat: Infinity, duration: 2 }}
+        >
+          <Bell className="w-4 h-4" style={{ color: COLORS.accent.amber }} />
+        </motion.div>
+      )}
+
+      {/* Completed Pill */}
       {reminder.completed && (
-        <div
-          className="px-2 py-1 rounded-full text-xs font-medium flex items-center gap-1 flex-shrink-0"
+        <motion.span
+          initial={{ opacity: 0, x: 10 }}
+          animate={{ opacity: 1, x: 0 }}
+          className="px-2 py-1 rounded-full text-xs font-medium"
           style={{
-            background: getCategoryColor(reminder.category) + "20",
-            color: getCategoryColor(reminder.category),
+            background: COLORS.accent.mint + "20",
+            color: COLORS.accent.mint,
           }}
         >
-          <Check className="w-3 h-3" />
           Completed
-        </div>
+        </motion.span>
       )}
-    </motion.div>
-  );
-}
 
-// Empty State Component
-function EmptyState() {
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      className="text-center py-12 px-4"
-    >
-      <div
-        className="w-20 h-20 rounded-2xl mx-auto mb-4 flex items-center justify-center"
-        style={{
-          background: COLORS.surface.card,
-          border: `1px solid ${COLORS.surface.border}`,
-        }}
-      >
-        <CalendarIcon className="w-10 h-10" style={{ color: COLORS.teal.primary }} />
-      </div>
-      <h3 className="text-lg font-semibold mb-2" style={{ color: COLORS.text.primary }}>
-        Add your first reminder
-      </h3>
-      <p className="text-sm mb-4" style={{ color: COLORS.text.muted }}>
-        Try: Drink water at 9am
-      </p>
+      {/* Action Button */}
       <motion.button
-        whileTap={{ scale: 0.96 }}
-        className="px-6 py-3 rounded-xl font-medium"
-        style={{
-          background: `linear-gradient(135deg, ${COLORS.teal.primary}, ${COLORS.teal.deep})`,
-          color: COLORS.text.primary,
-        }}
+        whileTap={{ scale: 0.9 }}
+        onClick={onEdit}
+        className="p-1.5 rounded-full"
+        style={{ background: COLORS.surface.elevated }}
       >
-        Create Reminder
+        <Check className="w-4 h-4" style={{ color: COLORS.text.muted }} />
       </motion.button>
     </motion.div>
   );
