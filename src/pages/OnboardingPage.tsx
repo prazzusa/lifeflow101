@@ -456,26 +456,56 @@ export default function OnboardingPage() {
   };
 
   const saveProfileToDatabase = async (userId: string) => {
-    const { error } = await supabase.from("profiles").insert({
-      user_id: userId,
-      focus_areas: state.focusAreas,
-      fitness_goal: state.fitnessGoal,
-      height_value: state.focusAreas.includes("fitness") ? state.height.value : null,
-      height_unit: state.focusAreas.includes("fitness") ? state.height.unit : null,
-      current_weight_value: state.focusAreas.includes("fitness") ? state.currentWeight.value : null,
-      current_weight_unit: state.focusAreas.includes("fitness") ? state.currentWeight.unit : null,
-      target_weight_value: state.focusAreas.includes("fitness") ? state.targetWeight.value : null,
-      target_weight_unit: state.focusAreas.includes("fitness") ? state.targetWeight.unit : null,
-      activity_level: state.activityLevel,
-      experience: state.experience,
-      time_commitment: state.timeCommitment,
-      personal_habits: state.personalHabits,
-      professional_habits: state.professionalHabits,
-      commitment: state.commitment,
-    });
+    try {
+      // First, check if profile already exists
+      const { data: existingProfile } = await supabase
+        .from("profiles")
+        .select("id")
+        .eq("user_id", userId)
+        .single();
 
-    if (error) {
-      console.error("Error saving profile:", error);
+      const profileData = {
+        user_id: userId,
+        focus_areas: state.focusAreas,
+        fitness_goal: state.fitnessGoal || null,
+        height_value: state.focusAreas.includes("fitness") ? state.height.value : null,
+        height_unit: state.focusAreas.includes("fitness") ? state.height.unit : "cm",
+        current_weight_value: state.focusAreas.includes("fitness") ? state.currentWeight.value : null,
+        current_weight_unit: state.focusAreas.includes("fitness") ? state.currentWeight.unit : "kg",
+        target_weight_value: state.focusAreas.includes("fitness") ? state.targetWeight.value : null,
+        target_weight_unit: state.focusAreas.includes("fitness") ? state.targetWeight.unit : "kg",
+        activity_level: state.activityLevel || null,
+        experience: state.experience || null,
+        time_commitment: state.timeCommitment || null,
+        personal_habits: state.personalHabits || [],
+        professional_habits: state.professionalHabits || [],
+        commitment: state.commitment || null,
+      };
+
+      if (existingProfile) {
+        // Update existing profile
+        const { error } = await supabase
+          .from("profiles")
+          .update(profileData)
+          .eq("user_id", userId);
+
+        if (error) {
+          console.error("Error updating profile:", error);
+          throw new Error(`Failed to update profile: ${error.message}`);
+        }
+      } else {
+        // Insert new profile
+        const { error } = await supabase
+          .from("profiles")
+          .insert(profileData);
+
+        if (error) {
+          console.error("Error inserting profile:", error);
+          throw new Error(`Failed to save profile: ${error.message}`);
+        }
+      }
+    } catch (error: any) {
+      console.error("Error in saveProfileToDatabase:", error);
       throw error;
     }
   };
