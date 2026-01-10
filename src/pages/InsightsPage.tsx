@@ -3,6 +3,8 @@ import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { MobileLayout } from "@/components/ui/mobile-layout";
 import { BottomNav } from "@/components/BottomNav";
+import { WeightInsightTile } from "@/components/insights/WeightInsightTile";
+import { HappySparkTile } from "@/components/insights/HappySparkTile";
 import {
   TrendingUp,
   TrendingDown,
@@ -551,7 +553,7 @@ export default function InsightsPage() {
 
   return (
     <MobileLayout>
-      <div className="min-h-screen bg-gradient-to-b from-[#2A123D] to-[#0B0F1A] overflow-y-auto pb-24">
+      <div className="min-h-screen bg-gradient-to-b from-[#141822] to-[#0E1117] overflow-y-auto pb-24">
         {/* Header */}
         <motion.div initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }} className="px-5 pt-6 pb-4">
           <div className="flex items-center justify-between mb-4">
@@ -628,6 +630,12 @@ export default function InsightsPage() {
               <RemindersTile timeFilter={timeFilter} onTap={() => navigate("/insights/reminders")} />
             </motion.div>
           </AnimatePresence>
+        </div>
+
+        {/* Weight & HappySpark Tiles - Full width */}
+        <div className="px-4 pb-6 space-y-3">
+          <WeightInsightTile />
+          <HappySparkTile />
         </div>
 
       </div>
