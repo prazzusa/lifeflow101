@@ -1,5 +1,36 @@
-import { motion } from "framer-motion";
-import { Activity, Flame, UtensilsCrossed, Scale, Sparkles, CheckCircle2, PiggyBank, Brain } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
+import { useState, useEffect } from "react";
+import { 
+  Flame, 
+  Droplets, 
+  Footprints, 
+  Bell, 
+  ChevronRight,
+  Sparkles,
+  TrendingUp,
+  TrendingDown,
+  Check,
+  Clock,
+  Award
+} from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+
+// Design system colors
+const COLORS = {
+  background: "#0E1117",
+  cardSurface: "rgba(255,255,255,0.04)",
+  cardBorder: "rgba(255,255,255,0.08)",
+  calories: "#FDBA2D",
+  protein: "#4ADE80",
+  carbs: "#60A5FA",
+  fat: "#F59E0B",
+  weight: "#22D3EE",
+  microWins: "#34D399",
+  reminders: "#FCA5A5",
+  textPrimary: "#E5E7EB",
+  textSecondary: "#9CA3AF",
+  textMuted: "#6B7280",
+};
 
 export type PersonaSnapshotType =
   | "balanced"
@@ -23,43 +54,341 @@ interface DailySnapshotProps {
   onViewDetails: () => void;
 }
 
-function formatDelta(delta: number): { label: string; trendingUp: boolean } {
-  if (!isFinite(delta) || delta === 0) {
-    return { label: "0%", trendingUp: true };
-  }
-  const sign = delta > 0 ? "+" : "";
-  return { label: `${sign}${delta}%`, trendingUp: delta >= 0 };
+interface MacroData {
+  consumed: number;
+  goal: number;
 }
 
-function getPersonaHeadline(personaType: PersonaSnapshotType, habitsCompletion: number): string {
-  const rounded = Math.round(habitsCompletion);
+interface WeightLogEntry {
+  date: string;
+  value: number;
+}
 
-  switch (personaType) {
-    case "fitness-focused":
-      return rounded > 0
-        ? "Your movement and habits are reinforcing each other."
-        : "Start with one small movement today.";
-    case "professional-driven":
-      return rounded > 0
-        ? "Your focus habits are creating real momentum."
-        : "Block a tiny window for your top priority.";
-    case "wellness-seeker":
-      return rounded > 0
-        ? "Your wellbeing routines are starting to stick."
-        : "Pick one gentle habit to care for yourself.";
-    case "holistic-achiever":
-      return rounded > 0
-        ? "You're touching several parts of your life today."
-        : "A single action can rebalance your whole day.";
-    case "getting-started":
-      return rounded > 0
-        ? "Great start—keep things light and sustainable."
-        : "We’ll keep this simple. One step is enough today.";
-    default:
-      return rounded > 0
-        ? "Nice balance across your day so far."
-        : "A tiny action now can change the tone of today.";
+interface Reminder {
+  id: string;
+  title: string;
+  time: string;
+  isNear: boolean;
+  completed: boolean;
+}
+
+// Animated number component
+function AnimatedNumber({ value, suffix = "" }: { value: number; suffix?: string }) {
+  const [displayValue, setDisplayValue] = useState(0);
+  
+  useEffect(() => {
+    const duration = 300;
+    const start = performance.now();
+    const startValue = displayValue;
+    
+    const animate = (currentTime: number) => {
+      const elapsed = currentTime - start;
+      const progress = Math.min(elapsed / duration, 1);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      setDisplayValue(Math.round(startValue + (value - startValue) * eased));
+      
+      if (progress < 1) {
+        requestAnimationFrame(animate);
+      }
+    };
+    
+    requestAnimationFrame(animate);
+  }, [value]);
+  
+  return <span>{displayValue.toLocaleString()}{suffix}</span>;
+}
+
+// Circular progress ring for calories/macros
+function CaloriesRing({ 
+  calories, 
+  goal, 
+  protein, 
+  carbs, 
+  fat 
+}: { 
+  calories: number; 
+  goal: number; 
+  protein: MacroData;
+  carbs: MacroData;
+  fat: MacroData;
+}) {
+  const size = 120;
+  const strokeWidth = 8;
+  const center = size / 2;
+  const radius = (size - strokeWidth) / 2;
+  const circumference = 2 * Math.PI * radius;
+  
+  const calorieProgress = Math.min(calories / goal, 1);
+  const calorieOffset = circumference - (calorieProgress * circumference);
+  
+  // Inner macro arcs
+  const innerRadius = radius - 14;
+  const innerCircumference = 2 * Math.PI * innerRadius;
+  const macroTotal = protein.goal + carbs.goal + fat.goal;
+  
+  const proteinAngle = (protein.goal / macroTotal) * 360;
+  const carbsAngle = (carbs.goal / macroTotal) * 360;
+  const fatAngle = (fat.goal / macroTotal) * 360;
+  
+  return (
+    <div className="relative" style={{ width: size, height: size }}>
+      <svg width={size} height={size} className="transform -rotate-90">
+        {/* Background ring */}
+        <circle
+          cx={center}
+          cy={center}
+          r={radius}
+          stroke="rgba(255,255,255,0.08)"
+          strokeWidth={strokeWidth}
+          fill="none"
+        />
+        
+        {/* Calories progress ring */}
+        <motion.circle
+          cx={center}
+          cy={center}
+          r={radius}
+          stroke={COLORS.calories}
+          strokeWidth={strokeWidth}
+          fill="none"
+          strokeLinecap="round"
+          strokeDasharray={circumference}
+          initial={{ strokeDashoffset: circumference }}
+          animate={{ strokeDashoffset: calorieOffset }}
+          transition={{ duration: 0.9, ease: [0.2, 0.8, 0.2, 1] }}
+          style={{ filter: `drop-shadow(0 0 6px ${COLORS.calories}40)` }}
+        />
+        
+        {/* Inner macro segments */}
+        <circle
+          cx={center}
+          cy={center}
+          r={innerRadius}
+          stroke="rgba(255,255,255,0.06)"
+          strokeWidth={4}
+          fill="none"
+        />
+        
+        {/* Protein arc */}
+        <motion.circle
+          cx={center}
+          cy={center}
+          r={innerRadius}
+          stroke={COLORS.protein}
+          strokeWidth={4}
+          fill="none"
+          strokeLinecap="round"
+          strokeDasharray={`${(proteinAngle / 360) * innerCircumference * (protein.consumed / protein.goal)} ${innerCircumference}`}
+          initial={{ strokeDashoffset: innerCircumference }}
+          animate={{ strokeDashoffset: 0 }}
+          transition={{ duration: 0.9, delay: 0.1, ease: [0.2, 0.8, 0.2, 1] }}
+        />
+        
+        {/* Carbs arc */}
+        <motion.circle
+          cx={center}
+          cy={center}
+          r={innerRadius}
+          stroke={COLORS.carbs}
+          strokeWidth={4}
+          fill="none"
+          strokeLinecap="round"
+          strokeDasharray={`${(carbsAngle / 360) * innerCircumference * (carbs.consumed / carbs.goal)} ${innerCircumference}`}
+          strokeDashoffset={-(proteinAngle / 360) * innerCircumference}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.9, delay: 0.2, ease: [0.2, 0.8, 0.2, 1] }}
+        />
+        
+        {/* Fat arc */}
+        <motion.circle
+          cx={center}
+          cy={center}
+          r={innerRadius}
+          stroke={COLORS.fat}
+          strokeWidth={4}
+          fill="none"
+          strokeLinecap="round"
+          strokeDasharray={`${(fatAngle / 360) * innerCircumference * (fat.consumed / fat.goal)} ${innerCircumference}`}
+          strokeDashoffset={-((proteinAngle + carbsAngle) / 360) * innerCircumference}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.9, delay: 0.3, ease: [0.2, 0.8, 0.2, 1] }}
+        />
+      </svg>
+      
+      {/* Center text */}
+      <div className="absolute inset-0 flex flex-col items-center justify-center">
+        <span className="text-2xl font-bold" style={{ color: COLORS.textPrimary }}>
+          {Math.round((calories / goal) * 100)}%
+        </span>
+      </div>
+    </div>
+  );
+}
+
+// Weight trend mini graph
+function WeightTrendGraph({ data, unit }: { data: WeightLogEntry[]; unit: string }) {
+  if (data.length < 2) {
+    return (
+      <div className="flex items-center justify-center h-20 text-sm" style={{ color: COLORS.textMuted }}>
+        Not enough data
+      </div>
+    );
   }
+  
+  const values = data.map(d => d.value);
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const range = max - min || 1;
+  
+  const points = data.map((d, i) => {
+    const x = (i / (data.length - 1)) * 100;
+    const y = 100 - ((d.value - min) / range) * 80 - 10;
+    return { x, y, value: d.value, date: d.date };
+  });
+  
+  const pathD = points
+    .map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`)
+    .join(' ');
+  
+  const areaD = `${pathD} L 100 100 L 0 100 Z`;
+  
+  return (
+    <div className="relative h-20 w-full">
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="w-full h-full">
+        <defs>
+          <linearGradient id="weightGradient" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor={`${COLORS.weight}30`} />
+            <stop offset="100%" stopColor={`${COLORS.weight}00`} />
+          </linearGradient>
+        </defs>
+        
+        {/* Area fill */}
+        <motion.path
+          d={areaD}
+          fill="url(#weightGradient)"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.8 }}
+        />
+        
+        {/* Line */}
+        <motion.path
+          d={pathD}
+          fill="none"
+          stroke={COLORS.weight}
+          strokeWidth="1.5"
+          strokeLinecap="round"
+          initial={{ pathLength: 0 }}
+          animate={{ pathLength: 1 }}
+          transition={{ duration: 1, ease: [0.2, 0.8, 0.2, 1] }}
+        />
+        
+        {/* Current point */}
+        <motion.circle
+          cx={points[points.length - 1].x}
+          cy={points[points.length - 1].y}
+          r="3"
+          fill={COLORS.weight}
+          initial={{ scale: 0 }}
+          animate={{ scale: 1 }}
+          transition={{ duration: 0.3, delay: 0.8 }}
+          style={{ filter: `drop-shadow(0 0 4px ${COLORS.weight})` }}
+        />
+      </svg>
+    </div>
+  );
+}
+
+// Macro progress bar
+function MacroBar({ label, consumed, goal, color }: { label: string; consumed: number; goal: number; color: string }) {
+  const progress = Math.min(consumed / goal, 1) * 100;
+  
+  return (
+    <div className="flex items-center gap-3">
+      <span className="text-xs w-16" style={{ color: COLORS.textSecondary }}>{label}</span>
+      <div className="flex-1 h-1 rounded-full" style={{ backgroundColor: 'rgba(255,255,255,0.08)' }}>
+        <motion.div
+          className="h-full rounded-full"
+          style={{ backgroundColor: color }}
+          initial={{ width: 0 }}
+          animate={{ width: `${progress}%` }}
+          transition={{ duration: 0.35, delay: 0.1, ease: [0.2, 0.8, 0.2, 1] }}
+        />
+      </div>
+      <span className="text-xs w-20 text-right" style={{ color: COLORS.textSecondary }}>
+        {consumed}g / {goal}g
+      </span>
+    </div>
+  );
+}
+
+// Micro win card
+function MicroWinCard({ text, delay }: { text: string; delay: number }) {
+  return (
+    <motion.div
+      initial={{ opacity: 0, x: -20 }}
+      animate={{ opacity: 1, x: 0 }}
+      transition={{ duration: 0.24, delay, ease: [0.2, 0.8, 0.2, 1] }}
+      className="flex items-center gap-2 px-3 py-2 rounded-xl"
+      style={{ 
+        backgroundColor: COLORS.cardSurface,
+        border: `1px solid ${COLORS.cardBorder}`
+      }}
+    >
+      <Sparkles className="w-3.5 h-3.5" style={{ color: COLORS.microWins }} />
+      <span className="text-xs" style={{ color: COLORS.textSecondary }}>{text}</span>
+    </motion.div>
+  );
+}
+
+// Reminder item
+function ReminderItem({ reminder, onComplete }: { reminder: Reminder; onComplete: (id: string) => void }) {
+  return (
+    <motion.div
+      layout
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, x: 50 }}
+      className="flex items-center justify-between py-2.5 px-3 rounded-xl group"
+      style={{ 
+        backgroundColor: COLORS.cardSurface,
+        border: `1px solid ${reminder.isNear ? COLORS.reminders + '40' : COLORS.cardBorder}`
+      }}
+    >
+      <div className="flex items-center gap-3">
+        <motion.button
+          whileTap={{ scale: 0.9 }}
+          onClick={() => onComplete(reminder.id)}
+          className="w-5 h-5 rounded-full border flex items-center justify-center transition-colors"
+          style={{ 
+            borderColor: reminder.completed ? COLORS.microWins : COLORS.textMuted,
+            backgroundColor: reminder.completed ? COLORS.microWins + '20' : 'transparent'
+          }}
+        >
+          {reminder.completed && <Check className="w-3 h-3" style={{ color: COLORS.microWins }} />}
+        </motion.button>
+        <span 
+          className={`text-sm ${reminder.completed ? 'line-through' : ''}`}
+          style={{ color: reminder.completed ? COLORS.textMuted : COLORS.textPrimary }}
+        >
+          {reminder.title}
+        </span>
+      </div>
+      <div className="flex items-center gap-1.5">
+        {reminder.isNear && !reminder.completed && (
+          <motion.div
+            animate={{ scale: [1, 1.1, 1] }}
+            transition={{ duration: 2, repeat: Infinity }}
+          >
+            <Bell className="w-3.5 h-3.5" style={{ color: COLORS.reminders }} />
+          </motion.div>
+        )}
+        <span className="text-xs" style={{ color: COLORS.textMuted }}>{reminder.time}</span>
+      </div>
+    </motion.div>
+  );
 }
 
 export function DailySnapshot(props: DailySnapshotProps) {
@@ -67,264 +396,529 @@ export function DailySnapshot(props: DailySnapshotProps) {
     personaType,
     habitsCompletion,
     habitsDelta,
-    hasFitness,
-    hasPersonal,
-    hasProfessional,
-    hasFinancial,
     weightValue,
     weightUnit,
-    reflectionCount,
     onViewDetails,
   } = props;
 
-  const completion = Math.max(0, Math.min(100, Math.round(habitsCompletion)));
-  const { label: deltaLabel, trendingUp } = formatDelta(Math.round(habitsDelta));
+  // State for data
+  const [caloriesData, setCaloriesData] = useState({ consumed: 0, goal: 2000 });
+  const [macros, setMacros] = useState({
+    protein: { consumed: 0, goal: 120 },
+    carbs: { consumed: 0, goal: 250 },
+    fat: { consumed: 0, goal: 54 }
+  });
+  const [weightHistory, setWeightHistory] = useState<WeightLogEntry[]>([]);
+  const [reminders, setReminders] = useState<Reminder[]>([]);
+  const [streakDays, setStreakDays] = useState(0);
+  const [unitToggle, setUnitToggle] = useState<'lbs' | 'kg'>(weightUnit === 'kg' ? 'kg' : 'lbs');
 
-  const headline = getPersonaHeadline(personaType, completion);
+  // Fetch nutrition data
+  useEffect(() => {
+    const fetchNutritionData = async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
 
-  const momentumSeries = [25, 38, 46, 55, 63, 72, Math.max(24, completion || 24)];
-  const momentumPath = momentumSeries
-    .map((value, index) => {
-      const x = (index / (momentumSeries.length - 1)) * 100;
-      const y = 100 - value;
-      return `${index === 0 ? "M" : "L"} ${x.toFixed(1)} ${y.toFixed(1)}`;
-    })
-    .join(" ");
+      const today = new Date().toISOString().split('T')[0];
+      const { data: foodLogs } = await supabase
+        .from('food_logs')
+        .select('total_calories, foods')
+        .eq('user_id', user.id)
+        .eq('log_date', today);
 
-  const tiles = [
-    {
-      id: "habits",
-      label: "Habits",
-      icon: CheckCircle2,
-      accent: "from-sky-500/80 to-indigo-500/80",
-      metric: `${completion || 0}% today`,
-      delta: `${deltaLabel} vs last check-in`,
-      miniSeries: [20, 40, 55, 60, 70, 75, completion || 10],
-    },
-    {
-      id: "workout",
-      label: "Workout",
-      icon: Activity,
-      accent: "from-emerald-500/80 to-teal-500/80",
-      metric: hasFitness ? "Movement logged or planned" : "Gentle start",
-      delta: hasFitness ? "+12% active minutes" : "Ready when you are",
-      miniSeries: hasFitness ? [30, 45, 50, 65, 70, 72, 78] : [10, 12, 8, 14, 12, 10, 16],
-    },
-    {
-      id: "nutrition",
-      label: "Nutrition",
-      icon: UtensilsCrossed,
-      accent: "from-amber-500/80 to-orange-500/80",
-      metric: hasFitness ? "Tracking some meals" : "Keep meals unpressured",
-      delta: hasFitness ? "+8% consistency" : "No targets set",
-      miniSeries: hasFitness ? [40, 42, 48, 50, 55, 58, 60] : [10, 10, 10, 12, 10, 10, 12],
-    },
-    {
-      id: "weight",
-      label: "Weight",
-      icon: Scale,
-      accent: "from-purple-500/80 to-fuchsia-500/80",
-      metric:
-        weightValue != null && weightUnit
-          ? `${weightValue} ${weightUnit}`
-          : "No recent weight logged",
-      delta:
-        weightValue != null
-          ? "~ steady past few weeks"
-          : "You can log weight anytime",
-      miniSeries: [60, 61, 60, 60, 59, 60, 60],
-    },
-    {
-      id: "reflection",
-      label: "Reflection",
-      icon: Brain,
-      accent: "from-rose-500/80 to-orange-500/80",
-      metric:
-        reflectionCount > 0
-          ? `${reflectionCount} reflection${reflectionCount === 1 ? "" : "s"}`
-          : "Space held for later",
-      delta:
-        reflectionCount > 0
-          ? "+1 vs a quiet day"
-          : "A 2-min check-in is enough",
-      miniSeries: reflectionCount > 0 ? [10, 20, 30, 25, 35, 40, 45] : [5, 5, 5, 5, 5, 5, 5],
-    },
-    hasFinancial && {
-      id: "finance",
-      label: "Finance",
-      icon: PiggyBank,
-      accent: "from-emerald-400/80 to-lime-400/80",
-      metric: "Spending check-in available",
-      delta: "Streaks coming soon",
-      miniSeries: [20, 22, 24, 26, 28, 30, 32],
-    },
-  ].filter(Boolean) as Array<{
-    id: string;
-    label: string;
-    icon: typeof Activity;
-    accent: string;
-    metric: string;
-    delta: string;
-    miniSeries: number[];
-  }>;
+      if (foodLogs && foodLogs.length > 0) {
+        const totalCals = foodLogs.reduce((sum, log) => sum + (log.total_calories || 0), 0);
+        setCaloriesData(prev => ({ ...prev, consumed: totalCals }));
+        
+        // Parse macros from foods if available
+        let totalProtein = 0, totalCarbs = 0, totalFat = 0;
+        foodLogs.forEach(log => {
+          if (log.foods && Array.isArray(log.foods)) {
+            (log.foods as any[]).forEach(food => {
+              totalProtein += food.protein || 0;
+              totalCarbs += food.carbs || 0;
+              totalFat += food.fat || 0;
+            });
+          }
+        });
+        setMacros(prev => ({
+          protein: { ...prev.protein, consumed: totalProtein },
+          carbs: { ...prev.carbs, consumed: totalCarbs },
+          fat: { ...prev.fat, consumed: totalFat }
+        }));
+      }
+    };
+    fetchNutritionData();
+  }, []);
 
-  const primaryId =
-    personaType === "fitness-focused"
-      ? "workout"
-      : personaType === "professional-driven"
-      ? "habits"
-      : personaType === "wellness-seeker"
-      ? "reflection"
-      : personaType === "holistic-achiever"
-      ? "habits"
-      : "habits";
+  // Fetch weight history (4 months)
+  useEffect(() => {
+    const fetchWeightHistory = async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+
+      const fourMonthsAgo = new Date();
+      fourMonthsAgo.setMonth(fourMonthsAgo.getMonth() - 4);
+
+      const { data: weightLogs } = await supabase
+        .from('weight_logs')
+        .select('log_date, weight_value, weight_unit')
+        .eq('user_id', user.id)
+        .gte('log_date', fourMonthsAgo.toISOString().split('T')[0])
+        .order('log_date', { ascending: true });
+
+      if (weightLogs && weightLogs.length > 0) {
+        const history = weightLogs.map(log => ({
+          date: log.log_date,
+          value: unitToggle === 'kg' && log.weight_unit === 'lbs' 
+            ? log.weight_value * 0.453592 
+            : unitToggle === 'lbs' && log.weight_unit === 'kg'
+            ? log.weight_value * 2.20462
+            : log.weight_value
+        }));
+        setWeightHistory(history);
+      }
+    };
+    fetchWeightHistory();
+  }, [unitToggle]);
+
+  // Fetch reminders
+  useEffect(() => {
+    const fetchReminders = async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+
+      const today = new Date().toISOString().split('T')[0];
+      const { data: reminderData } = await supabase
+        .from('reminders')
+        .select('*')
+        .eq('user_id', user.id)
+        .order('reminder_time', { ascending: true })
+        .limit(5);
+
+      if (reminderData) {
+        const now = new Date();
+        const mapped = reminderData.map(r => {
+          const reminderTime = new Date(`${today}T${r.reminder_time}`);
+          const diffMs = reminderTime.getTime() - now.getTime();
+          const diffMins = diffMs / (1000 * 60);
+          
+          return {
+            id: r.id,
+            title: r.title,
+            time: r.reminder_time.substring(0, 5),
+            isNear: diffMins > 0 && diffMins <= 30,
+            completed: r.completed
+          };
+        });
+        setReminders(mapped);
+      }
+    };
+    fetchReminders();
+  }, []);
+
+  // Calculate streak
+  useEffect(() => {
+    const fetchStreak = async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+
+      const { data: habits } = await supabase
+        .from('habits')
+        .select('completed_at')
+        .eq('user_id', user.id)
+        .eq('completed', true)
+        .order('completed_at', { ascending: false });
+
+      if (habits && habits.length > 0) {
+        let streak = 0;
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        
+        const uniqueDates = [...new Set(habits.map(h => h.completed_at?.split('T')[0]))].filter(Boolean);
+        
+        for (let i = 0; i < uniqueDates.length; i++) {
+          const checkDate = new Date(today);
+          checkDate.setDate(checkDate.getDate() - i);
+          const dateStr = checkDate.toISOString().split('T')[0];
+          
+          if (uniqueDates.includes(dateStr)) {
+            streak++;
+          } else {
+            break;
+          }
+        }
+        setStreakDays(streak);
+      }
+    };
+    fetchStreak();
+  }, []);
+
+  const handleCompleteReminder = async (id: string) => {
+    setReminders(prev => prev.map(r => 
+      r.id === id ? { ...r, completed: !r.completed } : r
+    ));
+    
+    const reminder = reminders.find(r => r.id === id);
+    if (reminder) {
+      await supabase
+        .from('reminders')
+        .update({ completed: !reminder.completed, completed_at: new Date().toISOString() })
+        .eq('id', id);
+    }
+  };
+
+  const caloriesRemaining = caloriesData.goal - caloriesData.consumed;
+  const avgPerDay = Math.round(caloriesData.consumed);
+
+  // Generate micro wins based on data
+  const microWins = [];
+  if (macros.protein.consumed > 80) {
+    microWins.push(`+${macros.protein.consumed}g protein today`);
+  }
+  if (habitsCompletion > 0) {
+    microWins.push(`${habitsCompletion}% habits completed`);
+  }
+  if (habitsDelta > 0) {
+    microWins.push(`+${habitsDelta}% vs yesterday`);
+  }
+  if (streakDays >= 3) {
+    microWins.push(`${streakDays} day streak 🔥`);
+  }
+
+  // Focus window suggestions based on persona
+  const getFocusSuggestion = () => {
+    if (caloriesData.consumed < caloriesData.goal * 0.3) {
+      return {
+        title: "Right now: Log a meal",
+        subtitle: "Track your nutrition to stay on target.",
+        ctas: [{ label: "Log Food", action: "/fitness/log-food" }]
+      };
+    }
+    if (personaType === "fitness-focused") {
+      return {
+        title: "Right now: Movement time",
+        subtitle: "A quick workout will boost your energy.",
+        ctas: [{ label: "Log Workout", action: "/fitness/log-workout" }]
+      };
+    }
+    return {
+      title: "Right now: Hydration + 10 min movement",
+      subtitle: "You've been doing great. Keep the momentum.",
+      ctas: [
+        { label: "Log Water", action: "/fitness/log-food" },
+        { label: "Start Walk", action: "/fitness/log-workout" }
+      ]
+    };
+  };
+
+  const focusSuggestion = getFocusSuggestion();
 
   return (
-    <motion.div
+    <motion.section
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.22 }}
-      className="glass-card rounded-3xl p-4 pt-5 bg-gradient-to-br from-[#1a1633]/90 via-[#050816]/95 to-[#020617]/95 border border-white/6 shadow-[0_18px_60px_rgba(0,0,0,0.65)]"
+      transition={{ duration: 0.32, ease: [0.2, 0.8, 0.2, 1] }}
+      className="space-y-4"
     >
-      <div className="flex items-start justify-between gap-3 mb-4">
-        <div>
-          <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-white/5 border border-white/10 mb-2">
-            <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-            <span className="text-[11px] font-medium tracking-[0.08em] uppercase text-amber-100/90">
-              Daily Snapshot
-            </span>
+      {/* TILE 1: Daily Calories + Macros */}
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.32 }}
+        className="rounded-3xl p-5"
+        style={{
+          background: `linear-gradient(135deg, ${COLORS.cardSurface}, rgba(255,255,255,0.02))`,
+          border: `1px solid ${COLORS.cardBorder}`,
+          boxShadow: '0 8px 24px rgba(0,0,0,0.3)'
+        }}
+      >
+        <div className="flex items-start gap-5">
+          {/* Left: Calories & Macros */}
+          <div className="flex-1 space-y-4">
+            <div>
+              <p className="text-xs uppercase tracking-wider mb-1" style={{ color: COLORS.textMuted }}>
+                Calories
+              </p>
+              <div className="flex items-baseline gap-2">
+                <span className="text-3xl font-bold" style={{ color: COLORS.textPrimary }}>
+                  <AnimatedNumber value={caloriesData.consumed} />
+                </span>
+                <span className="text-sm" style={{ color: COLORS.textMuted }}>
+                  of {caloriesData.goal.toLocaleString()}
+                </span>
+              </div>
+              <p className="text-sm mt-1" style={{ color: COLORS.calories }}>
+                {caloriesRemaining > 0 ? `${caloriesRemaining.toLocaleString()} left` : 'Goal reached!'}
+              </p>
+            </div>
+
+            <div className="space-y-2.5">
+              <MacroBar label="Protein" consumed={macros.protein.consumed} goal={macros.protein.goal} color={COLORS.protein} />
+              <MacroBar label="Carbs" consumed={macros.carbs.consumed} goal={macros.carbs.goal} color={COLORS.carbs} />
+              <MacroBar label="Fat" consumed={macros.fat.consumed} goal={macros.fat.goal} color={COLORS.fat} />
+            </div>
           </div>
-          <p className="text-xs text-muted-foreground/80 mb-1">Today so far</p>
-          <p className="text-[13px] leading-relaxed text-foreground/90 max-w-xs">
-            {headline}
-          </p>
+
+          {/* Right: Circular Ring */}
+          <CaloriesRing
+            calories={caloriesData.consumed}
+            goal={caloriesData.goal}
+            protein={macros.protein}
+            carbs={macros.carbs}
+            fat={macros.fat}
+          />
         </div>
-        <motion.div
-          initial={{ opacity: 0, scale: 0.9 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 0.25 }}
-          className="shrink-0 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-400/40 flex flex-col items-end"
-        >
-          <span className="text-[11px] text-emerald-200/90">Habits today</span>
-          <div className="flex items-baseline gap-1 mt-0.5">
-            <span className="text-[18px] font-semibold text-emerald-200">
-              {completion}
+      </motion.div>
+
+      {/* TILE 2: Weight Trend */}
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.32, delay: 0.08 }}
+        className="rounded-3xl p-5"
+        style={{
+          background: `linear-gradient(135deg, ${COLORS.cardSurface}, rgba(255,255,255,0.02))`,
+          border: `1px solid ${COLORS.cardBorder}`,
+          boxShadow: '0 8px 24px rgba(0,0,0,0.3)'
+        }}
+      >
+        <div className="flex items-center justify-between mb-3">
+          <div className="flex items-baseline gap-3">
+            <span className="text-2xl font-bold" style={{ color: COLORS.textPrimary }}>
+              {weightValue ? weightValue.toFixed(1) : '--'}
             </span>
-            <span className="text-[11px] text-emerald-200/80">%</span>
+            <span className="text-sm" style={{ color: COLORS.textMuted }}>
+              {unitToggle}
+            </span>
+            {weightHistory.length >= 2 && (
+              <div className="flex items-center gap-1">
+                {weightHistory[weightHistory.length - 1]?.value < weightHistory[weightHistory.length - 2]?.value ? (
+                  <>
+                    <TrendingDown className="w-4 h-4" style={{ color: COLORS.microWins }} />
+                    <span className="text-xs" style={{ color: COLORS.microWins }}>
+                      {Math.abs(weightHistory[weightHistory.length - 1].value - weightHistory[weightHistory.length - 2].value).toFixed(1)} {unitToggle}
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <TrendingUp className="w-4 h-4" style={{ color: COLORS.textMuted }} />
+                    <span className="text-xs" style={{ color: COLORS.textMuted }}>
+                      +{Math.abs(weightHistory[weightHistory.length - 1]?.value - weightHistory[weightHistory.length - 2]?.value || 0).toFixed(1)} {unitToggle}
+                    </span>
+                  </>
+                )}
+              </div>
+            )}
           </div>
-          <div className="flex items-center gap-1 mt-0.5">
-            <span
-              className={`text-[11px] font-medium ${
-                trendingUp ? "text-emerald-300" : "text-rose-300"
-              }`}
+          
+          {/* Unit toggle */}
+          <div 
+            className="flex rounded-full p-0.5"
+            style={{ backgroundColor: COLORS.cardSurface, border: `1px solid ${COLORS.cardBorder}` }}
+          >
+            <button
+              onClick={() => setUnitToggle('kg')}
+              className="px-3 py-1 text-xs rounded-full transition-colors"
+              style={{
+                backgroundColor: unitToggle === 'kg' ? COLORS.weight + '30' : 'transparent',
+                color: unitToggle === 'kg' ? COLORS.weight : COLORS.textMuted
+              }}
             >
-              {deltaLabel}
-            </span>
-            <span className="text-[10px] text-emerald-100/70">vs last check</span>
+              kg
+            </button>
+            <button
+              onClick={() => setUnitToggle('lbs')}
+              className="px-3 py-1 text-xs rounded-full transition-colors"
+              style={{
+                backgroundColor: unitToggle === 'lbs' ? COLORS.weight + '30' : 'transparent',
+                color: unitToggle === 'lbs' ? COLORS.weight : COLORS.textMuted
+              }}
+            >
+              lbs
+            </button>
           </div>
+        </div>
+
+        <WeightTrendGraph data={weightHistory} unit={unitToggle} />
+        
+        <p className="text-xs mt-2 text-center" style={{ color: COLORS.textMuted }}>
+          4 month trend
+        </p>
+      </motion.div>
+
+      {/* TILE 3: Today's Focus Window */}
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.32, delay: 0.12 }}
+        className="rounded-3xl p-5"
+        style={{
+          background: `linear-gradient(135deg, rgba(34,211,238,0.08), ${COLORS.cardSurface})`,
+          border: `1px solid rgba(34,211,238,0.15)`,
+          boxShadow: '0 8px 24px rgba(0,0,0,0.3)'
+        }}
+      >
+        <div className="flex items-start gap-3 mb-4">
+          <div 
+            className="w-10 h-10 rounded-xl flex items-center justify-center"
+            style={{ backgroundColor: COLORS.weight + '20' }}
+          >
+            <Clock className="w-5 h-5" style={{ color: COLORS.weight }} />
+          </div>
+          <div>
+            <p className="text-sm font-medium" style={{ color: COLORS.textPrimary }}>
+              {focusSuggestion.title}
+            </p>
+            <p className="text-xs mt-0.5" style={{ color: COLORS.textSecondary }}>
+              {focusSuggestion.subtitle}
+            </p>
+          </div>
+        </div>
+        
+        <div className="flex gap-2">
+          {focusSuggestion.ctas.map((cta, i) => (
+            <motion.button
+              key={i}
+              whileTap={{ scale: 0.97 }}
+              className="flex-1 py-2.5 px-4 rounded-xl text-sm font-medium transition-all"
+              style={{
+                backgroundColor: i === 0 ? COLORS.weight + '20' : COLORS.cardSurface,
+                color: i === 0 ? COLORS.weight : COLORS.textSecondary,
+                border: `1px solid ${i === 0 ? COLORS.weight + '40' : COLORS.cardBorder}`
+              }}
+            >
+              {cta.label}
+            </motion.button>
+          ))}
+        </div>
+      </motion.div>
+
+      {/* TILE 4: Micro Wins + Streak */}
+      <div className="grid grid-cols-2 gap-3">
+        {/* Micro Wins */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.32, delay: 0.16 }}
+          className="rounded-3xl p-4"
+          style={{
+            background: COLORS.cardSurface,
+            border: `1px solid ${COLORS.cardBorder}`,
+            boxShadow: '0 8px 24px rgba(0,0,0,0.3)'
+          }}
+        >
+          <div className="flex items-center gap-2 mb-3">
+            <Award className="w-4 h-4" style={{ color: COLORS.microWins }} />
+            <span className="text-xs font-medium" style={{ color: COLORS.textPrimary }}>Micro Wins</span>
+          </div>
+          <div className="space-y-2">
+            {microWins.length > 0 ? (
+              microWins.slice(0, 3).map((win, i) => (
+                <MicroWinCard key={i} text={win} delay={0.2 + i * 0.05} />
+              ))
+            ) : (
+              <p className="text-xs" style={{ color: COLORS.textMuted }}>Complete habits to earn wins!</p>
+            )}
+          </div>
+        </motion.div>
+
+        {/* Streak */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.32, delay: 0.2 }}
+          className="rounded-3xl p-4 flex flex-col items-center justify-center"
+          style={{
+            background: `linear-gradient(135deg, rgba(253,186,45,0.1), ${COLORS.cardSurface})`,
+            border: `1px solid rgba(253,186,45,0.2)`,
+            boxShadow: '0 8px 24px rgba(0,0,0,0.3)'
+          }}
+        >
+          <motion.div
+            animate={{ scale: [1, 1.05, 1] }}
+            transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }}
+          >
+            <Flame className="w-10 h-10" style={{ color: COLORS.calories }} />
+          </motion.div>
+          <span className="text-3xl font-bold mt-2" style={{ color: COLORS.textPrimary }}>
+            {streakDays}
+          </span>
+          <span className="text-xs" style={{ color: COLORS.textMuted }}>day streak</span>
+          {streakDays > 7 && (
+            <p className="text-xs text-center mt-2" style={{ color: COLORS.textSecondary }}>
+              You usually miss habits after 9pm
+            </p>
+          )}
         </motion.div>
       </div>
 
-      {/* Calm weekly momentum sparkline */}
-      <div className="mb-4">
-        <div className="flex items-center justify-between mb-1">
-          <span className="text-[11px] text-muted-foreground/90">Momentum this week</span>
-        </div>
-        <div className="h-16 rounded-2xl bg-gradient-to-br from-slate-950/70 via-slate-900/40 to-sky-900/30 border border-white/5 overflow-hidden px-2.5 flex items-center">
-          <motion.svg
-            initial={{ opacity: 0, translateY: 6 }}
-            animate={{ opacity: 1, translateY: 0 }}
-            transition={{ duration: 0.35 }}
-            viewBox="0 0 100 100"
-            className="w-full h-14 text-sky-300/90"
-          >
-            <defs>
-              <linearGradient id="snapshot-line" x1="0" y1="0" x2="1" y2="0">
-                <stop offset="0%" stopColor="rgba(56,189,248,0.3)" />
-                <stop offset="100%" stopColor="rgba(129,140,248,0.9)" />
-              </linearGradient>
-              <linearGradient id="snapshot-fill" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="rgba(56,189,248,0.35)" />
-                <stop offset="100%" stopColor="rgba(15,23,42,0)" />
-              </linearGradient>
-            </defs>
-            <path
-              d={`${momentumPath} L 100 100 L 0 100 Z`}
-              fill="url(#snapshot-fill)"
-              stroke="none"
-            />
-            <path
-              d={momentumPath}
-              fill="none"
-              stroke="url(#snapshot-line)"
-              strokeWidth={1.8}
-              strokeLinecap="round"
-            />
-          </motion.svg>
-      </div>
-      </div>
+      {/* TILE 5: Reminders */}
+      {reminders.length > 0 && (
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.32, delay: 0.24 }}
+          className="rounded-3xl p-5"
+          style={{
+            background: COLORS.cardSurface,
+            border: `1px solid ${COLORS.cardBorder}`,
+            boxShadow: '0 8px 24px rgba(0,0,0,0.3)'
+          }}
+        >
+          <div className="flex items-center justify-between mb-3">
+            <div className="flex items-center gap-2">
+              <Bell className="w-4 h-4" style={{ color: COLORS.reminders }} />
+              <span className="text-sm font-medium" style={{ color: COLORS.textPrimary }}>Reminders</span>
+            </div>
+            <span className="text-xs" style={{ color: COLORS.textMuted }}>Today</span>
+          </div>
+          
+          <div className="space-y-2">
+            <AnimatePresence>
+              {reminders.slice(0, 4).map(reminder => (
+                <ReminderItem 
+                  key={reminder.id} 
+                  reminder={reminder} 
+                  onComplete={handleCompleteReminder}
+                />
+              ))}
+            </AnimatePresence>
+          </div>
+        </motion.div>
+      )}
 
-      {/* Domain tiles */}
-      <div className="grid grid-cols-2 gap-2.5 mt-2">
-        {tiles.map((tile) => {
-          const Icon = tile.icon;
-          const isPrimary = tile.id === primaryId;
-
-          return (
-            <motion.button
-              key={tile.id}
-              type="button"
-              whileTap={{ scale: 0.97 }}
-              className={`relative group text-left rounded-2xl border border-white/8 bg-white/3 px-3.5 py-3 overflow-hidden backdrop-blur-xl flex flex-col gap-2 ${
-                isPrimary ? "ring-1 ring-amber-300/30" : ""
-              }`}
-            >
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2.5">
-                  <div
-                    className={`w-8 h-8 rounded-xl bg-gradient-to-br ${tile.accent} flex items-center justify-center shadow-[0_0_12px_rgba(0,0,0,0.5)]`}
-                  >
-                    <Icon className="w-4 h-4 text-white" />
-                  </div>
-                  <div>
-                    <p className="text-[11px] font-medium text-foreground/90">{tile.label}</p>
-                    <p className="text-[11px] text-muted-foreground/80 truncate max-w-[7.5rem]">{tile.metric}</p>
-                  </div>
-                </div>
-                <div className="flex flex-col items-end">
-                  <span className="text-[10px] text-muted-foreground/70">{tile.delta}</span>
-                </div>
-              </div>
-
-              <div className="flex items-end gap-0.5 h-6 mt-1.5">
-                {tile.miniSeries.map((value, index) => (
-                  <motion.div
-                    key={index}
-                    initial={{ height: 0, opacity: 0 }}
-                    animate={{ height: `${20 + value * 0.5}%`, opacity: 1 }}
-                    transition={{ duration: 0.25, delay: 0.015 * index }}
-                    className="flex-1 rounded-full bg-white/8 overflow-hidden"
-                  >
-                    <div className="w-full h-full bg-gradient-to-t from-white/5 via-white/35 to-white/80" />
-                  </motion.div>
-                ))}
-              </div>
-            </motion.button>
-          );
-        })}
-      </div>
-
+      {/* FOOTER: View More Insights */}
       <motion.button
-        type="button"
-        whileTap={{ scale: 0.97 }}
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.32, delay: 0.28 }}
+        whileTap={{ scale: 0.98 }}
         onClick={onViewDetails}
-        className="mt-4 w-full inline-flex items-center justify-between px-3.5 py-2 rounded-2xl bg-white/3 border border-white/10 text-[12px] text-foreground/90"
+        className="w-full rounded-3xl p-5 flex items-center justify-between group"
+        style={{
+          background: `linear-gradient(135deg, ${COLORS.cardSurface}, rgba(255,255,255,0.02))`,
+          border: `1px solid ${COLORS.cardBorder}`,
+          boxShadow: '0 8px 24px rgba(0,0,0,0.3)'
+        }}
       >
-        <span>View more insights</span>
-        <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground/90">
-          <span>Opens Insights</span>
-        </span>
+        <div>
+          <p className="text-sm font-medium text-left" style={{ color: COLORS.textPrimary }}>
+            View More Insights →
+          </p>
+          <p className="text-xs mt-0.5 text-left" style={{ color: COLORS.textMuted }}>
+            Trends, habits, patterns, and progress
+          </p>
+        </div>
+        <motion.div
+          className="w-8 h-8 rounded-full flex items-center justify-center"
+          style={{ backgroundColor: COLORS.cardSurface }}
+          whileHover={{ x: 4 }}
+          transition={{ duration: 0.18 }}
+        >
+          <ChevronRight className="w-4 h-4" style={{ color: COLORS.textSecondary }} />
+        </motion.div>
       </motion.button>
-    </motion.div>
+    </motion.section>
   );
 }
