@@ -367,107 +367,6 @@ function NutritionTile({ timeFilter, onTap }: { timeFilter: string; onTap: () =>
   );
 }
 
-// Weight Insight Tile
-function WeightTile({ timeFilter, onTap }: { timeFilter: string; onTap: () => void }) {
-  const [data, setData] = useState<{ startWeight: number; currentWeight: number; change: number; chartData: any[] }>({
-    startWeight: 0,
-    currentWeight: 0,
-    change: 0,
-    chartData: [],
-  });
-  const config = categoryConfig.weight;
-  const { start, end } = getDateRange(timeFilter);
-
-  useEffect(() => {
-    const fetchData = async () => {
-      const { data: session } = await supabase.auth.getSession();
-      if (!session.session) return;
-
-      const { data: logs } = await supabase
-        .from("weight_logs")
-        .select("*")
-        .eq("user_id", session.session.user.id)
-        .gte("log_date", format(start, "yyyy-MM-dd"))
-        .lte("log_date", format(end, "yyyy-MM-dd"))
-        .order("log_date", { ascending: true });
-
-      if (logs && logs.length > 0) {
-        const startWeight = logs[0].weight_value;
-        const currentWeight = logs[logs.length - 1].weight_value;
-
-        const chartData = logs.slice(-6).map((log) => ({
-          weight: log.weight_value,
-        }));
-
-        setData({
-          startWeight,
-          currentWeight,
-          change: currentWeight - startWeight,
-          chartData,
-        });
-      } else {
-        // Mock data
-        setData({
-          startWeight: 186.3,
-          currentWeight: 183.2,
-          change: -3.1,
-          chartData: [{ weight: 186.3 }, { weight: 185.8 }, { weight: 185.2 }, { weight: 184.5 }, { weight: 183.8 }, { weight: 183.2 }],
-        });
-      }
-    };
-    fetchData();
-  }, [timeFilter, start, end]);
-
-  const isLoss = data.change <= 0;
-
-  return (
-    <motion.div
-      initial={{ opacity: 0, scale: 0.95 }}
-      animate={{ opacity: 1, scale: 1 }}
-      transition={{ delay: 0.15 }}
-      whileTap={{ scale: 0.97 }}
-      onClick={onTap}
-      className={`rounded-2xl p-4 bg-gradient-to-br ${config.gradient} backdrop-blur-xl border ${config.border} relative overflow-hidden cursor-pointer`}
-    >
-      <div
-        className="absolute -top-10 -right-10 w-32 h-32 rounded-full blur-3xl opacity-40"
-        style={{ background: config.glowColor }}
-      />
-
-      <div className="relative z-10">
-        <div className="flex items-center justify-between mb-2">
-          <div className="flex items-center gap-2">
-            <config.icon className="w-4 h-4" style={{ color: config.accent }} />
-            <h3 className="font-semibold text-white text-sm">{config.label}</h3>
-          </div>
-          <ChevronRight className="w-4 h-4 text-white/40" />
-        </div>
-
-        <p className="text-xs text-white/70 mb-1">
-          {isLoss ? "Lost" : "Gained"}{" "}
-          <span className="text-white font-bold text-lg">{Math.abs(data.change).toFixed(1)}</span> lbs
-        </p>
-
-        <div className="flex items-center gap-1 mb-2">
-          {isLoss ? <TrendingDown className="w-3 h-3 text-violet-400" /> : <TrendingUp className="w-3 h-3 text-violet-400" />}
-          <span className="text-violet-400 text-xs font-medium">
-            {isLoss ? "-" : "+"}
-            {((Math.abs(data.change) / data.startWeight) * 100).toFixed(1)}%
-          </span>
-        </div>
-
-        <div className="h-14 -mx-1">
-          <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={data.chartData}>
-              <Line type="monotone" dataKey="weight" stroke={config.chartColor} strokeWidth={2} dot={{ fill: config.chartColor, r: 2 }} />
-            </LineChart>
-          </ResponsiveContainer>
-        </div>
-      </div>
-    </motion.div>
-  );
-}
-
 // Habits Insight Tile
 function HabitsTile({ timeFilter, onTap }: { timeFilter: string; onTap: () => void }) {
   const [data, setData] = useState<{ completed: number; total: number; rate: number }>({
@@ -547,87 +446,6 @@ function HabitsTile({ timeFilter, onTap }: { timeFilter: string; onTap: () => vo
         <p className="text-[10px] text-white/50 mt-2">
           {data.completed || 12} of {data.total || 18} completed
         </p>
-      </div>
-    </motion.div>
-  );
-}
-
-// Mood Insight Tile
-function MoodTile({ timeFilter, onTap }: { timeFilter: string; onTap: () => void }) {
-  const [data, setData] = useState<{ avgMood: number; checkIns: number }>({
-    avgMood: 3.8,
-    checkIns: 12,
-  });
-  const config = categoryConfig.mood;
-  const { start, end } = getDateRange(timeFilter);
-
-  const moodValues: Record<string, number> = {
-    drained: 1,
-    low: 2,
-    okay: 3,
-    good: 4,
-    great: 5,
-  };
-
-  useEffect(() => {
-    const fetchData = async () => {
-      const { data: session } = await supabase.auth.getSession();
-      if (!session.session) return;
-
-      const { data: checkIns } = await supabase
-        .from("check_ins")
-        .select("*")
-        .eq("user_id", session.session.user.id)
-        .gte("check_in_date", format(start, "yyyy-MM-dd"))
-        .lte("check_in_date", format(end, "yyyy-MM-dd"));
-
-      if (checkIns && checkIns.length > 0) {
-        const moodSum = checkIns.reduce((sum, c) => sum + (moodValues[c.mood] || 3), 0);
-        const avgMood = moodSum / checkIns.length;
-
-        setData({
-          avgMood: Math.round(avgMood * 10) / 10,
-          checkIns: checkIns.length,
-        });
-      }
-    };
-    fetchData();
-  }, [timeFilter, start, end]);
-
-  const moodEmoji = data.avgMood >= 4 ? "😊" : data.avgMood >= 3 ? "😌" : data.avgMood >= 2 ? "😐" : "😔";
-
-  return (
-    <motion.div
-      initial={{ opacity: 0, scale: 0.95 }}
-      animate={{ opacity: 1, scale: 1 }}
-      transition={{ delay: 0.25 }}
-      whileTap={{ scale: 0.97 }}
-      onClick={onTap}
-      className={`rounded-2xl p-4 bg-gradient-to-br ${config.gradient} backdrop-blur-xl border ${config.border} relative overflow-hidden cursor-pointer`}
-    >
-      <div
-        className="absolute -top-10 -right-10 w-32 h-32 rounded-full blur-3xl opacity-40"
-        style={{ background: config.glowColor }}
-      />
-
-      <div className="relative z-10">
-        <div className="flex items-center justify-between mb-2">
-          <div className="flex items-center gap-2">
-            <config.icon className="w-4 h-4" style={{ color: config.accent }} />
-            <h3 className="font-semibold text-white text-sm">{config.label}</h3>
-          </div>
-          <ChevronRight className="w-4 h-4 text-white/40" />
-        </div>
-
-        <div className="flex items-center gap-3">
-          <span className="text-3xl">{moodEmoji}</span>
-          <div>
-            <p className="text-xl font-bold text-white">{data.avgMood}/5</p>
-            <p className="text-[10px] text-white/50">avg. score</p>
-          </div>
-        </div>
-
-        <p className="text-[10px] text-white/50 mt-2">{data.checkIns} check-ins</p>
       </div>
     </motion.div>
   );
@@ -806,9 +624,7 @@ export default function InsightsPage() {
             >
               <WorkoutTile timeFilter={timeFilter} onTap={() => navigate("/insights/workout")} />
               <NutritionTile timeFilter={timeFilter} onTap={() => navigate("/insights/nutrition")} />
-              <WeightTile timeFilter={timeFilter} onTap={() => navigate("/insights/weight")} />
               <HabitsTile timeFilter={timeFilter} onTap={() => navigate("/insights/habits")} />
-              <MoodTile timeFilter={timeFilter} onTap={() => navigate("/insights/mood")} />
               <RemindersTile timeFilter={timeFilter} onTap={() => navigate("/insights/reminders")} />
             </motion.div>
           </AnimatePresence>

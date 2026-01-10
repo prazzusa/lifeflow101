@@ -586,34 +586,6 @@ export function DailySnapshot(props: DailySnapshotProps) {
     microWins.push(`${streakDays} day streak 🔥`);
   }
 
-  // Focus window suggestions based on persona
-  const getFocusSuggestion = () => {
-    if (caloriesData.consumed < caloriesData.goal * 0.3) {
-      return {
-        title: "Right now: Log a meal",
-        subtitle: "Track your nutrition to stay on target.",
-        ctas: [{ label: "Log Food", action: "/fitness/log-food" }]
-      };
-    }
-    if (personaType === "fitness-focused") {
-      return {
-        title: "Right now: Movement time",
-        subtitle: "A quick workout will boost your energy.",
-        ctas: [{ label: "Log Workout", action: "/fitness/log-workout" }]
-      };
-    }
-    return {
-      title: "Right now: Hydration + 10 min movement",
-      subtitle: "You've been doing great. Keep the momentum.",
-      ctas: [
-        { label: "Log Water", action: "/fitness/log-food" },
-        { label: "Start Walk", action: "/fitness/log-workout" }
-      ]
-    };
-  };
-
-  const focusSuggestion = getFocusSuggestion();
-
   return (
     <motion.section
       initial={{ opacity: 0, y: 20 }}
@@ -745,53 +717,6 @@ export function DailySnapshot(props: DailySnapshotProps) {
         <p className="text-xs mt-2 text-center" style={{ color: COLORS.textMuted }}>
           4 month trend
         </p>
-      </motion.div>
-
-      {/* TILE 3: Today's Focus Window */}
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.32, delay: 0.12 }}
-        className="rounded-3xl p-5"
-        style={{
-          background: `linear-gradient(135deg, rgba(34,211,238,0.08), ${COLORS.cardSurface})`,
-          border: `1px solid rgba(34,211,238,0.15)`,
-          boxShadow: '0 8px 24px rgba(0,0,0,0.3)'
-        }}
-      >
-        <div className="flex items-start gap-3 mb-4">
-          <div 
-            className="w-10 h-10 rounded-xl flex items-center justify-center"
-            style={{ backgroundColor: COLORS.weight + '20' }}
-          >
-            <Clock className="w-5 h-5" style={{ color: COLORS.weight }} />
-          </div>
-          <div>
-            <p className="text-sm font-medium" style={{ color: COLORS.textPrimary }}>
-              {focusSuggestion.title}
-            </p>
-            <p className="text-xs mt-0.5" style={{ color: COLORS.textSecondary }}>
-              {focusSuggestion.subtitle}
-            </p>
-          </div>
-        </div>
-        
-        <div className="flex gap-2">
-          {focusSuggestion.ctas.map((cta, i) => (
-            <motion.button
-              key={i}
-              whileTap={{ scale: 0.97 }}
-              className="flex-1 py-2.5 px-4 rounded-xl text-sm font-medium transition-all"
-              style={{
-                backgroundColor: i === 0 ? COLORS.weight + '20' : COLORS.cardSurface,
-                color: i === 0 ? COLORS.weight : COLORS.textSecondary,
-                border: `1px solid ${i === 0 ? COLORS.weight + '40' : COLORS.cardBorder}`
-              }}
-            >
-              {cta.label}
-            </motion.button>
-          ))}
-        </div>
       </motion.div>
 
       {/* TILE 4: Micro Wins + Streak */}
