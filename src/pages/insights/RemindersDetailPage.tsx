@@ -65,7 +65,9 @@ const COLORS = {
   },
   category: {
     health: "#34D399",
+    fitness: "#34D399",
     work: "#60A5FA",
+    professional: "#60A5FA",
     finance: "#FBBF24",
     personal: "#FB7185",
     task: "#22D3EE",
@@ -112,6 +114,7 @@ export default function RemindersDetailPage() {
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({
     completed: true,
   });
+  const [refreshTrigger, setRefreshTrigger] = useState(0);
 
   // Calculate date range based on filter
   const dateRange = useMemo(() => {
@@ -160,7 +163,7 @@ export default function RemindersDetailPage() {
     };
 
     fetchReminders();
-  }, [dateRange]);
+  }, [dateRange, refreshTrigger]);
 
   // Calendar helpers
   const monthStart = startOfMonth(currentMonth);
@@ -291,32 +294,7 @@ export default function RemindersDetailPage() {
   };
 
   const refreshReminders = () => {
-    const fetchReminders = async () => {
-      try {
-        const { data: session } = await supabase.auth.getSession();
-        if (!session.session) return;
-
-        const { data } = await supabase
-          .from("reminders")
-          .select("*")
-          .eq("user_id", session.session.user.id)
-          .gte("reminder_time", format(dateRange.start, "yyyy-MM-dd"))
-          .lte("reminder_time", format(dateRange.end, "yyyy-MM-dd"))
-          .order("reminder_time", { ascending: true });
-
-        if (data) {
-          setReminders(
-            data.map((r) => ({
-              ...r,
-              category: r.icon || "task",
-            }))
-          );
-        }
-      } catch (error) {
-        console.error("Error fetching reminders:", error);
-      }
-    };
-    fetchReminders();
+    setRefreshTrigger(prev => prev + 1);
   };
 
   // Get category dots for a day
@@ -712,72 +690,44 @@ export default function RemindersDetailPage() {
             </div>
 
             {/* View Mode Toggle */}
-            <div className="px-4 mb-4">
-              <div
-                className="flex rounded-full p-1 relative"
-                style={{
-                  background: COLORS.surface.glass,
-                  border: `1px solid ${COLORS.surface.border}`,
-                }}
-              >
-                <motion.div
-                  className="absolute top-1 bottom-1 rounded-full"
-                  style={{
-                    width: "calc(33.333% - 4px)",
-                    left: viewMode === "calendar" ? "4px" : "calc(33.333% + 2px)",
-                    background: COLORS.accent.tealGlow,
-                    border: `1px solid ${COLORS.accent.tealBorder}`,
-                    boxShadow: `0 0 14px ${COLORS.accent.tealGlow}`,
-                  }}
-                  transition={{ type: "spring", stiffness: 400, damping: 30 }}
-                />
-                
+            <div className="px-4 mb-4 flex justify-between items-center">
+              {viewMode === "list" && (
                 <button
                   onClick={() => {
                     triggerHaptic();
                     setViewMode("calendar");
                   }}
-                  className="flex-1 py-2.5 rounded-full text-sm font-medium transition-colors relative z-10 flex items-center justify-center gap-2"
+                  className="px-4 py-2.5 rounded-full text-sm font-medium transition-all flex items-center gap-2"
                   style={{
-                    color: viewMode === "calendar" ? COLORS.text.primary : COLORS.text.muted,
+                    background: COLORS.surface.glass,
+                    border: `1px solid ${COLORS.surface.border}`,
+                    color: COLORS.text.secondary,
                   }}
                 >
                   <CalendarIcon className="w-4 h-4" />
                   Calendar
                 </button>
-                
-                <button
-                  onClick={() => {
-                    triggerHaptic();
-                    setViewMode("list");
-                  }}
-                  className="flex-1 py-2.5 rounded-full text-sm font-medium transition-colors relative z-10 flex items-center justify-center gap-2"
-                  style={{
-                    color: viewMode === "list" ? COLORS.text.primary : COLORS.text.muted,
-                  }}
-                >
-                  <List className="w-4 h-4" />
-                  List
-                </button>
-                
-                <button
-                  onClick={() => {
-                    triggerHaptic();
-                    setCustomRangeOpen(true);
-                  }}
-                  className="flex-1 py-2.5 rounded-full text-sm font-medium transition-colors relative z-10 flex items-center justify-center gap-2"
-                  style={{
-                    color: COLORS.text.muted,
-                  }}
-                >
-                  Custom
-                  <ChevronRight className="w-4 h-4" />
-                </button>
-              </div>
+              )}
+              
+              <button
+                onClick={() => {
+                  triggerHaptic();
+                  setViewMode("list");
+                }}
+                className="px-4 py-2.5 rounded-full text-sm font-medium transition-all flex items-center gap-2 ml-auto"
+                style={{
+                  background: viewMode === "list" ? COLORS.accent.tealGlow : COLORS.surface.glass,
+                  border: `1px solid ${viewMode === "list" ? COLORS.accent.tealBorder : COLORS.surface.border}`,
+                  color: viewMode === "list" ? COLORS.accent.teal : COLORS.text.secondary,
+                }}
+              >
+                <List className="w-4 h-4" />
+                List
+              </button>
             </div>
 
             {/* Range Filter Chips */}
-            <div className="px-4 flex gap-2">
+            <div className="px-4 flex gap-2 justify-center">
               {[
                 { id: "7D", label: "7D" },
                 { id: "30D", label: "30D" },
@@ -955,6 +905,7 @@ function ReminderRow({ reminder, onToggleComplete, onEdit, showDate }: ReminderR
       style={{
         background: COLORS.surface.glass,
         opacity: reminder.completed ? 0.6 : 1,
+        borderLeft: `3px solid ${categoryColor}`,
       }}
     >
       {/* Status Circle */}
@@ -979,6 +930,8 @@ function ReminderRow({ reminder, onToggleComplete, onEdit, showDate }: ReminderR
             className="w-6 h-6"
             style={{ 
               color: isOverdue ? COLORS.accent.coral : isNear ? COLORS.accent.amber : categoryColor,
+              fill: categoryColor,
+              fillOpacity: 0.2,
             }}
           />
         )}
