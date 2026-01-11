@@ -276,7 +276,7 @@ export default function WelcomePage() {
           >
             {/* Primary Sign In Button */}
             <motion.button
-              onClick={() => navigate("/settings")}
+              onClick={() => navigate("/auth")}
               whileHover={{ scale: 1.02, borderColor: "rgba(34,211,238,0.35)" }}
               whileTap={{ scale: 0.98 }}
               transition={{ duration: 0.08 }}

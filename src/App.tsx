@@ -8,6 +8,7 @@ import { Capacitor } from "@capacitor/core";
 import { App as CapacitorApp } from "@capacitor/app";
 import { supabase } from "@/integrations/supabase/client";
 import WelcomePage from "./pages/WelcomePage";
+import AuthPage from "./pages/AuthPage";
 import OnboardingPage from "./pages/OnboardingPage";
 import HomePage from "./pages/HomePage";
 import FitnessPage from "./pages/FitnessPage";
@@ -111,6 +112,7 @@ const App = () => {
         <BrowserRouter>
           <Routes>
             <Route path="/welcome" element={<WelcomePage />} />
+            <Route path="/auth" element={<AuthPage />} />
             <Route path="/onboarding" element={<OnboardingPage />} />
             <Route path="/reset-password" element={<ResetPasswordPage />} />
             <Route path="/" element={<ProtectedRoute><HomePage /></ProtectedRoute>} />
