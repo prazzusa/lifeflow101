@@ -1,7 +1,8 @@
-import { motion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
+import { useState } from "react";
 import { 
   ChevronLeft, ChevronRight, HelpCircle, MessageCircle, 
-  Bug, Lightbulb, BookOpen, Heart
+  Bug, Lightbulb, BookOpen, Heart, Mail, Send
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { MobileLayout, MobileContent } from "@/components/ui/mobile-layout";
@@ -11,6 +12,11 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
+import { ContactSupportScreen } from "./ContactSupportScreen";
+import { ReportBugScreen } from "./ReportBugScreen";
+import { FeatureRequestScreen } from "./FeatureRequestScreen";
+import { Capacitor } from "@capacitor/core";
+import { Haptics, ImpactStyle } from "@capacitor/haptics";
 
 const faqs = [
   {
@@ -35,27 +41,44 @@ const faqs = [
   },
 ];
 
-const supportOptions = [
-  {
-    icon: MessageCircle,
-    label: "Contact Support",
-    description: "Get help from our team",
-  },
-  {
-    icon: Bug,
-    label: "Report a Bug",
-    description: "Help us improve the app",
-  },
-  {
-    icon: Lightbulb,
-    label: "Feature Requests",
-    description: "Suggest new features",
-  },
-];
+type Screen = "main" | "contact" | "bug" | "feature";
+
+const triggerHaptic = async () => {
+  if (Capacitor.isNativePlatform()) {
+    try {
+      await Haptics.impact({ style: ImpactStyle.Light });
+    } catch {
+      // ignore
+    }
+  }
+};
 
 export default function HelpScreen() {
   const navigate = useNavigate();
+  const [currentScreen, setCurrentScreen] = useState<Screen>("main");
 
+  const handleCardClick = async (screen: Screen) => {
+    await triggerHaptic();
+    setCurrentScreen(screen);
+  };
+
+  const handleBack = async () => {
+    await triggerHaptic();
+    setCurrentScreen("main");
+  };
+
+  // Sub-screens
+  if (currentScreen === "contact") {
+    return <ContactSupportScreen onBack={handleBack} />;
+  }
+  if (currentScreen === "bug") {
+    return <ReportBugScreen onBack={handleBack} />;
+  }
+  if (currentScreen === "feature") {
+    return <FeatureRequestScreen onBack={handleBack} />;
+  }
+
+  // Main screen
   return (
     <MobileLayout>
       <motion.header
@@ -122,35 +145,165 @@ export default function HelpScreen() {
           </div>
         </motion.div>
 
-        {/* Support options */}
+        {/* Get in Touch Section */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.15 }}
-          className="space-y-3"
+          className="space-y-4"
         >
-          <h3 className="text-sm font-medium text-[#B8B3D6] px-1">Get in Touch</h3>
-          <div className="rounded-2xl bg-[rgba(255,255,255,0.06)] border border-[rgba(255,255,255,0.08)] overflow-hidden">
-            {supportOptions.map((option, index) => {
-              const Icon = option.icon;
-              return (
-                <button
-                  key={option.label}
-                  className={`w-full flex items-center gap-4 p-4 hover:bg-[rgba(255,255,255,0.02)] transition-colors ${
-                    index < supportOptions.length - 1 ? "border-b border-[rgba(255,255,255,0.08)]" : ""
-                  }`}
-                >
-                  <div className="w-10 h-10 rounded-xl bg-[rgba(109,93,246,0.2)] flex items-center justify-center">
-                    <Icon className="w-5 h-5 text-[#6D5DF6]" />
-                  </div>
-                  <div className="flex-1 text-left">
-                    <p className="text-sm font-medium text-foreground">{option.label}</p>
-                    <p className="text-xs text-[#8B87A6]">{option.description}</p>
-                  </div>
-                  <ChevronRight className="w-4 h-4 text-[#8B87A6]" />
-                </button>
-              );
-            })}
+          <div className="px-1">
+            <h3 className="text-lg font-semibold text-foreground mb-1">Get in Touch</h3>
+            <p className="text-xs text-[#8B87A6]">We're here to help.</p>
+          </div>
+
+          <div className="space-y-3">
+            {/* Contact Support Card */}
+            <motion.button
+              whileTap={{ scale: 0.99 }}
+              onClick={() => handleCardClick("contact")}
+              className="w-full text-left p-4 rounded-2xl flex items-center gap-4 transition-all group"
+              style={{
+                background: "rgba(255,255,255,0.06)",
+                border: "1px solid rgba(255,255,255,0.10)",
+                minHeight: "90px",
+              }}
+              onMouseEnter={(e) => {
+                if (!Capacitor.isNativePlatform()) {
+                  e.currentTarget.style.borderColor = "rgba(255,255,255,0.14)";
+                  e.currentTarget.style.boxShadow = "0 4px 12px rgba(0,0,0,0.15)";
+                }
+              }}
+              onMouseLeave={(e) => {
+                if (!Capacitor.isNativePlatform()) {
+                  e.currentTarget.style.borderColor = "rgba(255,255,255,0.10)";
+                  e.currentTarget.style.boxShadow = "none";
+                }
+              }}
+            >
+              <div 
+                className="w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0"
+                style={{
+                  background: "rgba(96,165,250,0.15)",
+                }}
+              >
+                <MessageCircle className="w-6 h-6" style={{ color: "#60A5FA" }} />
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-semibold text-foreground mb-0.5">Contact Support</p>
+                <p className="text-xs text-[#8B87A6]">Get help from our team</p>
+              </div>
+              <div 
+                className="px-4 py-2 rounded-full flex items-center gap-2 flex-shrink-0"
+                style={{
+                  background: "linear-gradient(135deg, rgba(96,165,250,0.2), rgba(96,165,250,0.15))",
+                  border: "1px solid rgba(96,165,250,0.3)",
+                  boxShadow: "0 0 12px rgba(96,165,250,0.2)",
+                }}
+              >
+                <Send className="w-3.5 h-3.5 text-[#60A5FA]" />
+                <span className="text-xs font-medium text-foreground whitespace-nowrap">Send Message</span>
+                <ChevronRight className="w-3.5 h-3.5 text-foreground" />
+              </div>
+            </motion.button>
+
+            {/* Report a Bug Card */}
+            <motion.button
+              whileTap={{ scale: 0.99 }}
+              onClick={() => handleCardClick("bug")}
+              className="w-full text-left p-4 rounded-2xl flex items-center gap-4 transition-all group"
+              style={{
+                background: "rgba(255,255,255,0.06)",
+                border: "1px solid rgba(255,255,255,0.10)",
+                minHeight: "90px",
+              }}
+              onMouseEnter={(e) => {
+                if (!Capacitor.isNativePlatform()) {
+                  e.currentTarget.style.borderColor = "rgba(255,255,255,0.14)";
+                  e.currentTarget.style.boxShadow = "0 4px 12px rgba(0,0,0,0.15)";
+                }
+              }}
+              onMouseLeave={(e) => {
+                if (!Capacitor.isNativePlatform()) {
+                  e.currentTarget.style.borderColor = "rgba(255,255,255,0.10)";
+                  e.currentTarget.style.boxShadow = "none";
+                }
+              }}
+            >
+              <div 
+                className="w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0"
+                style={{
+                  background: "rgba(251,191,36,0.15)",
+                }}
+              >
+                <Bug className="w-6 h-6" style={{ color: "#FBBF24" }} />
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-semibold text-foreground mb-0.5">Report a Bug</p>
+                <p className="text-xs text-[#8B87A6]">Help us improve the app</p>
+              </div>
+              <div 
+                className="px-4 py-2 rounded-full flex items-center gap-2 flex-shrink-0"
+                style={{
+                  background: "linear-gradient(135deg, rgba(251,191,36,0.2), rgba(251,191,36,0.15))",
+                  border: "1px solid rgba(251,191,36,0.3)",
+                  boxShadow: "0 0 12px rgba(251,191,36,0.2)",
+                }}
+              >
+                <Bug className="w-3.5 h-3.5" style={{ color: "#FBBF24" }} />
+                <span className="text-xs font-medium text-foreground">Report Bug</span>
+                <ChevronRight className="w-3.5 h-3.5 text-foreground" />
+              </div>
+            </motion.button>
+
+            {/* Feature Requests Card */}
+            <motion.button
+              whileTap={{ scale: 0.99 }}
+              onClick={() => handleCardClick("feature")}
+              className="w-full text-left p-4 rounded-2xl flex items-center gap-4 transition-all group"
+              style={{
+                background: "rgba(255,255,255,0.06)",
+                border: "1px solid rgba(255,255,255,0.10)",
+                minHeight: "90px",
+              }}
+              onMouseEnter={(e) => {
+                if (!Capacitor.isNativePlatform()) {
+                  e.currentTarget.style.borderColor = "rgba(255,255,255,0.14)";
+                  e.currentTarget.style.boxShadow = "0 4px 12px rgba(0,0,0,0.15)";
+                }
+              }}
+              onMouseLeave={(e) => {
+                if (!Capacitor.isNativePlatform()) {
+                  e.currentTarget.style.borderColor = "rgba(255,255,255,0.10)";
+                  e.currentTarget.style.boxShadow = "none";
+                }
+              }}
+            >
+              <div 
+                className="w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0"
+                style={{
+                  background: "rgba(167,139,250,0.15)",
+                }}
+              >
+                <Lightbulb className="w-6 h-6" style={{ color: "#A78BFA" }} />
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-semibold text-foreground mb-0.5">Feature Requests</p>
+                <p className="text-xs text-[#8B87A6]">Suggest new features</p>
+              </div>
+              <div 
+                className="px-4 py-2 rounded-full flex items-center gap-2 flex-shrink-0"
+                style={{
+                  background: "linear-gradient(135deg, rgba(167,139,250,0.2), rgba(167,139,250,0.15))",
+                  border: "1px solid rgba(167,139,250,0.3)",
+                  boxShadow: "0 0 12px rgba(167,139,250,0.2)",
+                }}
+              >
+                <Lightbulb className="w-3.5 h-3.5" style={{ color: "#A78BFA" }} />
+                <span className="text-xs font-medium text-foreground">Send Feedback</span>
+                <ChevronRight className="w-3.5 h-3.5 text-foreground" />
+              </div>
+            </motion.button>
           </div>
         </motion.div>
 
