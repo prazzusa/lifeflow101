@@ -5,7 +5,7 @@ import {
   RefreshCw, Heart, Leaf, Brain, Zap, Apple, Footprints,
   Quote, Target, TrendingUp, Calendar, BookOpen, CheckCircle2,
   Rocket, Moon, Sun, Coffee, Dumbbell, Droplets, Wind,
-  Timer, Utensils, BedDouble, Smile, Shield, Battery
+  Timer, Utensils, BedDouble, Smile, Shield, Battery, AlertCircle
 } from "lucide-react";
 import { MobileLayout, MobileHeader, MobileContent } from "@/components/ui/mobile-layout";
 import { BottomNav } from "@/components/BottomNav";
@@ -140,6 +140,7 @@ export default function DiscoverPage() {
   const [loadingRecipe, setLoadingRecipe] = useState(true);
   const [loadingTips, setLoadingTips] = useState(false);
   const [refreshingRecipe, setRefreshingRecipe] = useState(false);
+  const [recipeError, setRecipeError] = useState(false);
   const [displayedTips, setDisplayedTips] = useState<PreloadedTip[]>([]);
   const { profile } = useUserProfile();
 
@@ -195,9 +196,14 @@ export default function DiscoverPage() {
   const loadRecipe = async (isRefresh = false) => {
     if (isRefresh) setRefreshingRecipe(true);
     else setLoadingRecipe(true);
+    setRecipeError(false);
     
     const data = await fetchContent('recipe');
-    if (data) setRecipe(data);
+    if (data) {
+      setRecipe(data);
+    } else {
+      setRecipeError(true);
+    }
     
     setLoadingRecipe(false);
     setRefreshingRecipe(false);
@@ -435,6 +441,31 @@ export default function DiscoverPage() {
                   <Skeleton className="h-8 w-20" />
                 </div>
                 <Skeleton className="h-20 w-full" />
+              </motion.div>
+            ) : recipeError ? (
+              <motion.div
+                key="error"
+                initial={{ opacity: 0, scale: 0.95 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.95 }}
+                className="glass-card rounded-2xl p-6 flex flex-col items-center justify-center text-center"
+              >
+                <div className="w-14 h-14 rounded-full bg-destructive/10 flex items-center justify-center mb-4">
+                  <AlertCircle className="w-7 h-7 text-destructive" />
+                </div>
+                <h4 className="text-foreground font-semibold mb-2">Couldn't load recipe</h4>
+                <p className="text-muted-foreground text-sm mb-4">
+                  Something went wrong. Please try again.
+                </p>
+                <motion.button
+                  whileTap={{ scale: 0.95 }}
+                  onClick={() => loadRecipe(true)}
+                  disabled={refreshingRecipe}
+                  className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-primary-foreground font-medium text-sm hover:bg-primary/90 transition-colors disabled:opacity-50"
+                >
+                  <RefreshCw className={`w-4 h-4 ${refreshingRecipe ? 'animate-spin' : ''}`} />
+                  {refreshingRecipe ? 'Retrying...' : 'Try Again'}
+                </motion.button>
               </motion.div>
             ) : recipe ? (
               <motion.div
