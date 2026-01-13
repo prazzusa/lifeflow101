@@ -533,15 +533,23 @@ export default function OnboardingPage() {
     }
   };
 
-  const handleAuthComplete = async (userId: string) => {
+  const handleAuthComplete = async (userId: string, isSignIn: boolean = false) => {
     setIsLoading(true);
     try {
-      await saveProfileToDatabase(userId);
-      localStorage.setItem("lifeflow_preferences", JSON.stringify(state));
-      localStorage.setItem("lifeflow_onboarded", "true");
-      clearProgress(); // Clear saved progress on completion
-      toast.success("Welcome to LifeFlow!");
-      navigate("/");
+      if (isSignIn) {
+        // For sign-in, skip onboarding and go directly to home
+        localStorage.setItem("lifeflow_onboarded", "true");
+        toast.success("Welcome back to LifeFlow!");
+        navigate("/");
+      } else {
+        // For sign-up, complete onboarding profile and continue flow
+        await saveProfileToDatabase(userId);
+        localStorage.setItem("lifeflow_preferences", JSON.stringify(state));
+        localStorage.setItem("lifeflow_onboarded", "true");
+        clearProgress();
+        toast.success("Welcome to LifeFlow!");
+        navigate("/");
+      }
     } catch (error) {
       toast.error("Failed to save profile. Please try again.");
     } finally {
@@ -593,6 +601,7 @@ export default function OnboardingPage() {
             onAuthComplete={handleAuthComplete} 
             isLoading={isLoading}
             onBack={handleBack}
+            initialMode={searchParams.get("mode") === "signin" ? "signin" : "signup"}
           />
         );
       default:
@@ -785,13 +794,15 @@ export default function OnboardingPage() {
 function AccountCreationStep({ 
   onAuthComplete, 
   isLoading,
-  onBack
+  onBack,
+  initialMode = "signup"
 }: { 
-  onAuthComplete: (userId: string) => void;
+  onAuthComplete: (userId: string, isSignIn: boolean) => void;
   isLoading: boolean;
   onBack: () => void;
+  initialMode?: "signup" | "signin";
 }) {
-  const [mode, setMode] = useState<"signup" | "signin">("signup");
+  const [mode, setMode] = useState<"signup" | "signin">(initialMode);
   const [email, setEmail] = useState("");
   const [fullName, setFullName] = useState("");
   const [password, setPassword] = useState("");
@@ -868,6 +879,7 @@ function AccountCreationStep({
         options: { redirectTo },
       });
       if (error) throw error;
+      // Note: For Google OAuth, we'll check auth state in the main component
     } catch (error: any) {
       toast.error(error.message || "Failed to sign in with Google");
       setIsSubmitting(false);
@@ -918,7 +930,7 @@ function AccountCreationStep({
       });
       if (error) throw error;
       if (data.user) {
-        onAuthComplete(data.user.id);
+        onAuthComplete(data.user.id, true);
       }
     } catch (error: any) {
       const msg = (error?.message || "Authentication failed").toLowerCase();

@@ -269,31 +269,6 @@ export function NewUserWelcomeScreen() {
               );
             })}
           </motion.div>
-
-          {/* Help Section */}
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 1.2 }}
-            className="flex items-center justify-between"
-          >
-            <span className="text-sm text-white/60">
-              Need help getting around?
-            </span>
-            <motion.button
-              onClick={handleTakeTour}
-              whileHover={{ scale: 1.05 }}
-              whileTap={{ scale: 0.95 }}
-              className="px-4 py-2 rounded-full text-white text-sm font-medium flex items-center gap-2 shadow-lg"
-              style={{
-                background: "linear-gradient(135deg, hsl(263, 70%, 50%), hsl(280, 70%, 55%))",
-                boxShadow: "0 4px 16px rgba(139, 92, 246, 0.3)",
-              }}
-            >
-              Take a Tour
-              <ArrowRight className="w-4 h-4" />
-            </motion.button>
-          </motion.div>
         </MobileContent>
 
         <BottomNav />
