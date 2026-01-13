@@ -351,11 +351,30 @@ export default function OnboardingPage() {
     checkAuth();
 
     // Listen for auth state changes
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
       if (event === "SIGNED_IN" && session?.user) {
         const hasOnboarded = localStorage.getItem("lifeflow_onboarded") === "true";
+        
         if (hasOnboarded) {
           navigate("/");
+        } else {
+          // Check if user has a profile in the database
+          try {
+            const { data: profile } = await supabase
+              .from("profiles")
+              .select("*")
+              .eq("user_id", session.user.id)
+              .single();
+            
+            if (profile) {
+              // User has a profile, they've completed onboarding before
+              localStorage.setItem("lifeflow_onboarded", "true");
+              navigate("/");
+            }
+          } catch (error) {
+            // Profile doesn't exist, user needs to complete onboarding
+            // Stay on the onboarding page
+          }
         }
       }
     });
