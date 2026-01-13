@@ -99,14 +99,10 @@ export function ReportBugScreen({ onBack }: { onBack: () => void }) {
         created_at: new Date().toISOString(),
       };
 
-      try {
-        const { error } = await supabase.from("bug_reports").insert(bugData);
-        if (error) throw error;
-      } catch (dbError) {
-        const bugs = JSON.parse(localStorage.getItem("lifeflow_bug_reports") || "[]");
-        bugs.push({ ...bugData, id: Date.now().toString() });
-        localStorage.setItem("lifeflow_bug_reports", JSON.stringify(bugs));
-      }
+      // Save to localStorage
+      const bugs = JSON.parse(localStorage.getItem("lifeflow_bug_reports") || "[]");
+      bugs.push({ ...bugData, id: Date.now().toString() });
+      localStorage.setItem("lifeflow_bug_reports", JSON.stringify(bugs));
 
       toast.success("Bug submitted. Thank you!");
       setTimeout(() => onBack(), 900);

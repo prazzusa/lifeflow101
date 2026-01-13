@@ -28,6 +28,8 @@ import MorePage from "./pages/MorePage";
 import ProfileScreen from "./pages/more/ProfileScreen";
 import NotificationsScreen from "./pages/more/NotificationsScreen";
 import PrivacyScreen from "./pages/more/PrivacyScreen";
+import PrivacyPolicyPage from "./pages/more/PrivacyPolicyPage";
+import TermsOfServicePage from "./pages/more/TermsOfServicePage";
 import SettingsScreen from "./pages/more/SettingsScreen";
 import HelpScreen from "./pages/more/HelpScreen";
 import RateScreen from "./pages/more/RateScreen";
@@ -133,6 +135,8 @@ const App = () => {
             <Route path="/more/profile" element={<ProfileScreen />} />
             <Route path="/more/notifications" element={<NotificationsScreen />} />
             <Route path="/more/privacy" element={<PrivacyScreen />} />
+            <Route path="/more/privacy-policy" element={<PrivacyPolicyPage />} />
+            <Route path="/more/terms-of-service" element={<TermsOfServicePage />} />
             <Route path="/more/settings" element={<SettingsScreen />} />
             <Route path="/more/help" element={<HelpScreen />} />
             <Route path="/more/rate" element={<RateScreen />} />

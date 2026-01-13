@@ -94,17 +94,10 @@ export function ContactSupportScreen({ onBack }: { onBack: () => void }) {
         created_at: new Date().toISOString(),
       };
 
-      // Try to insert into database, fallback to localStorage
-      try {
-        const { error } = await supabase.from("support_tickets").insert(ticketData);
-        if (error) throw error;
-      } catch (dbError) {
-        // Fallback to localStorage if table doesn't exist
-        const tickets = JSON.parse(localStorage.getItem("lifeflow_support_tickets") || "[]");
-        tickets.push({ ...ticketData, id: Date.now().toString() });
-        localStorage.setItem("lifeflow_support_tickets", JSON.stringify(tickets));
-        console.log("Saved to localStorage (table may not exist yet)");
-      }
+      // Save to localStorage
+      const tickets = JSON.parse(localStorage.getItem("lifeflow_support_tickets") || "[]");
+      tickets.push({ ...ticketData, id: Date.now().toString() });
+      localStorage.setItem("lifeflow_support_tickets", JSON.stringify(tickets));
 
       toast.success("Message sent. We'll reply soon.");
       

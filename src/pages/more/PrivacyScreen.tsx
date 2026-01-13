@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
 import { 
-  ChevronLeft, Shield, Download, Trash2, ExternalLink, 
+  ChevronLeft, Shield, Download, Trash2, 
   Database, Eye, Lock, FileText, Heart
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
@@ -251,15 +251,21 @@ export default function PrivacyScreen() {
         >
           <h3 className="text-sm font-medium text-[#B8B3D6] px-1">Legal</h3>
           <div className="rounded-2xl bg-[rgba(255,255,255,0.06)] border border-[rgba(255,255,255,0.08)] overflow-hidden">
-            <button className="w-full flex items-center gap-4 p-4 border-b border-[rgba(255,255,255,0.08)] hover:bg-[rgba(255,255,255,0.02)] transition-colors">
+            <button 
+              onClick={() => navigate("/more/privacy-policy")}
+              className="w-full flex items-center gap-4 p-4 border-b border-[rgba(255,255,255,0.08)] hover:bg-[rgba(255,255,255,0.02)] transition-colors"
+            >
               <FileText className="w-5 h-5 text-[#8B87A6]" />
               <span className="flex-1 text-left text-sm text-foreground">Privacy Policy</span>
-              <ExternalLink className="w-4 h-4 text-[#8B87A6]" />
+              <ChevronLeft className="w-4 h-4 text-[#8B87A6] rotate-180" />
             </button>
-            <button className="w-full flex items-center gap-4 p-4 hover:bg-[rgba(255,255,255,0.02)] transition-colors">
+            <button 
+              onClick={() => navigate("/more/terms-of-service")}
+              className="w-full flex items-center gap-4 p-4 hover:bg-[rgba(255,255,255,0.02)] transition-colors"
+            >
               <FileText className="w-5 h-5 text-[#8B87A6]" />
               <span className="flex-1 text-left text-sm text-foreground">Terms of Service</span>
-              <ExternalLink className="w-4 h-4 text-[#8B87A6]" />
+              <ChevronLeft className="w-4 h-4 text-[#8B87A6] rotate-180" />
             </button>
           </div>
         </motion.div>

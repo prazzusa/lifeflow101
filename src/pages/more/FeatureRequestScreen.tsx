@@ -76,14 +76,10 @@ export function FeatureRequestScreen({ onBack }: { onBack: () => void }) {
         created_at: new Date().toISOString(),
       };
 
-      try {
-        const { error } = await supabase.from("feature_requests").insert(featureData);
-        if (error) throw error;
-      } catch (dbError) {
-        const requests = JSON.parse(localStorage.getItem("lifeflow_feature_requests") || "[]");
-        requests.push({ ...featureData, id: Date.now().toString() });
-        localStorage.setItem("lifeflow_feature_requests", JSON.stringify(requests));
-      }
+      // Save to localStorage
+      const requests = JSON.parse(localStorage.getItem("lifeflow_feature_requests") || "[]");
+      requests.push({ ...featureData, id: Date.now().toString() });
+      localStorage.setItem("lifeflow_feature_requests", JSON.stringify(requests));
 
       toast.success("Request sent. We read every suggestion.");
       setTimeout(() => onBack(), 900);
