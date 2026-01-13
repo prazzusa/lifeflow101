@@ -159,13 +159,41 @@ function AnimatedCounter({ value, suffix = "" }: { value: number; suffix?: strin
   );
 }
 
+// Demo data for tiles when no real data exists
+const demoData = {
+  workout: {
+    workouts: 8,
+    calories: 1850,
+    trend: 24,
+    chartData: [
+      { week: "W1", count: 2 },
+      { week: "W2", count: 3 },
+      { week: "W3", count: 4 },
+      { week: "W4", count: 5 },
+    ],
+  },
+  nutrition: {
+    avgCalories: 2050,
+    daysOnGoal: 5,
+    chartData: [{ calories: 1800 }, { calories: 2100 }, { calories: 1950 }, { calories: 2200 }, { calories: 1900 }],
+  },
+  habits: {
+    completed: 12,
+    total: 18,
+    rate: 68,
+  },
+  reminders: {
+    completed: 24,
+    pending: 3,
+    rate: 89,
+  },
+};
+
 // Workout Insight Tile
 function WorkoutTile({ timeFilter, onTap }: { timeFilter: string; onTap: () => void }) {
-  const [data, setData] = useState<{ workouts: number; calories: number; trend: number; chartData: any[] }>({
-    workouts: 0,
-    calories: 0,
-    trend: 0,
-    chartData: [],
+  const [data, setData] = useState<{ workouts: number; calories: number; trend: number; chartData: any[]; isDemo: boolean }>({
+    ...demoData.workout,
+    isDemo: true,
   });
   const config = categoryConfig.workout;
   const { start, end } = getDateRange(timeFilter);
@@ -173,7 +201,10 @@ function WorkoutTile({ timeFilter, onTap }: { timeFilter: string; onTap: () => v
   useEffect(() => {
     const fetchData = async () => {
       const { data: session } = await supabase.auth.getSession();
-      if (!session.session) return;
+      if (!session.session) {
+        setData({ ...demoData.workout, isDemo: true });
+        return;
+      }
 
       const { data: workouts } = await supabase
         .from("workouts")
@@ -182,7 +213,7 @@ function WorkoutTile({ timeFilter, onTap }: { timeFilter: string; onTap: () => v
         .gte("workout_date", format(start, "yyyy-MM-dd"))
         .lte("workout_date", format(end, "yyyy-MM-dd"));
 
-      if (workouts) {
+      if (workouts && workouts.length > 0) {
         const totalCalories = workouts.reduce((sum, w) => sum + (w.calories || 0), 0);
 
         // Group by week for chart
@@ -200,17 +231,12 @@ function WorkoutTile({ timeFilter, onTap }: { timeFilter: string; onTap: () => v
         setData({
           workouts: workouts.length,
           calories: totalCalories,
-          trend: 37, // Mock trend
-          chartData:
-            chartData.length > 0
-              ? chartData
-              : [
-                  { week: "W1", count: 2 },
-                  { week: "W2", count: 3 },
-                  { week: "W3", count: 4 },
-                  { week: "W4", count: 5 },
-                ],
+          trend: workouts.length > 3 ? Math.round((workouts.length / 3) * 10) : 15,
+          chartData: chartData.length > 0 ? chartData : demoData.workout.chartData,
+          isDemo: false,
         });
+      } else {
+        setData({ ...demoData.workout, isDemo: true });
       }
     };
     fetchData();
@@ -245,6 +271,7 @@ function WorkoutTile({ timeFilter, onTap }: { timeFilter: string; onTap: () => v
             <AnimatedCounter value={data.workouts} />
           </span>{" "}
           workouts
+          {data.isDemo && <span className="ml-1 text-[8px] text-white/40">(demo)</span>}
         </p>
 
         <div className="flex items-center gap-1 mb-2">
@@ -273,10 +300,9 @@ function WorkoutTile({ timeFilter, onTap }: { timeFilter: string; onTap: () => v
 
 // Nutrition Insight Tile
 function NutritionTile({ timeFilter, onTap }: { timeFilter: string; onTap: () => void }) {
-  const [data, setData] = useState<{ avgCalories: number; daysOnGoal: number; chartData: any[] }>({
-    avgCalories: 0,
-    daysOnGoal: 0,
-    chartData: [],
+  const [data, setData] = useState<{ avgCalories: number; daysOnGoal: number; chartData: any[]; isDemo: boolean }>({
+    ...demoData.nutrition,
+    isDemo: true,
   });
   const config = categoryConfig.nutrition;
   const { start, end } = getDateRange(timeFilter);
@@ -284,7 +310,10 @@ function NutritionTile({ timeFilter, onTap }: { timeFilter: string; onTap: () =>
   useEffect(() => {
     const fetchData = async () => {
       const { data: session } = await supabase.auth.getSession();
-      if (!session.session) return;
+      if (!session.session) {
+        setData({ ...demoData.nutrition, isDemo: true });
+        return;
+      }
 
       const { data: logs } = await supabase
         .from("food_logs")
@@ -293,7 +322,7 @@ function NutritionTile({ timeFilter, onTap }: { timeFilter: string; onTap: () =>
         .gte("log_date", format(start, "yyyy-MM-dd"))
         .lte("log_date", format(end, "yyyy-MM-dd"));
 
-      if (logs) {
+      if (logs && logs.length > 0) {
         const dailyCalories: Record<string, number> = {};
         logs.forEach((log) => {
           dailyCalories[log.log_date] = (dailyCalories[log.log_date] || 0) + log.total_calories;
@@ -312,11 +341,11 @@ function NutritionTile({ timeFilter, onTap }: { timeFilter: string; onTap: () =>
         setData({
           avgCalories: Math.round(totalCalories / days),
           daysOnGoal,
-          chartData:
-            chartData.length > 0
-              ? chartData
-              : [{ calories: 1800 }, { calories: 2100 }, { calories: 1950 }, { calories: 2200 }, { calories: 1900 }],
+          chartData: chartData.length > 0 ? chartData : demoData.nutrition.chartData,
+          isDemo: false,
         });
+      } else {
+        setData({ ...demoData.nutrition, isDemo: true });
       }
     };
     fetchData();
@@ -351,6 +380,7 @@ function NutritionTile({ timeFilter, onTap }: { timeFilter: string; onTap: () =>
             <AnimatedCounter value={data.avgCalories} />
           </span>{" "}
           cal/day
+          {data.isDemo && <span className="ml-1 text-[8px] text-white/40">(demo)</span>}
         </p>
 
         <div className="h-16 -mx-1 mt-2">
@@ -371,10 +401,9 @@ function NutritionTile({ timeFilter, onTap }: { timeFilter: string; onTap: () =>
 
 // Habits Insight Tile
 function HabitsTile({ timeFilter, onTap }: { timeFilter: string; onTap: () => void }) {
-  const [data, setData] = useState<{ completed: number; total: number; rate: number }>({
-    completed: 0,
-    total: 0,
-    rate: 0,
+  const [data, setData] = useState<{ completed: number; total: number; rate: number; isDemo: boolean }>({
+    ...demoData.habits,
+    isDemo: true,
   });
   const config = categoryConfig.habits;
   const { start, end } = getDateRange(timeFilter);
@@ -382,7 +411,10 @@ function HabitsTile({ timeFilter, onTap }: { timeFilter: string; onTap: () => vo
   useEffect(() => {
     const fetchData = async () => {
       const { data: session } = await supabase.auth.getSession();
-      if (!session.session) return;
+      if (!session.session) {
+        setData({ ...demoData.habits, isDemo: true });
+        return;
+      }
 
       const { data: habits } = await supabase
         .from("habits")
@@ -391,13 +423,16 @@ function HabitsTile({ timeFilter, onTap }: { timeFilter: string; onTap: () => vo
         .gte("created_at", format(start, "yyyy-MM-dd"))
         .lte("created_at", format(end, "yyyy-MM-dd"));
 
-      if (habits) {
+      if (habits && habits.length > 0) {
         const completed = habits.filter((h) => h.completed).length;
         setData({
           completed,
           total: habits.length,
-          rate: habits.length > 0 ? Math.round((completed / habits.length) * 100) : 68, // Default mock
+          rate: habits.length > 0 ? Math.round((completed / habits.length) * 100) : 0,
+          isDemo: false,
         });
+      } else {
+        setData({ ...demoData.habits, isDemo: true });
       }
     };
     fetchData();
@@ -428,16 +463,17 @@ function HabitsTile({ timeFilter, onTap }: { timeFilter: string; onTap: () => vo
 
         <div className="flex items-baseline gap-1">
           <span className="text-2xl font-bold text-white">
-            <AnimatedCounter value={data.rate || 68} suffix="%" />
+            <AnimatedCounter value={data.rate} suffix="%" />
           </span>
           <span className="text-xs text-white/60">completion</span>
+          {data.isDemo && <span className="ml-1 text-[8px] text-white/40">(demo)</span>}
         </div>
 
         <div className="mt-3">
           <div className="h-2 bg-white/10 rounded-full overflow-hidden">
             <motion.div
               initial={{ width: 0 }}
-              animate={{ width: `${data.rate || 68}%` }}
+              animate={{ width: `${data.rate}%` }}
               transition={{ duration: 1, ease: "easeOut" }}
               className="h-full rounded-full"
               style={{ backgroundColor: config.chartColor }}
@@ -446,7 +482,7 @@ function HabitsTile({ timeFilter, onTap }: { timeFilter: string; onTap: () => vo
         </div>
 
         <p className="text-[10px] text-white/50 mt-2">
-          {data.completed || 12} of {data.total || 18} completed
+          {data.completed} of {data.total} completed
         </p>
       </div>
     </motion.div>
@@ -455,10 +491,9 @@ function HabitsTile({ timeFilter, onTap }: { timeFilter: string; onTap: () => vo
 
 // Reminders Insight Tile
 function RemindersTile({ timeFilter, onTap }: { timeFilter: string; onTap: () => void }) {
-  const [data, setData] = useState<{ completed: number; pending: number; rate: number }>({
-    completed: 24,
-    pending: 3,
-    rate: 89,
+  const [data, setData] = useState<{ completed: number; pending: number; rate: number; isDemo: boolean }>({
+    ...demoData.reminders,
+    isDemo: true,
   });
   const config = categoryConfig.reminders;
   const { start, end } = getDateRange(timeFilter);
@@ -466,7 +501,10 @@ function RemindersTile({ timeFilter, onTap }: { timeFilter: string; onTap: () =>
   useEffect(() => {
     const fetchData = async () => {
       const { data: session } = await supabase.auth.getSession();
-      if (!session.session) return;
+      if (!session.session) {
+        setData({ ...demoData.reminders, isDemo: true });
+        return;
+      }
 
       const { data: reminders } = await supabase
         .from("reminders")
@@ -475,14 +513,17 @@ function RemindersTile({ timeFilter, onTap }: { timeFilter: string; onTap: () =>
         .gte("created_at", format(start, "yyyy-MM-dd"))
         .lte("created_at", format(end, "yyyy-MM-dd"));
 
-      if (reminders) {
+      if (reminders && reminders.length > 0) {
         const completed = reminders.filter((r) => r.completed).length;
         const pending = reminders.filter((r) => !r.completed).length;
         setData({
           completed,
           pending,
-          rate: reminders.length > 0 ? Math.round((completed / reminders.length) * 100) : 89,
+          rate: reminders.length > 0 ? Math.round((completed / reminders.length) * 100) : 0,
+          isDemo: false,
         });
+      } else {
+        setData({ ...demoData.reminders, isDemo: true });
       }
     };
     fetchData();
@@ -534,7 +575,7 @@ function RemindersTile({ timeFilter, onTap }: { timeFilter: string; onTap: () =>
           </div>
           <div>
             <p className="text-lg font-bold text-white">{data.completed}</p>
-            <p className="text-[10px] text-white/50">completed</p>
+            <p className="text-[10px] text-white/50">completed{data.isDemo && " (demo)"}</p>
           </div>
         </div>
 
