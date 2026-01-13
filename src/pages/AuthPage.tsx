@@ -27,16 +27,66 @@ export default function AuthPage() {
     const checkAuth = async () => {
       const { data: { session } } = await supabase.auth.getSession();
       if (session?.user) {
+        // First check localStorage
         const hasOnboarded = localStorage.getItem("lifeflow_onboarded") === "true";
-        navigate(hasOnboarded ? "/" : "/onboarding");
+        if (hasOnboarded) {
+          navigate("/");
+          return;
+        }
+        
+        // Check database for existing profile
+        try {
+          const { data: profile } = await supabase
+            .from("profiles")
+            .select("id")
+            .eq("user_id", session.user.id)
+            .single();
+          
+          if (profile) {
+            // User has a profile, they've completed onboarding
+            localStorage.setItem("lifeflow_onboarded", "true");
+            navigate("/");
+            return;
+          }
+        } catch {
+          // No profile found, proceed to onboarding
+        }
+        
+        navigate("/onboarding");
       }
     };
     checkAuth();
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
       if (event === "SIGNED_IN" && session?.user) {
+        // First check localStorage
         const hasOnboarded = localStorage.getItem("lifeflow_onboarded") === "true";
-        navigate(hasOnboarded ? "/" : "/onboarding");
+        if (hasOnboarded) {
+          navigate("/");
+          return;
+        }
+        
+        // Check database for existing profile (defer to avoid deadlock)
+        setTimeout(async () => {
+          try {
+            const { data: profile } = await supabase
+              .from("profiles")
+              .select("id")
+              .eq("user_id", session.user.id)
+              .single();
+            
+            if (profile) {
+              // User has a profile, they've completed onboarding
+              localStorage.setItem("lifeflow_onboarded", "true");
+              navigate("/");
+            } else {
+              navigate("/onboarding");
+            }
+          } catch {
+            // No profile found, proceed to onboarding
+            navigate("/onboarding");
+          }
+        }, 0);
       }
     });
 
