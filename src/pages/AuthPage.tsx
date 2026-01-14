@@ -182,8 +182,8 @@ export default function AuthPage() {
           // Set expiration to 15 minutes from now
           setOtpExpiresAt(new Date(Date.now() + 15 * 60 * 1000));
           setTimeLeft(15 * 60);
-          toast.success("A 6-digit verification code has been sent to your email!", {
-            duration: 6000,
+          toast.success("Check your email for a 6-digit verification code. Look for the code in your confirmation email!", {
+            duration: 8000,
           });
         } else {
           toast.success("Account created successfully!");
