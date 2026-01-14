@@ -22,15 +22,29 @@ export default function AuthPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [errors, setErrors] = useState<{ email?: string; password?: string; confirmPassword?: string }>({});
 
-  // Check if already authenticated
+  // Check if already authenticated and handle email verification callback
   useEffect(() => {
     const checkAuth = async () => {
+      // Check for email confirmation callback (hash contains access_token)
+      const hashParams = new URLSearchParams(window.location.hash.substring(1));
+      const accessToken = hashParams.get("access_token");
+      const type = hashParams.get("type");
+      
+      if (accessToken && type === "signup") {
+        // Email was just confirmed, show success message
+        toast.success("Email verified successfully! Continuing your setup...", {
+          duration: 4000,
+        });
+        // Clear the hash from URL
+        window.history.replaceState({}, "", "/auth");
+      }
+      
       const { data: { session } } = await supabase.auth.getSession();
       if (session?.user) {
         // First check localStorage
         const hasOnboarded = localStorage.getItem("goals360_onboarded") === "true";
         if (hasOnboarded) {
-          navigate("/");
+          navigate("/", { replace: true });
           return;
         }
         
@@ -45,14 +59,15 @@ export default function AuthPage() {
           if (profile) {
             // User has a profile, they've completed onboarding
             localStorage.setItem("goals360_onboarded", "true");
-            navigate("/");
+            navigate("/", { replace: true });
             return;
           }
         } catch {
           // No profile found, proceed to onboarding
         }
         
-        navigate("/onboarding");
+        // User just verified email but hasn't onboarded - route to onboarding
+        navigate("/onboarding", { replace: true });
       }
     };
     checkAuth();
