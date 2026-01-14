@@ -131,16 +131,27 @@ export default function AuthPage() {
         if (error) throw error;
         toast.success("Welcome back!");
       } else {
-        const { error } = await supabase.auth.signUp({
+        const { data, error } = await supabase.auth.signUp({
           email: email.trim(),
           password,
           options: {
-            emailRedirectTo: `${window.location.origin}/`,
+            emailRedirectTo: `${window.location.origin}/auth`,
           },
         });
         if (error) throw error;
-        toast.success("Account created! You can now sign in.");
-        setIsLogin(true);
+        
+        // Check if user needs to confirm email
+        if (data.user && !data.session) {
+          toast.success("Check your email for the activation link to complete your registration!", {
+            duration: 6000,
+          });
+          setEmail("");
+          setPassword("");
+          setConfirmPassword("");
+          setIsLogin(true);
+        } else {
+          toast.success("Account created successfully!");
+        }
       }
     } catch (error: any) {
       const message = error.message || "Something went wrong";
