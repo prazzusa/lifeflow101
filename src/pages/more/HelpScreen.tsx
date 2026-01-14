@@ -315,7 +315,7 @@ export default function HelpScreen() {
           className="text-center py-4"
         >
           <p className="text-xs text-[#8B87A6] flex items-center justify-center gap-1">
-            Made with <Heart className="w-3 h-3 text-red-400" /> by the LifeFlow team
+            Made with <Heart className="w-3 h-3 text-red-400" /> by the GOALS360 team
           </p>
         </motion.div>
 

@@ -9,7 +9,7 @@ export default function StreakCard() {
   useEffect(() => {
     // Read an existing streak value from localStorage if present.
     // In a real app this should come from a backend (Supabase) or derived from activity logs.
-    const s = Number(localStorage.getItem("lifeflow_streak") || "0");
+    const s = Number(localStorage.getItem("goals360_streak") || "0");
     setStreak(s);
   }, []);
 

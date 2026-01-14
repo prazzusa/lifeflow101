@@ -62,7 +62,7 @@ export default function WelcomePage() {
       const { data: { session } } = await supabase.auth.getSession();
       if (session?.user) {
         // User is authenticated, check if they've onboarded
-        const hasOnboarded = localStorage.getItem("lifeflow_onboarded") === "true";
+        const hasOnboarded = localStorage.getItem("goals360_onboarded") === "true";
         if (hasOnboarded) {
           navigate("/");
         } else {
@@ -75,7 +75,7 @@ export default function WelcomePage() {
     // Listen for auth state changes
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === "SIGNED_IN" && session?.user) {
-        const hasOnboarded = localStorage.getItem("lifeflow_onboarded") === "true";
+        const hasOnboarded = localStorage.getItem("goals360_onboarded") === "true";
         if (hasOnboarded) {
           navigate("/");
         } else {
@@ -94,7 +94,7 @@ export default function WelcomePage() {
       let redirectTo = `${window.location.origin}/`;
       if (Capacitor.isNativePlatform()) {
         // For mobile, use the app's custom URL scheme
-        redirectTo = `com.lifeflow.app://`;
+        redirectTo = `com.goals360.app://`;
       }
       
       const { error } = await supabase.auth.signInWithOAuth({
@@ -157,7 +157,7 @@ export default function WelcomePage() {
             <div className="w-12 h-12 rounded-2xl gradient-primary flex items-center justify-center shadow-lg">
               <Sparkles className="w-6 h-6 text-primary-foreground" />
             </div>
-            <span className="text-xl font-bold text-foreground">LifeFlow</span>
+            <span className="text-xl font-bold text-foreground">GOALS360</span>
           </motion.div>
 
           {/* Main Hero Content */}

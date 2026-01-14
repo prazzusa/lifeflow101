@@ -32,13 +32,13 @@ export default function TermsOfServicePage() {
             <p className="text-xs text-[#8B87A6]">Last Updated: January 13, 2026</p>
 
             <p className="text-sm text-[#B8B3D6]">
-              By using LifeFlow, you agree to these Terms.
+              By using GOALS360, you agree to these Terms.
             </p>
 
             <section className="space-y-3">
               <h2 className="text-base font-semibold text-foreground">1. Purpose of the App</h2>
               <p className="text-sm text-[#B8B3D6]">
-                LifeFlow is a self-improvement and wellness app designed to help you track habits, goals, fitness, nutrition, reflections, and reminders.
+                GOALS360 is a self-improvement and wellness app designed to help you track habits, goals, fitness, nutrition, reflections, and reminders.
               </p>
               <p className="text-sm text-[#6D5DF6] font-medium">It is not a medical or financial service.</p>
             </section>
@@ -77,7 +77,7 @@ export default function TermsOfServicePage() {
 
             <section className="space-y-3">
               <h2 className="text-base font-semibold text-foreground">5. Health Disclaimer</h2>
-              <p className="text-sm text-[#6D5DF6] font-medium">LifeFlow is not a medical app.</p>
+              <p className="text-sm text-[#6D5DF6] font-medium">GOALS360 is not a medical app.</p>
               <p className="text-sm text-[#B8B3D6]">Nothing in the app is medical advice.</p>
               <p className="text-sm text-[#B8B3D6]">
                 Always consult a professional before making health, nutrition, or fitness decisions.
@@ -88,7 +88,7 @@ export default function TermsOfServicePage() {
               <h2 className="text-base font-semibold text-foreground">6. Data & Content Ownership</h2>
               <p className="text-sm text-[#B8B3D6]">You own your content.</p>
               <p className="text-sm text-[#B8B3D6]">
-                By using LifeFlow, you grant us permission to store, process, and analyze your data only for providing app features.
+                By using GOALS360, you grant us permission to store, process, and analyze your data only for providing app features.
               </p>
             </section>
 
@@ -112,7 +112,7 @@ export default function TermsOfServicePage() {
 
             <section className="space-y-3">
               <h2 className="text-base font-semibold text-foreground">9. Limitation of Liability</h2>
-              <p className="text-sm text-[#B8B3D6]">LifeFlow is provided "as-is."</p>
+              <p className="text-sm text-[#B8B3D6]">GOALS360 is provided "as-is."</p>
               <p className="text-sm text-[#B8B3D6]">We are not responsible for:</p>
               <ul className="list-disc list-inside text-sm text-[#B8B3D6] space-y-1 pl-2">
                 <li>Lost data</li>

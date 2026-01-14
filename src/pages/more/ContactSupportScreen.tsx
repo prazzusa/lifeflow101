@@ -95,9 +95,9 @@ export function ContactSupportScreen({ onBack }: { onBack: () => void }) {
       };
 
       // Save to localStorage
-      const tickets = JSON.parse(localStorage.getItem("lifeflow_support_tickets") || "[]");
+      const tickets = JSON.parse(localStorage.getItem("goals360_support_tickets") || "[]");
       tickets.push({ ...ticketData, id: Date.now().toString() });
-      localStorage.setItem("lifeflow_support_tickets", JSON.stringify(tickets));
+      localStorage.setItem("goals360_support_tickets", JSON.stringify(tickets));
 
       toast.success("Message sent. We'll reply soon.");
       

@@ -1,8 +1,8 @@
 import { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
-  appId: 'com.lifeflow.app',
-  appName: 'LifeFlow',
+  appId: 'com.goals360.app',
+  appName: 'GOALS360',
   webDir: 'dist',
   server: {
     androidScheme: 'https',

@@ -2,7 +2,7 @@
 @tailwind components;
 @tailwind utilities;
 
-/* LifeFlow Design System - Calm, Modern, Supportive */
+/* GOALS360 Design System - Calm, Modern, Supportive */
 
 /* Check-in page styles */
 .checkin-bg {
@@ -65,7 +65,7 @@
 
     --radius: 1rem;
 
-    /* Custom LifeFlow tokens */
+    /* Custom GOALS360 tokens */
     --gradient-cosmic: linear-gradient(180deg, hsl(280 40% 15%) 0%, hsl(250 25% 6%) 40%, hsl(220 30% 8%) 100%);
     --gradient-card: linear-gradient(135deg, hsl(260 30% 15% / 0.6) 0%, hsl(280 30% 18% / 0.4) 100%);
     --gradient-primary: linear-gradient(135deg, hsl(220 100% 60%) 0%, hsl(263 70% 50%) 100%);

@@ -63,10 +63,10 @@ export default function ReflectPage() {
 
   // Choose subtitle per visit (rotate on each visit)
   useEffect(() => {
-    const idx = Number(localStorage.getItem("lifeflow_reflect_subtitle_index") || "0");
+    const idx = Number(localStorage.getItem("goals360_reflect_subtitle_index") || "0");
     const next = (idx + 1) % subtitles.length;
     setSubtitle(subtitles[next]);
-    localStorage.setItem("lifeflow_reflect_subtitle_index", String(next));
+    localStorage.setItem("goals360_reflect_subtitle_index", String(next));
   }, []);
 
   useEffect(() => {
@@ -87,13 +87,13 @@ export default function ReflectPage() {
         setShowSavedIndicator(true);
         setTimeout(() => setShowSavedIndicator(false), 1400);
         // Save partial
-        const reflections: Reflection[] = JSON.parse(localStorage.getItem("lifeflow_reflections") || "[]");
+        const reflections: Reflection[] = JSON.parse(localStorage.getItem("goals360_reflections") || "[]");
         const draft: Reflection = { id: "draft-" + timeframe, date: new Date().toISOString(), timeframe, text: textValue };
         // update or push
         const existingIdx = reflections.findIndex(r => r.id === draft.id);
         if (existingIdx >= 0) reflections[existingIdx] = draft;
         else reflections.push(draft);
-        localStorage.setItem("lifeflow_reflections", JSON.stringify(reflections));
+        localStorage.setItem("goals360_reflections", JSON.stringify(reflections));
       }
     }, 800);
 
@@ -101,7 +101,7 @@ export default function ReflectPage() {
   }, [textValue, timeframe]);
 
   const saveReflection = () => {
-    const reflections: Reflection[] = JSON.parse(localStorage.getItem("lifeflow_reflections") || "[]");
+    const reflections: Reflection[] = JSON.parse(localStorage.getItem("goals360_reflections") || "[]");
     const item: Reflection = {
       id: Date.now().toString(),
       date: new Date().toISOString(),
@@ -109,7 +109,7 @@ export default function ReflectPage() {
       text: textValue,
     };
     reflections.push(item);
-    localStorage.setItem("lifeflow_reflections", JSON.stringify(reflections));
+    localStorage.setItem("goals360_reflections", JSON.stringify(reflections));
     // success micro-interaction
     setSavedAt(Date.now());
     setShowSavedIndicator(true);
@@ -133,7 +133,7 @@ export default function ReflectPage() {
   };
 
   const loadPastReflections = () => {
-    return JSON.parse(localStorage.getItem("lifeflow_reflections") || "[]") as Reflection[];
+    return JSON.parse(localStorage.getItem("goals360_reflections") || "[]") as Reflection[];
   };
 
   return (

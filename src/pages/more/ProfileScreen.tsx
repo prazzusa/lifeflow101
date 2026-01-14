@@ -29,7 +29,7 @@ export default function ProfileScreen() {
 
   const loadProfile = async () => {
     // Load from localStorage first
-    const savedPrefs = localStorage.getItem("lifeflow_preferences");
+    const savedPrefs = localStorage.getItem("goals360_preferences");
     if (savedPrefs) {
       try {
         const parsed = JSON.parse(savedPrefs);
@@ -76,7 +76,7 @@ export default function ProfileScreen() {
     setIsLoading(true);
     
     // Save to localStorage
-    const savedPrefs = localStorage.getItem("lifeflow_preferences");
+    const savedPrefs = localStorage.getItem("goals360_preferences");
     const parsed = savedPrefs ? JSON.parse(savedPrefs) : {};
     const updated = {
       ...parsed,
@@ -91,7 +91,7 @@ export default function ProfileScreen() {
         unit: profile.weightUnit,
       },
     };
-    localStorage.setItem("lifeflow_preferences", JSON.stringify(updated));
+    localStorage.setItem("goals360_preferences", JSON.stringify(updated));
 
     // Save to Supabase if authenticated
     const { data: { session } } = await supabase.auth.getSession();

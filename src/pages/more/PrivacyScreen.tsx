@@ -54,7 +54,7 @@ export default function PrivacyScreen() {
     };
 
     // Export localStorage data
-    const localStorageKeys = ["lifeflow_preferences", "lifeflow_notifications", "lifeflow_habits"];
+    const localStorageKeys = ["goals360_preferences", "goals360_notifications", "goals360_habits"];
     const localData = exportData.localStorage as Record<string, unknown>;
     localStorageKeys.forEach(key => {
       const value = localStorage.getItem(key);
@@ -93,7 +93,7 @@ export default function PrivacyScreen() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `lifeflow-data-${new Date().toISOString().split("T")[0]}.json`;
+    a.download = `goals360-data-${new Date().toISOString().split("T")[0]}.json`;
     a.click();
     URL.revokeObjectURL(url);
 

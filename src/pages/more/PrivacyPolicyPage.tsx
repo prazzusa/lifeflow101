@@ -32,7 +32,7 @@ export default function PrivacyPolicyPage() {
             <p className="text-xs text-[#8B87A6]">Last Updated: January 13, 2026</p>
 
             <p className="text-sm text-[#B8B3D6]">
-              Welcome to LifeFlow ("we", "our", "us"). Your privacy matters to us. This Privacy Policy explains how we collect, use, store, and protect your information when you use our app and services.
+              Welcome to GOALS360 ("we", "our", "us"). Your privacy matters to us. This Privacy Policy explains how we collect, use, store, and protect your information when you use our app and services.
             </p>
 
             <section className="space-y-3">
@@ -152,7 +152,7 @@ export default function PrivacyPolicyPage() {
             <section className="space-y-3">
               <h2 className="text-base font-semibold text-foreground">7. Children's Privacy</h2>
               <p className="text-sm text-[#B8B3D6]">
-                LifeFlow is not intended for children under 13. We do not knowingly collect data from children.
+                GOALS360 is not intended for children under 13. We do not knowingly collect data from children.
               </p>
             </section>
 

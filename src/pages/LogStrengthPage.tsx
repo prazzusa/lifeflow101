@@ -62,7 +62,7 @@ export default function LogStrengthPage() {
   const [showCreateExercise, setShowCreateExercise] = useState(false);
   const [newExerciseName, setNewExerciseName] = useState("");
   const [customExercises, setCustomExercises] = useState<string[]>(() => {
-    const saved = localStorage.getItem("lifeflow_custom_exercises");
+    const saved = localStorage.getItem("goals360_custom_exercises");
     return saved ? JSON.parse(saved) : [];
   });
 
@@ -78,7 +78,7 @@ export default function LogStrengthPage() {
 
   // Load saved custom exercises on mount
   useEffect(() => {
-    const saved = localStorage.getItem("lifeflow_custom_exercises");
+    const saved = localStorage.getItem("goals360_custom_exercises");
     if (saved) {
       setCustomExercises(JSON.parse(saved));
     }
@@ -88,7 +88,7 @@ export default function LogStrengthPage() {
     if (newExerciseName.trim() && !allExercises.includes(newExerciseName.trim())) {
       const updated = [...customExercises, newExerciseName.trim()];
       setCustomExercises(updated);
-      localStorage.setItem("lifeflow_custom_exercises", JSON.stringify(updated));
+      localStorage.setItem("goals360_custom_exercises", JSON.stringify(updated));
       setSelectedExercise(newExerciseName.trim());
       setNewExerciseName("");
       setShowCreateExercise(false);

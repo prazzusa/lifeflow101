@@ -28,7 +28,7 @@ export default function AuthPage() {
       const { data: { session } } = await supabase.auth.getSession();
       if (session?.user) {
         // First check localStorage
-        const hasOnboarded = localStorage.getItem("lifeflow_onboarded") === "true";
+        const hasOnboarded = localStorage.getItem("goals360_onboarded") === "true";
         if (hasOnboarded) {
           navigate("/");
           return;
@@ -44,7 +44,7 @@ export default function AuthPage() {
           
           if (profile) {
             // User has a profile, they've completed onboarding
-            localStorage.setItem("lifeflow_onboarded", "true");
+            localStorage.setItem("goals360_onboarded", "true");
             navigate("/");
             return;
           }
@@ -60,7 +60,7 @@ export default function AuthPage() {
     const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
       if (event === "SIGNED_IN" && session?.user) {
         // First check localStorage
-        const hasOnboarded = localStorage.getItem("lifeflow_onboarded") === "true";
+        const hasOnboarded = localStorage.getItem("goals360_onboarded") === "true";
         if (hasOnboarded) {
           navigate("/");
           return;
@@ -77,7 +77,7 @@ export default function AuthPage() {
             
             if (profile) {
               // User has a profile, they've completed onboarding
-              localStorage.setItem("lifeflow_onboarded", "true");
+              localStorage.setItem("goals360_onboarded", "true");
               navigate("/");
             } else {
               navigate("/onboarding");
@@ -194,7 +194,7 @@ export default function AuthPage() {
               <div className="w-10 h-10 rounded-xl gradient-primary flex items-center justify-center">
                 <Sparkles className="w-5 h-5 text-primary-foreground" />
               </div>
-              <span className="text-lg font-semibold text-[#E5E7EB]">LifeFlow</span>
+              <span className="text-lg font-semibold text-[#E5E7EB]">GOALS360</span>
             </div>
           </motion.div>
 

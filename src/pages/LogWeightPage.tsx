@@ -7,19 +7,19 @@ import { MobileLayout, MobileContent } from "@/components/ui/mobile-layout";
 export default function LogWeightPage() {
   const navigate = useNavigate();
   const [weight, setWeight] = useState(() => {
-    const lastWeight = localStorage.getItem("lifeflow_last_weight");
+    const lastWeight = localStorage.getItem("goals360_last_weight");
     return lastWeight ? parseFloat(lastWeight) : 70;
   });
   const [unit, setUnit] = useState<"kg" | "lbs">("kg");
   const [goalWeight, setGoalWeight] = useState(() => {
-    const goal = localStorage.getItem("lifeflow_goal_weight");
+    const goal = localStorage.getItem("goals360_goal_weight");
     return goal ? parseFloat(goal) : 65;
   });
   const [showSuccess, setShowSuccess] = useState(false);
   const [note, setNote] = useState("");
 
   // Get weight history
-  const weightHistory = JSON.parse(localStorage.getItem("lifeflow_weight_logs") || "[]");
+  const weightHistory = JSON.parse(localStorage.getItem("goals360_weight_logs") || "[]");
   const lastLoggedWeight = weightHistory.length > 0 ? weightHistory[weightHistory.length - 1].weight : null;
   
   const weightDiff = lastLoggedWeight ? weight - lastLoggedWeight : 0;
@@ -30,7 +30,7 @@ export default function LogWeightPage() {
   };
 
   const handleSave = () => {
-    const logs = JSON.parse(localStorage.getItem("lifeflow_weight_logs") || "[]");
+    const logs = JSON.parse(localStorage.getItem("goals360_weight_logs") || "[]");
     logs.push({
       id: Date.now().toString(),
       date: new Date().toISOString(),
@@ -38,9 +38,9 @@ export default function LogWeightPage() {
       unit,
       note: note.trim() || undefined,
     });
-    localStorage.setItem("lifeflow_weight_logs", JSON.stringify(logs));
-    localStorage.setItem("lifeflow_last_weight", weight.toString());
-    localStorage.setItem("lifeflow_goal_weight", goalWeight.toString());
+    localStorage.setItem("goals360_weight_logs", JSON.stringify(logs));
+    localStorage.setItem("goals360_last_weight", weight.toString());
+    localStorage.setItem("goals360_goal_weight", goalWeight.toString());
     
     setShowSuccess(true);
     setTimeout(() => navigate("/"), 1500);

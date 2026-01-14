@@ -15,11 +15,11 @@ interface TourStep {
 const tourSteps: TourStep[] = [
   {
     id: "welcome",
-    title: "Welcome to LifeFlow! 🎉",
+    title: "Welcome to GOALS360! 🎉",
     description: "Let's take a quick tour to help you get the most out of your journey.",
     position: "center",
     icon: <Sparkles className="w-8 h-8 text-primary" />,
-    motivational: "Every great journey begins with a single step. You're about to glow up how LifeFlow can transform your daily routine!"
+    motivational: "Every great journey begins with a single step. You're about to glow up how GOALS360 can transform your daily routine!"
   },
   {
     id: "habits",
@@ -69,7 +69,7 @@ const tourSteps: TourStep[] = [
   {
     id: "complete",
     title: "You're All Set! 🎊",
-    description: "You now know the basics of LifeFlow. Start building your habits and watch your progress grow!",
+    description: "You now know the basics of GOALS360. Start building your habits and watch your progress grow!",
     position: "center",
     icon: <CheckCircle2 className="w-8 h-8 text-success" />,
     motivational: "The best time to start was yesterday. The second best time is now. Let's make today count! 🌟"

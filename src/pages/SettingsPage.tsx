@@ -34,7 +34,7 @@ const settingsGroups = [
 export default function SettingsPage() {
   return (
     <MobileLayout>
-      <MobileHeader title="Settings" subtitle="Make LifeFlow yours" />
+      <MobileHeader title="Settings" subtitle="Make GOALS360 yours" />
 
       <MobileContent>
         {/* Profile Card */}
@@ -106,7 +106,7 @@ export default function SettingsPage() {
           transition={{ delay: 0.5 }}
           className="text-center pb-8"
         >
-          <p className="text-micro text-muted-foreground">LifeFlow v1.0.0</p>
+          <p className="text-micro text-muted-foreground">GOALS360 v1.0.0</p>
           <p className="text-micro text-muted-foreground mt-1">Made with 💚 for your wellbeing</p>
         </motion.div>
       </MobileContent>

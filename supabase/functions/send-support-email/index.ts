@@ -39,7 +39,7 @@ serve(async (req) => {
       `;
       userHtml = `
         <h2>Your Support Request Has Been Received</h2>
-        <p>Thank you for contacting LifeFlow support. We've received your request and will respond within 24-48 hours.</p>
+        <p>Thank you for contacting GOALS360 support. We've received your request and will respond within 24-48 hours.</p>
         <p><strong>Category:</strong> ${data.category || 'N/A'}</p>
         <p><strong>Subject:</strong> ${data.subject || 'N/A'}</p>
         <p><strong>Your Message:</strong></p>
@@ -67,7 +67,7 @@ serve(async (req) => {
       `;
       userHtml = `
         <h2>Your Bug Report Has Been Received</h2>
-        <p>Thank you for reporting this bug. We appreciate your help in improving LifeFlow!</p>
+        <p>Thank you for reporting this bug. We appreciate your help in improving GOALS360!</p>
         <p><strong>Title:</strong> ${data.title || 'N/A'}</p>
         <p><strong>Severity:</strong> ${data.severity || 'N/A'}</p>
         <p>We'll investigate this issue and get back to you if we need more information.</p>
@@ -121,7 +121,7 @@ serve(async (req) => {
       },
       to_user: {
         to: userEmail,
-        subject: `LifeFlow: ${subject}`,
+        subject: `GOALS360: ${subject}`,
         html: userHtml,
       },
     };
@@ -145,7 +145,7 @@ serve(async (req) => {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          from: 'LifeFlow <noreply@yourdomain.com>',
+          from: 'GOALS360 <noreply@yourdomain.com>',
           to: ADMIN_EMAIL,
           subject: subject,
           html: adminHtml,
@@ -160,9 +160,9 @@ serve(async (req) => {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          from: 'LifeFlow <noreply@yourdomain.com>',
+          from: 'GOALS360 <noreply@yourdomain.com>',
           to: userEmail,
-          subject: `LifeFlow: ${subject}`,
+          subject: `GOALS360: ${subject}`,
           html: userHtml,
         }),
       });

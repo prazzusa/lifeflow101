@@ -33,7 +33,7 @@ export default function NotificationsScreen() {
   const [settings, setSettings] = useState<NotificationSettings>(defaultSettings);
 
   useEffect(() => {
-    const saved = localStorage.getItem("lifeflow_notifications");
+    const saved = localStorage.getItem("goals360_notifications");
     if (saved) {
       setSettings({ ...defaultSettings, ...JSON.parse(saved) });
     }
@@ -45,7 +45,7 @@ export default function NotificationsScreen() {
   ) => {
     const updated = { ...settings, [key]: value };
     setSettings(updated);
-    localStorage.setItem("lifeflow_notifications", JSON.stringify(updated));
+    localStorage.setItem("goals360_notifications", JSON.stringify(updated));
     toast.success("Settings updated");
   };
 

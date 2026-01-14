@@ -6,8 +6,8 @@ export type CalendarLinkStatus = {
   appleLinked: boolean;
 };
 
-const GOOGLE_LINK_FLAG = "lifeflow_calendar_google_linked";
-const APPLE_LINK_FLAG = "lifeflow_calendar_apple_linked";
+const GOOGLE_LINK_FLAG = "goals360_calendar_google_linked";
+const APPLE_LINK_FLAG = "goals360_calendar_apple_linked";
 
 export const getLinkStatus = (): CalendarLinkStatus => ({
   googleLinked: localStorage.getItem(GOOGLE_LINK_FLAG) === "true",

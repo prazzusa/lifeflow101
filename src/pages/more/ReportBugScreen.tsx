@@ -100,9 +100,9 @@ export function ReportBugScreen({ onBack }: { onBack: () => void }) {
       };
 
       // Save to localStorage
-      const bugs = JSON.parse(localStorage.getItem("lifeflow_bug_reports") || "[]");
+      const bugs = JSON.parse(localStorage.getItem("goals360_bug_reports") || "[]");
       bugs.push({ ...bugData, id: Date.now().toString() });
-      localStorage.setItem("lifeflow_bug_reports", JSON.stringify(bugs));
+      localStorage.setItem("goals360_bug_reports", JSON.stringify(bugs));
 
       toast.success("Bug submitted. Thank you!");
       setTimeout(() => onBack(), 900);

@@ -46,7 +46,7 @@ const queryClient = new QueryClient();
 
 // Check if user has completed onboarding
 const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
-  const hasOnboarded = localStorage.getItem("lifeflow_onboarded") === "true";
+  const hasOnboarded = localStorage.getItem("goals360_onboarded") === "true";
   return hasOnboarded ? <>{children}</> : <Navigate to="/welcome" replace />;
 };
 
@@ -64,7 +64,7 @@ const App = () => {
       // If we have a session and user just signed in via OAuth
       if (session?.user) {
         // Check if user has completed onboarding
-        const hasOnboarded = localStorage.getItem("lifeflow_onboarded") === "true";
+        const hasOnboarded = localStorage.getItem("goals360_onboarded") === "true";
         
         // If coming from OAuth redirect, handle appropriately
         const urlParams = new URLSearchParams(window.location.search);

@@ -34,7 +34,7 @@ export default function SettingsScreen() {
   const [settings, setSettings] = useState<AppSettings>(defaultSettings);
 
   useEffect(() => {
-    const saved = localStorage.getItem("lifeflow_settings");
+    const saved = localStorage.getItem("goals360_settings");
     if (saved) {
       setSettings({ ...defaultSettings, ...JSON.parse(saved) });
     }
@@ -46,7 +46,7 @@ export default function SettingsScreen() {
   ) => {
     const updated = { ...settings, [key]: value };
     setSettings(updated);
-    localStorage.setItem("lifeflow_settings", JSON.stringify(updated));
+    localStorage.setItem("goals360_settings", JSON.stringify(updated));
     toast.success("Settings updated");
   };
 

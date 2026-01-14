@@ -71,7 +71,7 @@ export default function RateScreen() {
             transition={{ delay: 0.3 }}
             className="text-[#B8B3D6] text-center mb-8"
           >
-            Your feedback helps us improve LifeFlow for everyone.
+            Your feedback helps us improve GOALS360 for everyone.
           </motion.p>
 
           {rating >= 4 && (
@@ -121,7 +121,7 @@ export default function RateScreen() {
             <Star className="w-8 h-8 text-white" />
           </div>
           <h2 className="text-lg font-semibold text-foreground mb-2">
-            Enjoying LifeFlow?
+            Enjoying GOALS360?
           </h2>
           <p className="text-sm text-[#B8B3D6]">
             If you're enjoying the app, we'd love your feedback.

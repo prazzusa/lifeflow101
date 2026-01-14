@@ -42,7 +42,7 @@ export function useUserProfile() {
 
   useEffect(() => {
     // First try to load from localStorage (for immediate display)
-    const savedPrefs = localStorage.getItem("lifeflow_preferences");
+    const savedPrefs = localStorage.getItem("goals360_preferences");
     if (savedPrefs) {
       try {
         const parsed = JSON.parse(savedPrefs);

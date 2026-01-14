@@ -67,7 +67,7 @@ export function NewUserWelcomeScreen() {
 
   const handleTakeTour = () => {
     // Set flag to trigger tour on HomePage
-    localStorage.setItem("lifeflow_start_tour", "true");
+    localStorage.setItem("goals360_start_tour", "true");
     navigate("/");
   };
 

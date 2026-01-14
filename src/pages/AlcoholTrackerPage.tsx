@@ -77,12 +77,12 @@ export default function AlcoholTrackerPage() {
   const [showSuccess, setShowSuccess] = useState(false);
   const [viewMode, setViewMode] = useState<"log" | "report">("log");
   const [gender, setGender] = useState<"male" | "female">(() => {
-    const saved = localStorage.getItem("lifeflow_alcohol_gender");
+    const saved = localStorage.getItem("goals360_alcohol_gender");
     return (saved as "male" | "female") || "male";
   });
   const [weight, setWeight] = useState<number | null>(null);
   const [entries, setEntries] = useState<AlcoholEntry[]>(() => {
-    const saved = localStorage.getItem("lifeflow_alcohol_logs");
+    const saved = localStorage.getItem("goals360_alcohol_logs");
     return saved ? JSON.parse(saved) : [];
   });
 
@@ -96,7 +96,7 @@ export default function AlcoholTrackerPage() {
       setWeight(weightKg);
     } else {
       // Try to get from localStorage weight logs
-      const weightLogs = JSON.parse(localStorage.getItem("lifeflow_weight_logs") || "[]");
+      const weightLogs = JSON.parse(localStorage.getItem("goals360_weight_logs") || "[]");
       if (weightLogs.length > 0) {
         const lastWeight = weightLogs[weightLogs.length - 1];
         let weightKg = lastWeight.weight;
@@ -176,7 +176,7 @@ export default function AlcoholTrackerPage() {
 
     const updatedEntries = [...entries, newEntry];
     setEntries(updatedEntries);
-    localStorage.setItem("lifeflow_alcohol_logs", JSON.stringify(updatedEntries));
+    localStorage.setItem("goals360_alcohol_logs", JSON.stringify(updatedEntries));
     
     setShowSuccess(true);
     setDrinks(1);
@@ -186,13 +186,13 @@ export default function AlcoholTrackerPage() {
 
   const handleGenderChange = (newGender: "male" | "female") => {
     setGender(newGender);
-    localStorage.setItem("lifeflow_alcohol_gender", newGender);
+    localStorage.setItem("goals360_alcohol_gender", newGender);
   };
 
   const handleDelete = (id: string) => {
     const updatedEntries = entries.filter(e => e.id !== id);
     setEntries(updatedEntries);
-    localStorage.setItem("lifeflow_alcohol_logs", JSON.stringify(updatedEntries));
+    localStorage.setItem("goals360_alcohol_logs", JSON.stringify(updatedEntries));
   };
 
   const selectedDrinkType = drinkTypes.find(d => d.id === selectedType);

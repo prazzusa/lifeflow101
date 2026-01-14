@@ -29,12 +29,6 @@ const menuSections = [
     ],
   },
   {
-    title: "Tools",
-    items: [
-      { icon: Wine, label: "Alcohol Tracker", description: "Track consumption (informational)", path: "/tools/alcohol-tracker" },
-    ],
-  },
-  {
     title: "App",
     items: [
       { icon: Settings, label: "Settings", description: "App preferences", path: "/more/settings" },
@@ -50,7 +44,7 @@ export default function MorePage() {
 
   const handleSignOut = async () => {
     await supabase.auth.signOut();
-    localStorage.removeItem("lifeflow_onboarded");
+    localStorage.removeItem("goals360_onboarded");
     navigate("/welcome");
   };
 

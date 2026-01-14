@@ -1,6 +1,6 @@
 # Mobile App Setup Guide
 
-This guide will help you build and run the LifeFlow app on iOS and Android.
+This guide will help you build and run the GOALS360 app on iOS and Android.
 
 ## Prerequisites
 
@@ -67,8 +67,8 @@ This opens the project in Android Studio. You can then:
 ### App Configuration
 
 The app is configured in `capacitor.config.ts`:
-- **App ID**: `com.lifeflow.app`
-- **App Name**: `LifeFlow`
+- **App ID**: `com.goals360.app`
+- **App Name**: `GOALS360`
 - **Web Directory**: `dist`
 
 ### OAuth Configuration
@@ -78,13 +78,13 @@ For Google OAuth to work on mobile:
 1. **Supabase Dashboard**:
    - Go to Authentication → URL Configuration
    - Add redirect URLs:
-     - iOS: `com.lifeflow.app://`
-     - Android: `com.lifeflow.app://`
+     - iOS: `com.goals360.app://`
+     - Android: `com.goals360.app://`
 
 2. **Google Cloud Console**:
    - Add authorized redirect URIs:
      - `https://YOUR_PROJECT.supabase.co/auth/v1/callback`
-     - `com.lifeflow.app://` (for mobile)
+     - `com.goals360.app://` (for mobile)
 
 ## Building for Production
 

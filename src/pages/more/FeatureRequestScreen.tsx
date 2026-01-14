@@ -77,9 +77,9 @@ export function FeatureRequestScreen({ onBack }: { onBack: () => void }) {
       };
 
       // Save to localStorage
-      const requests = JSON.parse(localStorage.getItem("lifeflow_feature_requests") || "[]");
+      const requests = JSON.parse(localStorage.getItem("goals360_feature_requests") || "[]");
       requests.push({ ...featureData, id: Date.now().toString() });
-      localStorage.setItem("lifeflow_feature_requests", JSON.stringify(requests));
+      localStorage.setItem("goals360_feature_requests", JSON.stringify(requests));
 
       toast.success("Request sent. We read every suggestion.");
       setTimeout(() => onBack(), 900);
@@ -118,7 +118,7 @@ export function FeatureRequestScreen({ onBack }: { onBack: () => void }) {
         </motion.button>
         <div className="flex-1">
           <h1 className="text-xl font-semibold text-foreground">Feature Requests</h1>
-          <p className="text-xs text-[#8B87A6]">Tell us what would make LifeFlow better for you.</p>
+          <p className="text-xs text-[#8B87A6]">Tell us what would make GOALS360 better for you.</p>
         </div>
       </motion.header>
 

@@ -218,16 +218,16 @@ export default function HomePage() {
   }, []);
 
   useEffect(() => {
-    const shouldStartTour = localStorage.getItem("lifeflow_start_tour");
+    const shouldStartTour = localStorage.getItem("goals360_start_tour");
     if (shouldStartTour === "true") {
       setIsTourOpen(true);
-      localStorage.removeItem("lifeflow_start_tour");
+      localStorage.removeItem("goals360_start_tour");
     }
   }, []);
 
   useEffect(() => {
     if (!isLoading && !habitsInitialized) {
-      const saved = localStorage.getItem("lifeflow_habits");
+      const saved = localStorage.getItem("goals360_habits");
       if (saved) {
         const parsedHabits = JSON.parse(saved).map((h:any) => ({
           ...h,
@@ -245,7 +245,7 @@ export default function HomePage() {
 
   useEffect(() => {
     if (habitsInitialized && habits.length > 0) {
-      localStorage.setItem("lifeflow_habits", JSON.stringify(habits));
+      localStorage.setItem("goals360_habits", JSON.stringify(habits));
     }
   }, [habits, habitsInitialized]);
 
@@ -330,14 +330,14 @@ export default function HomePage() {
   useEffect(() => {
     if (!habitsInitialized || isLoading) return;
     try {
-      const prev = localStorage.getItem("lifeflow_daily_snapshot_prev_completion");
+      const prev = localStorage.getItem("goals360_daily_snapshot_prev_completion");
       const prevValue = prev ? parseInt(prev, 10) : null;
       if (prevValue !== null && !Number.isNaN(prevValue)) {
         setSnapshotDelta(todayCompletion - prevValue);
       } else {
         setSnapshotDelta(0);
       }
-      localStorage.setItem("lifeflow_daily_snapshot_prev_completion", String(todayCompletion));
+      localStorage.setItem("goals360_daily_snapshot_prev_completion", String(todayCompletion));
     } catch {
       setSnapshotDelta(0);
     }
@@ -353,7 +353,7 @@ export default function HomePage() {
       profile.professionalHabits || []
     );
     
-    localStorage.setItem("lifeflow_habit_suggestions", JSON.stringify({
+    localStorage.setItem("goals360_habit_suggestions", JSON.stringify({
       suggestions,
       personaType,
       message: `Based on your ${personaType.replace("-", " ")} profile, here are some personalized habit suggestions:`

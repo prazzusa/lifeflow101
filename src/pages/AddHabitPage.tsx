@@ -33,7 +33,7 @@ export default function AddHabitPage() {
   const icons = ["✨", "🎯", "📚", "💪", "🧘", "💰", "📋", "🌟", "🎨", "🏃", "💧", "🌙"];
 
   const handleSave = () => {
-    const habits = JSON.parse(localStorage.getItem("lifeflow_habits") || "[]");
+    const habits = JSON.parse(localStorage.getItem("goals360_habits") || "[]");
     const newHabit = {
       id: Date.now().toString(),
       title,
@@ -43,13 +43,13 @@ export default function AddHabitPage() {
       note: note.trim() || undefined,
     };
     habits.push(newHabit);
-    localStorage.setItem("lifeflow_habits", JSON.stringify(habits));
+    localStorage.setItem("goals360_habits", JSON.stringify(habits));
     
     // Mark that user has set at least one habit (so they won't see welcome screen again)
-    localStorage.setItem("lifeflow_has_habits", "true");
+    localStorage.setItem("goals360_has_habits", "true");
     
     // Clear suggestions if they were used
-    localStorage.removeItem("lifeflow_habit_suggestions");
+    localStorage.removeItem("goals360_habit_suggestions");
     
     // Force reload to show regular HomePage (since they now have habits)
     window.location.href = "/";

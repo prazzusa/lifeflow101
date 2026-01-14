@@ -75,7 +75,7 @@ const SKIPPABLE_STEPS: StepType[] = [
   "energyPattern",
 ];
 
-const STORAGE_KEY = "lifeflow_onboarding_progress";
+const STORAGE_KEY = "goals360_onboarding_progress";
 
 // Persona Types
 type PersonaType = "balanced" | "fitness-focused" | "professional-driven" | "wellness-seeker" | "holistic-achiever" | "getting-started";
@@ -324,7 +324,7 @@ export default function OnboardingPage() {
       const { data: { session } } = await supabase.auth.getSession();
       if (session?.user) {
         // User is authenticated via OAuth, check if they need to complete onboarding
-        const hasOnboarded = localStorage.getItem("lifeflow_onboarded") === "true";
+        const hasOnboarded = localStorage.getItem("goals360_onboarded") === "true";
         if (hasOnboarded) {
           // User already onboarded, redirect to home
           navigate("/");
@@ -354,7 +354,7 @@ export default function OnboardingPage() {
     // Listen for auth state changes
     const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
       if (event === "SIGNED_IN" && session?.user) {
-        const hasOnboarded = localStorage.getItem("lifeflow_onboarded") === "true";
+        const hasOnboarded = localStorage.getItem("goals360_onboarded") === "true";
         
         if (hasOnboarded) {
           navigate("/");
@@ -369,7 +369,7 @@ export default function OnboardingPage() {
             
             if (profile) {
               // User has a profile, they've completed onboarding before
-              localStorage.setItem("lifeflow_onboarded", "true");
+              localStorage.setItem("goals360_onboarded", "true");
               navigate("/");
             }
           } catch (error) {
@@ -558,16 +558,16 @@ export default function OnboardingPage() {
     try {
       if (isSignIn) {
         // For sign-in, skip onboarding and go directly to home
-        localStorage.setItem("lifeflow_onboarded", "true");
-        toast.success("Welcome back to LifeFlow!");
+        localStorage.setItem("goals360_onboarded", "true");
+        toast.success("Welcome back to GOALS360!");
         navigate("/");
       } else {
         // For sign-up, complete onboarding profile and continue flow
         await saveProfileToDatabase(userId);
-        localStorage.setItem("lifeflow_preferences", JSON.stringify(state));
-        localStorage.setItem("lifeflow_onboarded", "true");
+        localStorage.setItem("goals360_preferences", JSON.stringify(state));
+        localStorage.setItem("goals360_onboarded", "true");
         clearProgress();
-        toast.success("Welcome to LifeFlow!");
+        toast.success("Welcome to GOALS360!");
         navigate("/");
       }
     } catch (error) {
@@ -892,7 +892,7 @@ function AccountCreationStep({
     try {
       let redirectTo = `${window.location.origin}/`;
       if (Capacitor.isNativePlatform()) {
-        redirectTo = `com.lifeflow.app://`;
+        redirectTo = `com.goals360.app://`;
       }
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "google",
@@ -1453,7 +1453,7 @@ function WelcomeVisionStep() {
         transition={{ delay: 0.3 }}
         className="text-3xl font-bold text-foreground mb-4"
       >
-        Welcome to LifeFlow
+        Welcome to GOALS360
       </motion.h1>
       <motion.p
         initial={{ opacity: 0, y: 20 }}
