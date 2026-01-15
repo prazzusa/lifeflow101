@@ -1,11 +1,12 @@
 import { motion, AnimatePresence } from "framer-motion";
-import { useState, useRef } from "react";
-import { ArrowLeft, Utensils, Search, Flame, Check, Coffee, Sun, Moon, Cookie, Camera, Barcode } from "lucide-react";
+import { useState, useRef, useEffect } from "react";
+import { ArrowLeft, Utensils, Search, Flame, Check, Coffee, Sun, Moon, Cookie, Camera, Barcode, Plus, Loader2, Globe } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { MobileLayout, MobileContent } from "@/components/ui/mobile-layout";
 import { supabase } from "@/integrations/supabase/client";
 import { format } from "date-fns";
 import { FoodDetailSheet, FoodItem, SelectedFood } from "@/components/FoodDetailSheet";
+import { CustomFoodSheet } from "@/components/CustomFoodSheet";
 
 const mealTypes = [
   { id: "breakfast", label: "Breakfast", icon: Coffee, gradient: "from-warning to-warning/80" },
@@ -43,6 +44,15 @@ export default function LogFoodPage() {
   // Food detail sheet state
   const [foodDetailOpen, setFoodDetailOpen] = useState(false);
   const [selectedFoodItem, setSelectedFoodItem] = useState<FoodItem | null>(null);
+  
+  // Custom food sheet state
+  const [customFoodOpen, setCustomFoodOpen] = useState(false);
+  
+  // USDA search state
+  const [usdaResults, setUsdaResults] = useState<FoodItem[]>([]);
+  const [isSearchingUsda, setIsSearchingUsda] = useState(false);
+  const [showUsdaResults, setShowUsdaResults] = useState(false);
+  const searchTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   // Scan modal state and refs
   const [showScanModal, setShowScanModal] = useState<null | 'barcode' | 'meal'>(null);
@@ -53,6 +63,44 @@ export default function LogFoodPage() {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
+
+  // Search USDA when query changes
+  useEffect(() => {
+    if (searchQuery.length < 2) {
+      setUsdaResults([]);
+      setShowUsdaResults(false);
+      return;
+    }
+
+    // Debounce search
+    if (searchTimeoutRef.current) {
+      clearTimeout(searchTimeoutRef.current);
+    }
+
+    searchTimeoutRef.current = setTimeout(async () => {
+      setIsSearchingUsda(true);
+      try {
+        const { data, error } = await supabase.functions.invoke('search-food', {
+          body: { query: searchQuery, pageSize: 8 },
+        });
+
+        if (!error && data?.foods) {
+          setUsdaResults(data.foods);
+          setShowUsdaResults(true);
+        }
+      } catch (err) {
+        console.error('USDA search error:', err);
+      } finally {
+        setIsSearchingUsda(false);
+      }
+    }, 400);
+
+    return () => {
+      if (searchTimeoutRef.current) {
+        clearTimeout(searchTimeoutRef.current);
+      }
+    };
+  }, [searchQuery]);
 
   const totalCalories = selectedFoods.reduce((sum, food) => sum + food.calories, 0);
   const totalMacros = selectedFoods.reduce(
@@ -204,12 +252,71 @@ export default function LogFoodPage() {
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search foods..."
-              className="w-full pl-12 pr-4 py-3.5 rounded-2xl bg-muted/50 border border-border/50 text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all"
+              placeholder="Search foods or USDA database..."
+              className="w-full pl-12 pr-12 py-3.5 rounded-2xl bg-muted/50 border border-border/50 text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all"
             />
+            {isSearchingUsda && (
+              <Loader2 className="absolute right-4 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground animate-spin" />
+            )}
           </div>
 
+          {/* USDA Search Results */}
+          {showUsdaResults && usdaResults.length > 0 && (
+            <motion.div
+              initial={{ opacity: 0, y: -10 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="mb-4"
+            >
+              <div className="flex items-center gap-2 mb-2">
+                <Globe className="w-4 h-4 text-primary" />
+                <span className="text-xs font-semibold text-primary">USDA Database Results</span>
+              </div>
+              <div className="space-y-2 max-h-48 overflow-y-auto">
+                {usdaResults.map((food, index) => (
+                  <motion.button
+                    key={`usda-${food.name}-${index}`}
+                    onClick={() => {
+                      handleFoodTap(food);
+                      setShowUsdaResults(false);
+                    }}
+                    initial={{ opacity: 0, x: -10 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ delay: index * 0.03 }}
+                    whileTap={{ scale: 0.98 }}
+                    className="w-full flex items-center gap-3 p-3 rounded-xl bg-primary/5 border border-primary/20 hover:bg-primary/10 transition-all text-left"
+                  >
+                    <span className="text-xl">{food.emoji}</span>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-medium text-foreground truncate">{food.name}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {food.baseCalories} cal • P: {food.macros.protein}g C: {food.macros.carbs}g F: {food.macros.fat}g
+                      </p>
+                    </div>
+                  </motion.button>
+                ))}
+              </div>
+            </motion.div>
+          )}
+
+          {/* Custom Food Button */}
+          <motion.button
+            whileTap={{ scale: 0.98 }}
+            onClick={() => setCustomFoodOpen(true)}
+            className="w-full mb-4 p-3 rounded-xl bg-gradient-to-r from-secondary/20 to-accent/20 border border-secondary/30 flex items-center gap-3 hover:from-secondary/30 hover:to-accent/30 transition-all"
+          >
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-secondary to-accent flex items-center justify-center">
+              <Plus className="w-5 h-5 text-white" />
+            </div>
+            <div className="text-left">
+              <p className="text-sm font-medium text-foreground">Add Custom Food</p>
+              <p className="text-xs text-muted-foreground">Enter your own food with macros</p>
+            </div>
+          </motion.button>
+
           {/* Quick Add Foods */}
+          <div className="mb-2">
+            <span className="text-xs font-semibold text-muted-foreground">Quick Add</span>
+          </div>
           <div className="flex flex-wrap gap-2">
             {filteredFoods.map((food, index) => (
               <motion.button
@@ -557,6 +664,13 @@ export default function LogFoodPage() {
         open={foodDetailOpen}
         onOpenChange={setFoodDetailOpen}
         food={selectedFoodItem}
+        onAddFood={handleAddFood}
+      />
+
+      {/* Custom Food Sheet */}
+      <CustomFoodSheet
+        open={customFoodOpen}
+        onOpenChange={setCustomFoodOpen}
         onAddFood={handleAddFood}
       />
     </MobileLayout>
