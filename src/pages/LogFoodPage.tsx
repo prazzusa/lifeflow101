@@ -5,6 +5,7 @@ import { useNavigate } from "react-router-dom";
 import { MobileLayout, MobileContent } from "@/components/ui/mobile-layout";
 import { supabase } from "@/integrations/supabase/client";
 import { format } from "date-fns";
+import { FoodDetailSheet, FoodItem, SelectedFood } from "@/components/FoodDetailSheet";
 
 const mealTypes = [
   { id: "breakfast", label: "Breakfast", icon: Coffee, gradient: "from-warning to-warning/80" },
@@ -13,38 +14,62 @@ const mealTypes = [
   { id: "snack", label: "Snack", icon: Cookie, gradient: "from-primary to-secondary" },
 ];
 
-const quickFoods = [
-  { name: "Oatmeal", calories: 150, emoji: "🥣" },
-  { name: "Grilled Chicken", calories: 250, emoji: "🍗" },
-  { name: "Salad", calories: 120, emoji: "🥗" },
-  { name: "Banana", calories: 90, emoji: "🍌" },
-  { name: "Yogurt", calories: 100, emoji: "🥛" },
-  { name: "Sandwich", calories: 350, emoji: "🥪" },
-  { name: "Rice Bowl", calories: 400, emoji: "🍚" },
-  { name: "Smoothie", calories: 180, emoji: "🥤" },
+// Enhanced food data with macros and serving info
+const quickFoods: FoodItem[] = [
+  { name: "Oatmeal", emoji: "🥣", baseCalories: 150, baseServing: 100, servingUnit: "g", macros: { protein: 5, carbs: 27, fat: 3 } },
+  { name: "Grilled Chicken", emoji: "🍗", baseCalories: 165, baseServing: 100, servingUnit: "g", macros: { protein: 31, carbs: 0, fat: 3.6 } },
+  { name: "Salad", emoji: "🥗", baseCalories: 120, baseServing: 150, servingUnit: "g", macros: { protein: 3, carbs: 12, fat: 7 } },
+  { name: "Banana", emoji: "🍌", baseCalories: 89, baseServing: 1, servingUnit: "piece", macros: { protein: 1.1, carbs: 23, fat: 0.3 } },
+  { name: "Yogurt", emoji: "🥛", baseCalories: 100, baseServing: 150, servingUnit: "g", macros: { protein: 10, carbs: 12, fat: 2 } },
+  { name: "Sandwich", emoji: "🥪", baseCalories: 350, baseServing: 1, servingUnit: "piece", macros: { protein: 15, carbs: 35, fat: 15 } },
+  { name: "Rice Bowl", emoji: "🍚", baseCalories: 400, baseServing: 250, servingUnit: "g", macros: { protein: 8, carbs: 80, fat: 4 } },
+  { name: "Smoothie", emoji: "🥤", baseCalories: 180, baseServing: 300, servingUnit: "ml", macros: { protein: 5, carbs: 35, fat: 2 } },
+  { name: "Milk", emoji: "🥛", baseCalories: 103, baseServing: 250, servingUnit: "ml", macros: { protein: 8, carbs: 12, fat: 2.4 } },
+  { name: "Orange Juice", emoji: "🍊", baseCalories: 112, baseServing: 250, servingUnit: "ml", macros: { protein: 1.7, carbs: 26, fat: 0.5 } },
+  { name: "Protein Shake", emoji: "🥤", baseCalories: 150, baseServing: 350, servingUnit: "ml", macros: { protein: 25, carbs: 8, fat: 2 } },
+  { name: "Eggs", emoji: "🥚", baseCalories: 155, baseServing: 2, servingUnit: "piece", macros: { protein: 13, carbs: 1.1, fat: 11 } },
+  { name: "Avocado", emoji: "🥑", baseCalories: 160, baseServing: 100, servingUnit: "g", macros: { protein: 2, carbs: 9, fat: 15 } },
+  { name: "Almonds", emoji: "🥜", baseCalories: 164, baseServing: 28, servingUnit: "g", macros: { protein: 6, carbs: 6, fat: 14 } },
 ];
 
 export default function LogFoodPage() {
   const navigate = useNavigate();
   const [selectedMeal, setSelectedMeal] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
-  const [selectedFoods, setSelectedFoods] = useState<typeof quickFoods>([]);
+  const [selectedFoods, setSelectedFoods] = useState<SelectedFood[]>([]);
   const [showSuccess, setShowSuccess] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+
+  // Food detail sheet state
+  const [foodDetailOpen, setFoodDetailOpen] = useState(false);
+  const [selectedFoodItem, setSelectedFoodItem] = useState<FoodItem | null>(null);
 
   // Scan modal state and refs
   const [showScanModal, setShowScanModal] = useState<null | 'barcode' | 'meal'>(null);
   const [scannerSupported, setScannerSupported] = useState<boolean>(false);
   const [scanResult, setScanResult] = useState<string | null>(null);
   const [isScanning, setIsScanning] = useState(false);
-  const [mealScanResult, setMealScanResult] = useState<typeof quickFoods | null>(null);
+  const [mealScanResult, setMealScanResult] = useState<FoodItem[] | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
 
   const totalCalories = selectedFoods.reduce((sum, food) => sum + food.calories, 0);
+  const totalMacros = selectedFoods.reduce(
+    (acc, food) => ({
+      protein: acc.protein + food.adjustedMacros.protein,
+      carbs: acc.carbs + food.adjustedMacros.carbs,
+      fat: acc.fat + food.adjustedMacros.fat,
+    }),
+    { protein: 0, carbs: 0, fat: 0 }
+  );
 
-  const handleAddFood = (food: typeof quickFoods[0]) => {
+  const handleFoodTap = (food: FoodItem) => {
+    setSelectedFoodItem(food);
+    setFoodDetailOpen(true);
+  };
+
+  const handleAddFood = (food: SelectedFood) => {
     setSelectedFoods(prev => [...prev, food]);
   };
 
@@ -63,7 +88,7 @@ export default function LogFoodPage() {
         await supabase.from('food_logs').insert({
           user_id: user.id,
           meal_type: selectedMeal,
-          foods: selectedFoods,
+          foods: selectedFoods as unknown as any,
           total_calories: totalCalories,
           log_date: format(new Date(), 'yyyy-MM-dd'),
         });
@@ -189,7 +214,7 @@ export default function LogFoodPage() {
             {filteredFoods.map((food, index) => (
               <motion.button
                 key={food.name}
-                onClick={() => handleAddFood(food)}
+                onClick={() => handleFoodTap(food)}
                 initial={{ opacity: 0, scale: 0.9 }}
                 animate={{ opacity: 1, scale: 1 }}
                 transition={{ delay: 0.15 + index * 0.03 }}
@@ -198,7 +223,7 @@ export default function LogFoodPage() {
               >
                 <span>{food.emoji}</span>
                 <span className="text-foreground">{food.name}</span>
-                <span className="text-xs text-muted-foreground">{food.calories}cal</span>
+                <span className="text-xs text-muted-foreground">{food.baseCalories}cal</span>
               </motion.button>
             ))}
           </div>
@@ -218,6 +243,22 @@ export default function LogFoodPage() {
                 <span className="text-sm font-semibold text-success">{totalCalories} cal</span>
               </div>
             </div>
+
+            {/* Macro Summary */}
+            <div className="grid grid-cols-3 gap-2">
+              <div className="p-2 rounded-xl bg-success/10 border border-success/20 text-center">
+                <p className="text-lg font-bold text-success">{Math.round(totalMacros.protein)}g</p>
+                <p className="text-xs text-muted-foreground">Protein</p>
+              </div>
+              <div className="p-2 rounded-xl bg-primary/10 border border-primary/20 text-center">
+                <p className="text-lg font-bold text-primary">{Math.round(totalMacros.carbs)}g</p>
+                <p className="text-xs text-muted-foreground">Carbs</p>
+              </div>
+              <div className="p-2 rounded-xl bg-accent/10 border border-accent/20 text-center">
+                <p className="text-lg font-bold text-accent">{Math.round(totalMacros.fat)}g</p>
+                <p className="text-xs text-muted-foreground">Fat</p>
+              </div>
+            </div>
             
             <div className="space-y-2">
               <AnimatePresence mode="popLayout">
@@ -233,7 +274,12 @@ export default function LogFoodPage() {
                     <span className="text-2xl">{food.emoji}</span>
                     <div className="flex-1">
                       <p className="text-sm font-medium text-foreground">{food.name}</p>
-                      <p className="text-xs text-muted-foreground">{food.calories} calories</p>
+                      <p className="text-xs text-muted-foreground">
+                        {food.servingSize} {food.servingUnit} • {food.calories} cal
+                      </p>
+                      <p className="text-xs text-muted-foreground/70">
+                        P: {food.adjustedMacros.protein}g · C: {food.adjustedMacros.carbs}g · F: {food.adjustedMacros.fat}g
+                      </p>
                     </div>
                     <motion.button
                       onClick={() => handleRemoveFood(index)}
@@ -328,10 +374,11 @@ export default function LogFoodPage() {
                             if (!blob) return;
                             // Mock meal recognition: in real app, POST blob to recognition service
                             setIsScanning(true);
-                            const results = await new Promise<typeof quickFoods>((res) => setTimeout(() => res([
-                              { name: 'Salad', calories: 150, emoji: '🥗' },
-                              { name: 'Grilled Chicken', calories: 250, emoji: '🍗' }
-                            ]), 1200));
+                            // Mock meal recognition with proper FoodItem format
+                            const results = await new Promise<FoodItem[]>((res) => setTimeout(() => res([
+                              quickFoods.find(f => f.name === 'Salad')!,
+                              quickFoods.find(f => f.name === 'Grilled Chicken')!,
+                            ].filter(Boolean)), 1200));
                             setMealScanResult(results);
                             setIsScanning(false);
                             // stop camera
@@ -363,14 +410,14 @@ export default function LogFoodPage() {
                           <button
                             key={`${f.name}-${i}`}
                             onClick={() => {
-                              setSelectedFoods(prev => [...prev, f]);
+                              handleFoodTap(f);
                               setShowScanModal(null);
                             }}
                             className="px-3 py-2 rounded-full bg-muted/50 border border-border/50 text-sm flex items-center gap-2"
                           >
                             <span>{f.emoji}</span>
                             <span className="text-foreground">{f.name}</span>
-                            <span className="text-xs text-muted-foreground">{f.calories}cal</span>
+                            <span className="text-xs text-muted-foreground">{f.baseCalories}cal</span>
                           </button>
                         ))}
                       </div>
@@ -412,16 +459,23 @@ export default function LogFoodPage() {
                                 if (detections && detections.length > 0) {
                                   const val = detections[0].rawValue || detections[0].rawData;
                                   setScanResult(val);
-                                  // Mock fetching food by barcode
-                                  const food = await new Promise<typeof quickFoods[0]>((res) => setTimeout(() => res({ name: 'Protein Bar', calories: 220, emoji: '🍫' }), 800));
-                                  setSelectedFoods(prev => [...prev, food]);
+                                  // Mock fetching food by barcode - open detail sheet
+                                  const mockFood: FoodItem = { 
+                                    name: 'Protein Bar', 
+                                    emoji: '🍫', 
+                                    baseCalories: 220, 
+                                    baseServing: 1, 
+                                    servingUnit: 'piece', 
+                                    macros: { protein: 20, carbs: 25, fat: 8 } 
+                                  };
                                   // stop stream
                                   if (streamRef.current) {
                                     streamRef.current.getTracks().forEach(t => t.stop());
                                     streamRef.current = null;
                                   }
                                   setIsScanning(false);
-                                  setTimeout(() => setShowScanModal(null), 600);
+                                  setShowScanModal(null);
+                                  handleFoodTap(mockFood);
                                   return;
                                 }
                               } catch (err) {
@@ -446,8 +500,16 @@ export default function LogFoodPage() {
                           const code = prompt('Enter barcode value manually');
                           if (code) {
                             setScanResult(code);
-                            setSelectedFoods(prev => [...prev, { name: 'Product (manual)', calories: 200, emoji: '🍫' }]);
+                            const mockFood: FoodItem = { 
+                              name: 'Product (manual)', 
+                              emoji: '🍫', 
+                              baseCalories: 200, 
+                              baseServing: 1, 
+                              servingUnit: 'piece', 
+                              macros: { protein: 10, carbs: 20, fat: 5 } 
+                            };
                             setShowScanModal(null);
+                            handleFoodTap(mockFood);
                           }
                         }}
                         className="px-3 py-2 rounded-full bg-muted/50 border border-border/50"
@@ -489,6 +551,14 @@ export default function LogFoodPage() {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* Food Detail Sheet */}
+      <FoodDetailSheet
+        open={foodDetailOpen}
+        onOpenChange={setFoodDetailOpen}
+        food={selectedFoodItem}
+        onAddFood={handleAddFood}
+      />
     </MobileLayout>
   );
 }
