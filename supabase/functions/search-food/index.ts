@@ -1,0 +1,190 @@
+import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+
+const corsHeaders = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+};
+
+// USDA FoodData Central API - free to use with demo key
+const USDA_API_URL = 'https://api.nal.usda.gov/fdc/v1';
+const USDA_API_KEY = 'DEMO_KEY'; // Free demo key, works for basic usage
+
+interface FoodSearchResult {
+  fdcId: number;
+  description: string;
+  dataType: string;
+  brandOwner?: string;
+  foodNutrients: Array<{
+    nutrientId: number;
+    nutrientName: string;
+    value: number;
+    unitName: string;
+  }>;
+  servingSize?: number;
+  servingSizeUnit?: string;
+}
+
+serve(async (req) => {
+  // Handle CORS preflight
+  if (req.method === 'OPTIONS') {
+    return new Response(null, { headers: corsHeaders });
+  }
+
+  try {
+    const { query, pageSize = 10 } = await req.json();
+
+    if (!query || query.trim().length < 2) {
+      return new Response(
+        JSON.stringify({ foods: [], error: 'Query must be at least 2 characters' }),
+        { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
+    // Search USDA FoodData Central
+    const searchUrl = `${USDA_API_URL}/foods/search?api_key=${USDA_API_KEY}&query=${encodeURIComponent(query)}&pageSize=${pageSize}&dataType=Foundation,SR Legacy,Branded`;
+    
+    const response = await fetch(searchUrl);
+    
+    if (!response.ok) {
+      throw new Error(`USDA API error: ${response.status}`);
+    }
+
+    const data = await response.json();
+    
+    // Transform results to our format
+    const foods = (data.foods || []).map((food: FoodSearchResult) => {
+      // Extract key nutrients
+      const getNutrient = (names: string[]) => {
+        const nutrient = food.foodNutrients?.find(n => 
+          names.some(name => n.nutrientName?.toLowerCase().includes(name.toLowerCase()))
+        );
+        return nutrient?.value || 0;
+      };
+
+      const calories = getNutrient(['energy', 'calories']);
+      const protein = getNutrient(['protein']);
+      const carbs = getNutrient(['carbohydrate']);
+      const fat = getNutrient(['total lipid', 'fat']);
+
+      // Determine serving unit based on food type
+      let servingUnit: 'g' | 'ml' | 'piece' = 'g';
+      const description = food.description.toLowerCase();
+      if (description.includes('juice') || description.includes('milk') || description.includes('beverage') || description.includes('drink')) {
+        servingUnit = 'ml';
+      }
+
+      return {
+        fdcId: food.fdcId,
+        name: food.description,
+        brandOwner: food.brandOwner,
+        emoji: getFoodEmoji(food.description),
+        baseCalories: Math.round(calories),
+        baseServing: food.servingSize || 100,
+        servingUnit,
+        macros: {
+          protein: Math.round(protein * 10) / 10,
+          carbs: Math.round(carbs * 10) / 10,
+          fat: Math.round(fat * 10) / 10,
+        },
+      };
+    });
+
+    return new Response(
+      JSON.stringify({ foods }),
+      { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+    );
+  } catch (error) {
+    console.error('Food search error:', error);
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+    return new Response(
+      JSON.stringify({ foods: [], error: errorMessage }),
+      { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+    );
+  }
+});
+
+function getFoodEmoji(name: string): string {
+  const lower = name.toLowerCase();
+  
+  // Fruits
+  if (lower.includes('apple')) return '🍎';
+  if (lower.includes('banana')) return '🍌';
+  if (lower.includes('orange')) return '🍊';
+  if (lower.includes('grape')) return '🍇';
+  if (lower.includes('strawberry')) return '🍓';
+  if (lower.includes('watermelon')) return '🍉';
+  if (lower.includes('lemon')) return '🍋';
+  if (lower.includes('peach')) return '🍑';
+  if (lower.includes('cherry')) return '🍒';
+  if (lower.includes('mango')) return '🥭';
+  if (lower.includes('pineapple')) return '🍍';
+  if (lower.includes('coconut')) return '🥥';
+  if (lower.includes('avocado')) return '🥑';
+  
+  // Vegetables
+  if (lower.includes('carrot')) return '🥕';
+  if (lower.includes('broccoli')) return '🥦';
+  if (lower.includes('corn')) return '🌽';
+  if (lower.includes('potato')) return '🥔';
+  if (lower.includes('tomato')) return '🍅';
+  if (lower.includes('cucumber')) return '🥒';
+  if (lower.includes('salad') || lower.includes('lettuce')) return '🥗';
+  if (lower.includes('pepper')) return '🌶️';
+  if (lower.includes('onion')) return '🧅';
+  if (lower.includes('garlic')) return '🧄';
+  
+  // Proteins
+  if (lower.includes('chicken')) return '🍗';
+  if (lower.includes('beef') || lower.includes('steak')) return '🥩';
+  if (lower.includes('pork') || lower.includes('bacon')) return '🥓';
+  if (lower.includes('fish') || lower.includes('salmon') || lower.includes('tuna')) return '🐟';
+  if (lower.includes('shrimp') || lower.includes('prawn')) return '🦐';
+  if (lower.includes('egg')) return '🥚';
+  if (lower.includes('turkey')) return '🦃';
+  
+  // Dairy
+  if (lower.includes('milk')) return '🥛';
+  if (lower.includes('cheese')) return '🧀';
+  if (lower.includes('yogurt')) return '🥛';
+  if (lower.includes('butter')) return '🧈';
+  if (lower.includes('ice cream')) return '🍨';
+  
+  // Grains & Bread
+  if (lower.includes('bread')) return '🍞';
+  if (lower.includes('rice')) return '🍚';
+  if (lower.includes('pasta') || lower.includes('spaghetti')) return '🍝';
+  if (lower.includes('pizza')) return '🍕';
+  if (lower.includes('sandwich')) return '🥪';
+  if (lower.includes('burger') || lower.includes('hamburger')) return '🍔';
+  if (lower.includes('taco')) return '🌮';
+  if (lower.includes('burrito')) return '🌯';
+  if (lower.includes('cereal') || lower.includes('oat')) return '🥣';
+  if (lower.includes('pancake') || lower.includes('waffle')) return '🧇';
+  
+  // Drinks
+  if (lower.includes('coffee')) return '☕';
+  if (lower.includes('tea')) return '🍵';
+  if (lower.includes('juice')) return '🧃';
+  if (lower.includes('smoothie')) return '🥤';
+  if (lower.includes('soda') || lower.includes('cola')) return '🥤';
+  if (lower.includes('water')) return '💧';
+  if (lower.includes('beer')) return '🍺';
+  if (lower.includes('wine')) return '🍷';
+  
+  // Sweets
+  if (lower.includes('chocolate')) return '🍫';
+  if (lower.includes('cookie')) return '🍪';
+  if (lower.includes('cake')) return '🍰';
+  if (lower.includes('donut') || lower.includes('doughnut')) return '🍩';
+  if (lower.includes('candy')) return '🍬';
+  if (lower.includes('honey')) return '🍯';
+  
+  // Nuts & Snacks
+  if (lower.includes('nut') || lower.includes('almond') || lower.includes('peanut')) return '🥜';
+  if (lower.includes('popcorn')) return '🍿';
+  if (lower.includes('pretzel')) return '🥨';
+  if (lower.includes('chip') || lower.includes('crisp')) return '🍟';
+  
+  // Default
+  return '🍽️';
+}
