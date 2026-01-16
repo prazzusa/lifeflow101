@@ -1,9 +1,11 @@
 import { motion } from "framer-motion";
 import { Drawer } from "vaul";
-import { Minus, Plus } from "lucide-react";
+import { Minus, Plus, Heart } from "lucide-react";
 import { useState, useEffect } from "react";
+import { supabase } from "@/integrations/supabase/client";
 
 export interface FoodItem {
+  id?: string; // for favorites
   name: string;
   emoji: string;
   baseCalories: number; // per base serving
@@ -31,6 +33,8 @@ interface FoodDetailSheetProps {
   onOpenChange: (open: boolean) => void;
   food: FoodItem | null;
   onAddFood: (food: SelectedFood) => void;
+  isFavorite?: boolean;
+  onToggleFavorite?: (food: FoodItem) => void;
 }
 
 const unitLabels: Record<string, string> = {
@@ -49,7 +53,7 @@ const unitSteps: Record<string, number> = {
   piece: 1,
 };
 
-export function FoodDetailSheet({ open, onOpenChange, food, onAddFood }: FoodDetailSheetProps) {
+export function FoodDetailSheet({ open, onOpenChange, food, onAddFood, isFavorite, onToggleFavorite }: FoodDetailSheetProps) {
   const [servingSize, setServingSize] = useState(food?.baseServing || 100);
 
   useEffect(() => {
@@ -98,12 +102,25 @@ export function FoodDetailSheet({ open, onOpenChange, food, onAddFood }: FoodDet
             <div className="w-16 h-16 rounded-2xl bg-muted/50 flex items-center justify-center text-4xl">
               {food.emoji}
             </div>
-            <div>
+            <div className="flex-1">
               <h3 className="text-xl font-bold text-foreground">{food.name}</h3>
               <p className="text-sm text-muted-foreground">
                 {food.baseCalories} cal per {food.baseServing} {unitLabels[food.servingUnit]}
               </p>
             </div>
+            {onToggleFavorite && (
+              <motion.button
+                whileTap={{ scale: 0.9 }}
+                onClick={() => onToggleFavorite(food)}
+                className={`w-12 h-12 rounded-xl flex items-center justify-center transition-colors ${
+                  isFavorite 
+                    ? "bg-destructive/20 text-destructive" 
+                    : "bg-muted/50 text-muted-foreground hover:bg-muted"
+                }`}
+              >
+                <Heart className={`w-5 h-5 ${isFavorite ? "fill-current" : ""}`} />
+              </motion.button>
+            )}
           </div>
 
           {/* Serving Size Stepper */}
