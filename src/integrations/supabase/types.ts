@@ -44,6 +44,48 @@ export type Database = {
         }
         Relationships: []
       }
+      favorite_foods: {
+        Row: {
+          base_calories: number
+          base_serving: number
+          carbs: number
+          created_at: string
+          emoji: string
+          fat: number
+          id: string
+          name: string
+          protein: number
+          serving_unit: string
+          user_id: string
+        }
+        Insert: {
+          base_calories: number
+          base_serving?: number
+          carbs?: number
+          created_at?: string
+          emoji?: string
+          fat?: number
+          id?: string
+          name: string
+          protein?: number
+          serving_unit?: string
+          user_id: string
+        }
+        Update: {
+          base_calories?: number
+          base_serving?: number
+          carbs?: number
+          created_at?: string
+          emoji?: string
+          fat?: number
+          id?: string
+          name?: string
+          protein?: number
+          serving_unit?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       food_logs: {
         Row: {
           created_at: string

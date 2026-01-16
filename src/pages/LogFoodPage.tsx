@@ -1,12 +1,13 @@
 import { motion, AnimatePresence } from "framer-motion";
 import { useState, useRef, useEffect } from "react";
-import { ArrowLeft, Utensils, Search, Flame, Check, Coffee, Sun, Moon, Cookie, Camera, Barcode, Plus, Loader2, Globe } from "lucide-react";
+import { ArrowLeft, Utensils, Search, Flame, Check, Coffee, Sun, Moon, Cookie, Camera, Barcode, Plus, Loader2, Globe, Heart } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { MobileLayout, MobileContent } from "@/components/ui/mobile-layout";
 import { supabase } from "@/integrations/supabase/client";
 import { format } from "date-fns";
 import { FoodDetailSheet, FoodItem, SelectedFood } from "@/components/FoodDetailSheet";
 import { CustomFoodSheet } from "@/components/CustomFoodSheet";
+import { useToast } from "@/hooks/use-toast";
 
 const mealTypes = [
   { id: "breakfast", label: "Breakfast", icon: Coffee, gradient: "from-warning to-warning/80" },
@@ -35,6 +36,7 @@ const quickFoods: FoodItem[] = [
 
 export default function LogFoodPage() {
   const navigate = useNavigate();
+  const { toast } = useToast();
   const [selectedMeal, setSelectedMeal] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedFoods, setSelectedFoods] = useState<SelectedFood[]>([]);
@@ -54,6 +56,10 @@ export default function LogFoodPage() {
   const [showUsdaResults, setShowUsdaResults] = useState(false);
   const searchTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
+  // Favorites state
+  const [favorites, setFavorites] = useState<FoodItem[]>([]);
+  const [showFavorites, setShowFavorites] = useState(true);
+
   // Scan modal state and refs
   const [showScanModal, setShowScanModal] = useState<null | 'barcode' | 'meal'>(null);
   const [scannerSupported, setScannerSupported] = useState<boolean>(false);
@@ -63,6 +69,38 @@ export default function LogFoodPage() {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
+
+  // Fetch favorites on mount
+  useEffect(() => {
+    const fetchFavorites = async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+
+      const { data } = await supabase
+        .from('favorite_foods')
+        .select('*')
+        .eq('user_id', user.id)
+        .order('created_at', { ascending: false });
+
+      if (data) {
+        setFavorites(data.map(f => ({
+          id: f.id,
+          name: f.name,
+          emoji: f.emoji,
+          baseCalories: f.base_calories,
+          baseServing: f.base_serving,
+          servingUnit: f.serving_unit as FoodItem['servingUnit'],
+          macros: {
+            protein: Number(f.protein),
+            carbs: Number(f.carbs),
+            fat: Number(f.fat),
+          },
+        })));
+      }
+    };
+
+    fetchFavorites();
+  }, []);
 
   // Search USDA when query changes
   useEffect(() => {
@@ -119,6 +157,68 @@ export default function LogFoodPage() {
 
   const handleAddFood = (food: SelectedFood) => {
     setSelectedFoods(prev => [...prev, food]);
+  };
+
+  const isFoodFavorite = (food: FoodItem) => {
+    return favorites.some(f => f.name === food.name);
+  };
+
+  const handleToggleFavorite = async (food: FoodItem) => {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return;
+
+    const existingFavorite = favorites.find(f => f.name === food.name);
+    
+    if (existingFavorite) {
+      // Remove from favorites
+      await supabase
+        .from('favorite_foods')
+        .delete()
+        .eq('id', existingFavorite.id);
+      
+      setFavorites(prev => prev.filter(f => f.id !== existingFavorite.id));
+      toast({
+        title: "Removed from favorites",
+        description: `${food.name} has been removed from your favorites.`,
+      });
+    } else {
+      // Add to favorites
+      const { data, error } = await supabase
+        .from('favorite_foods')
+        .insert({
+          user_id: user.id,
+          name: food.name,
+          emoji: food.emoji,
+          base_calories: food.baseCalories,
+          base_serving: food.baseServing,
+          serving_unit: food.servingUnit,
+          protein: food.macros.protein,
+          carbs: food.macros.carbs,
+          fat: food.macros.fat,
+        })
+        .select()
+        .single();
+
+      if (!error && data) {
+        setFavorites(prev => [{
+          id: data.id,
+          name: data.name,
+          emoji: data.emoji,
+          baseCalories: data.base_calories,
+          baseServing: data.base_serving,
+          servingUnit: data.serving_unit as FoodItem['servingUnit'],
+          macros: {
+            protein: Number(data.protein),
+            carbs: Number(data.carbs),
+            fat: Number(data.fat),
+          },
+        }, ...prev]);
+        toast({
+          title: "Added to favorites",
+          description: `${food.name} has been added to your favorites.`,
+        });
+      }
+    }
   };
 
   const handleRemoveFood = (index: number) => {
@@ -312,6 +412,53 @@ export default function LogFoodPage() {
               <p className="text-xs text-muted-foreground">Enter your own food with macros</p>
             </div>
           </motion.button>
+
+          {/* Favorites Section */}
+          {favorites.length > 0 && (
+            <motion.div
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="mb-4"
+            >
+              <button
+                onClick={() => setShowFavorites(!showFavorites)}
+                className="flex items-center gap-2 mb-2 w-full"
+              >
+                <Heart className="w-4 h-4 text-destructive fill-destructive" />
+                <span className="text-xs font-semibold text-destructive">My Favorites</span>
+                <span className="text-xs text-muted-foreground">({favorites.length})</span>
+                <span className="text-xs text-muted-foreground ml-auto">
+                  {showFavorites ? '▼' : '▶'}
+                </span>
+              </button>
+              <AnimatePresence>
+                {showFavorites && (
+                  <motion.div
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: "auto" }}
+                    exit={{ opacity: 0, height: 0 }}
+                    className="flex flex-wrap gap-2 overflow-hidden"
+                  >
+                    {favorites.map((food, index) => (
+                      <motion.button
+                        key={`fav-${food.id}`}
+                        onClick={() => handleFoodTap(food)}
+                        initial={{ opacity: 0, scale: 0.9 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        transition={{ delay: index * 0.03 }}
+                        whileTap={{ scale: 0.95 }}
+                        className="px-4 py-2.5 rounded-full bg-destructive/10 border border-destructive/30 text-sm hover:bg-destructive/20 transition-all flex items-center gap-2"
+                      >
+                        <span>{food.emoji}</span>
+                        <span className="text-foreground">{food.name}</span>
+                        <Heart className="w-3 h-3 text-destructive fill-destructive" />
+                      </motion.button>
+                    ))}
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </motion.div>
+          )}
 
           {/* Quick Add Foods */}
           <div className="mb-2">
@@ -665,6 +812,8 @@ export default function LogFoodPage() {
         onOpenChange={setFoodDetailOpen}
         food={selectedFoodItem}
         onAddFood={handleAddFood}
+        isFavorite={selectedFoodItem ? isFoodFavorite(selectedFoodItem) : false}
+        onToggleFavorite={handleToggleFavorite}
       />
 
       {/* Custom Food Sheet */}
