@@ -43,8 +43,26 @@ export default function MorePage() {
   const [showSignOutDialog, setShowSignOutDialog] = useState(false);
 
   const handleSignOut = async () => {
+    // Clear all user-specific localStorage data
+    const keysToRemove = [
+      "goals360_onboarded",
+      "goals360_preferences",
+      "goals360_start_tour",
+      "goals360_habit_suggestions",
+      "goals360_has_habits",
+    ];
+    
+    // Also clear user-specific keys with dynamic user IDs
+    const allKeys = Object.keys(localStorage);
+    allKeys.forEach(key => {
+      if (key.startsWith("goals360_daily_snapshot_prev_completion_")) {
+        keysToRemove.push(key);
+      }
+    });
+    
+    keysToRemove.forEach(key => localStorage.removeItem(key));
+    
     await supabase.auth.signOut();
-    localStorage.removeItem("goals360_onboarded");
     navigate("/welcome");
   };
 
