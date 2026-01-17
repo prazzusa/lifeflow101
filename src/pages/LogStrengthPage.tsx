@@ -49,6 +49,7 @@ const generateWeekDates = () => {
 
 export default function LogStrengthPage() {
   const navigate = useNavigate();
+  const [userId, setUserId] = useState<string | null>(null);
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [selectedExercise, setSelectedExercise] = useState("Bench Press");
   const [sets, setSets] = useState(3);
@@ -61,10 +62,7 @@ export default function LogStrengthPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [showCreateExercise, setShowCreateExercise] = useState(false);
   const [newExerciseName, setNewExerciseName] = useState("");
-  const [customExercises, setCustomExercises] = useState<string[]>(() => {
-    const saved = localStorage.getItem("goals360_custom_exercises");
-    return saved ? JSON.parse(saved) : [];
-  });
+  const [customExercises, setCustomExercises] = useState<string[]>([]);
 
   // Combine default and custom exercises
   const allExercises = [...defaultStrengthExercises, ...customExercises].sort();
@@ -76,19 +74,29 @@ export default function LogStrengthPage() {
 
   const weekDates = generateWeekDates();
 
-  // Load saved custom exercises on mount
+  // Load user and custom exercises on mount
   useEffect(() => {
-    const saved = localStorage.getItem("goals360_custom_exercises");
-    if (saved) {
-      setCustomExercises(JSON.parse(saved));
-    }
+    const loadUser = async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (user) {
+        setUserId(user.id);
+        // Load user-specific custom exercises
+        const storageKey = `goals360_custom_exercises_${user.id}`;
+        const saved = localStorage.getItem(storageKey);
+        if (saved) {
+          setCustomExercises(JSON.parse(saved));
+        }
+      }
+    };
+    loadUser();
   }, []);
 
   const handleCreateExercise = () => {
-    if (newExerciseName.trim() && !allExercises.includes(newExerciseName.trim())) {
+    if (newExerciseName.trim() && !allExercises.includes(newExerciseName.trim()) && userId) {
       const updated = [...customExercises, newExerciseName.trim()];
       setCustomExercises(updated);
-      localStorage.setItem("goals360_custom_exercises", JSON.stringify(updated));
+      // Save with user-specific key
+      localStorage.setItem(`goals360_custom_exercises_${userId}`, JSON.stringify(updated));
       setSelectedExercise(newExerciseName.trim());
       setNewExerciseName("");
       setShowCreateExercise(false);

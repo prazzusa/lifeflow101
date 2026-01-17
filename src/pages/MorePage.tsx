@@ -55,7 +55,10 @@ export default function MorePage() {
     // Also clear user-specific keys with dynamic user IDs
     const allKeys = Object.keys(localStorage);
     allKeys.forEach(key => {
-      if (key.startsWith("goals360_daily_snapshot_prev_completion_")) {
+      if (
+        key.startsWith("goals360_daily_snapshot_prev_completion_") ||
+        key.startsWith("goals360_custom_exercises_")
+      ) {
         keysToRemove.push(key);
       }
     });

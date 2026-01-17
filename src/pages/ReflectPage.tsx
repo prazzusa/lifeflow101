@@ -1,9 +1,12 @@
 import { motion, AnimatePresence } from "framer-motion";
 import { useEffect, useState } from "react";
-import { Check, Sparkles, Plus, Search } from "lucide-react";
+import { Check, Sparkles, Plus } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { MobileLayout, MobileHeader, MobileContent } from "@/components/ui/mobile-layout";
 import { BottomNav } from "@/components/BottomNav";
+import { supabase } from "@/integrations/supabase/client";
+import { format } from "date-fns";
+import { useToast } from "@/hooks/use-toast";
 
 type Timeframe = "daily" | "weekly" | "monthly";
 
@@ -52,6 +55,8 @@ function getInsights(timeframe: Timeframe) {
 
 export default function ReflectPage() {
   const navigate = useNavigate();
+  const { toast } = useToast();
+  const [userId, setUserId] = useState<string | null>(null);
   const [subtitle, setSubtitle] = useState(subtitles[0]);
   const [timeframe, setTimeframe] = useState<Timeframe>("daily");
   const [insights, setInsights] = useState<string[]>(getInsights("daily"));
@@ -60,13 +65,27 @@ export default function ReflectPage() {
   const [savedAt, setSavedAt] = useState<number | null>(null);
   const [showSavedIndicator, setShowSavedIndicator] = useState(false);
   const [showPastModal, setShowPastModal] = useState(false);
+  const [pastReflections, setPastReflections] = useState<Reflection[]>([]);
+  const [isSaving, setIsSaving] = useState(false);
+
+  // Get user on mount
+  useEffect(() => {
+    const getUser = async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (user) {
+        setUserId(user.id);
+        loadPastReflections(user.id);
+      }
+    };
+    getUser();
+  }, []);
 
   // Choose subtitle per visit (rotate on each visit)
   useEffect(() => {
-    const idx = Number(localStorage.getItem("goals360_reflect_subtitle_index") || "0");
+    const idx = Number(sessionStorage.getItem("goals360_reflect_subtitle_index") || "0");
     const next = (idx + 1) % subtitles.length;
     setSubtitle(subtitles[next]);
-    localStorage.setItem("goals360_reflect_subtitle_index", String(next));
+    sessionStorage.setItem("goals360_reflect_subtitle_index", String(next));
   }, []);
 
   useEffect(() => {
@@ -79,45 +98,61 @@ export default function ReflectPage() {
     monthly: "Meditation was your most consistent habit this month — what did you learn?",
   };
 
-  // Auto-save text with debounce
-  useEffect(() => {
-    const id = setTimeout(() => {
-      if (textValue.trim().length > 0) {
-        setSavedAt(Date.now());
-        setShowSavedIndicator(true);
-        setTimeout(() => setShowSavedIndicator(false), 1400);
-        // Save partial
-        const reflections: Reflection[] = JSON.parse(localStorage.getItem("goals360_reflections") || "[]");
-        const draft: Reflection = { id: "draft-" + timeframe, date: new Date().toISOString(), timeframe, text: textValue };
-        // update or push
-        const existingIdx = reflections.findIndex(r => r.id === draft.id);
-        if (existingIdx >= 0) reflections[existingIdx] = draft;
-        else reflections.push(draft);
-        localStorage.setItem("goals360_reflections", JSON.stringify(reflections));
-      }
-    }, 800);
+  const loadPastReflections = async (uid: string) => {
+    const { data } = await supabase
+      .from("reflections")
+      .select("*")
+      .eq("user_id", uid)
+      .order("created_at", { ascending: false })
+      .limit(20);
 
-    return () => clearTimeout(id);
-  }, [textValue, timeframe]);
+    if (data) {
+      setPastReflections(data.map(r => ({
+        id: r.id,
+        date: r.created_at,
+        timeframe: "daily" as Timeframe, // Default since we don't store timeframe
+        text: r.content,
+        mood: r.mood,
+      })));
+    }
+  };
 
-  const saveReflection = () => {
-    const reflections: Reflection[] = JSON.parse(localStorage.getItem("goals360_reflections") || "[]");
-    const item: Reflection = {
-      id: Date.now().toString(),
-      date: new Date().toISOString(),
-      timeframe,
-      text: textValue,
-    };
-    reflections.push(item);
-    localStorage.setItem("goals360_reflections", JSON.stringify(reflections));
-    // success micro-interaction
-    setSavedAt(Date.now());
-    setShowSavedIndicator(true);
-    setTimeout(() => setShowSavedIndicator(false), 1400);
-    // clear draft
-    setTextValue("");
-    // Redirect home after a short success moment
-    setTimeout(() => navigate("/"), 700);
+  const saveReflection = async () => {
+    if (!userId || !textValue.trim() || isSaving) return;
+    setIsSaving(true);
+
+    try {
+      const { error } = await supabase.from("reflections").insert({
+        user_id: userId,
+        content: textValue.trim(),
+        reflection_date: format(new Date(), "yyyy-MM-dd"),
+        mood: null, // Could be enhanced to capture mood
+      });
+
+      if (error) throw error;
+
+      // Success micro-interaction
+      setSavedAt(Date.now());
+      setShowSavedIndicator(true);
+      setTimeout(() => setShowSavedIndicator(false), 1400);
+      
+      // Clear text
+      setTextValue("");
+      
+      // Reload past reflections
+      loadPastReflections(userId);
+      
+      // Redirect home after a short success moment
+      setTimeout(() => navigate("/"), 700);
+    } catch (error) {
+      console.error("Error saving reflection:", error);
+      toast({
+        title: "Couldn't save reflection",
+        description: "Please try again.",
+        variant: "destructive",
+      });
+      setIsSaving(false);
+    }
   };
 
   const placeholderFor = (tf: Timeframe) => {
@@ -132,10 +167,6 @@ export default function ReflectPage() {
     setTextValue((t) => (t ? t + "\n" + prompt : prompt));
   };
 
-  const loadPastReflections = () => {
-    return JSON.parse(localStorage.getItem("goals360_reflections") || "[]") as Reflection[];
-  };
-
   return (
     <MobileLayout className="bg-[linear-gradient(180deg,#1B1430,#0E0B16)]">
       <MobileHeader
@@ -144,8 +175,6 @@ export default function ReflectPage() {
         rightAction={(
           <button
             onClick={() => {
-              // quick new reflection focus: open pods
-              // Scroll to input (simple approach)
               const el = document.querySelector('#reflect-input');
               if (el) (el as HTMLElement).focus();
             }}
@@ -235,16 +264,20 @@ export default function ReflectPage() {
                 </div>
 
                 <div className="mt-2 flex items-center justify-between">
-                  <div className="text-xs text-muted-foreground">{showSavedIndicator ? 'Saved' : 'Autosave'}</div>
-                  <button onClick={saveReflection} className="px-4 py-2 rounded-full bg-gradient-to-r from-accent to-primary text-white font-semibold shadow-lg">Save Reflection</button>
+                  <div className="text-xs text-muted-foreground">{showSavedIndicator ? 'Saved' : ''}</div>
+                  <button 
+                    onClick={saveReflection} 
+                    disabled={!textValue.trim() || isSaving || !userId}
+                    className="px-4 py-2 rounded-full bg-gradient-to-r from-accent to-primary text-white font-semibold shadow-lg disabled:opacity-50"
+                  >
+                    {isSaving ? "Saving..." : "Save Reflection"}
+                  </button>
                 </div>
               </div>
             </div>
 
           </div>
         </div>
-
-
 
       </MobileContent>
 
@@ -261,8 +294,8 @@ export default function ReflectPage() {
               </div>
 
               <div className="space-y-3 max-h-[50vh] overflow-auto">
-                {loadPastReflections().length === 0 && <div className="text-sm text-muted-foreground">No past reflections yet. Try writing a short reflection to get started.</div>}
-                {loadPastReflections().map(r => (
+                {pastReflections.length === 0 && <div className="text-sm text-muted-foreground">No past reflections yet. Try writing a short reflection to get started.</div>}
+                {pastReflections.map(r => (
                   <div key={r.id} className="p-3 rounded-xl bg-[rgba(255,255,255,0.02)] border border-[rgba(255,255,255,0.03)]">
                     <div className="flex items-center justify-between mb-1">
                       <div className="text-sm text-muted-foreground">{new Date(r.date).toLocaleString()}</div>
