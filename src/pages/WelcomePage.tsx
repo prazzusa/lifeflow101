@@ -90,11 +90,11 @@ export default function WelcomePage() {
   const handleGoogleSignIn = async () => {
     setIsSigningIn(true);
     try {
-      // Determine redirect URL based on platform
-      let redirectTo = `${window.location.origin}/`;
+      // Redirect to /auth which handles proper profile checking and routing
+      let redirectTo = `${window.location.origin}/auth`;
       if (Capacitor.isNativePlatform()) {
         // For mobile, use the app's custom URL scheme
-        redirectTo = `com.goals360.app://`;
+        redirectTo = `com.goals360.app://auth`;
       }
       
       const { error } = await supabase.auth.signInWithOAuth({
@@ -104,7 +104,7 @@ export default function WelcomePage() {
         },
       });
       if (error) throw error;
-      // Note: User will be redirected to Google, then back to the app
+      // Note: User will be redirected to Google, then back to /auth
     } catch (error: any) {
       toast.error(error.message || "Failed to sign in with Google");
       setIsSigningIn(false);
