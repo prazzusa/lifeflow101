@@ -10,10 +10,10 @@ import { BottomNav } from "@/components/BottomNav";
 import { FloatingActionButton } from "@/components/FloatingActionButton";
 import { NewUserWelcomeScreen } from "@/components/NewUserWelcomeScreen";
 import { InteractiveTour } from "@/components/InteractiveTour";
-import { Bell, Sparkles, CheckSquare, Dumbbell, Apple, Heart, } from "lucide-react";
+import { Bell, CheckSquare, Dumbbell, Apple, Heart } from "lucide-react";
 import { useUserProfile } from "@/hooks/useUserProfile";
+import { useHabits, Habit } from "@/hooks/useHabits";
 import { useToast } from "@/hooks/use-toast";
-import { ToastAction } from "@/components/ui/toast";
 import { Haptics, ImpactStyle } from "@capacitor/haptics";
 import { Capacitor } from "@capacitor/core";
 import { supabase } from "@/integrations/supabase/client";
@@ -25,16 +25,6 @@ const moodColors: Record<string, string> = {
   good: "#F2C94C",
   great: "#F2994A",
 };
-
-interface Habit {
-  id: string;
-  title: string;
-  icon: string;
-  category: "personal" | "professional" | "fitness" | "financial";
-  completed: boolean;
-  note?: string;
-  progress?: number;
-}
 
 const categoryColors: Record<string, string> = {
   fitness: "hsl(142, 71%, 45%)",
@@ -188,13 +178,14 @@ const quickActions = [
 
 export default function HomePage() {
   const navigate = useNavigate();
-  const { profile, isLoading, hasFitness, hasPersonal, hasProfessional } = useUserProfile();
+  const { profile, isLoading: profileLoading, hasFitness, hasPersonal, hasProfessional } = useUserProfile();
+  const { habits, isLoading: habitsLoading, toggleComplete, setProgress, userId } = useHabits();
   
-  const [habits, setHabits] = useState<Habit[]>([]);
-  const [habitsInitialized, setHabitsInitialized] = useState(false);
   const [isTourOpen, setIsTourOpen] = useState(false);
   const [todayMood, setTodayMood] = useState<string | null>(null);
   const [snapshotDelta, setSnapshotDelta] = useState(0);
+
+  const isLoading = profileLoading || habitsLoading;
 
   // Fetch today's check-in mood
   useEffect(() => {
@@ -225,30 +216,6 @@ export default function HomePage() {
     }
   }, []);
 
-  useEffect(() => {
-    if (!isLoading && !habitsInitialized) {
-      const saved = localStorage.getItem("goals360_habits");
-      if (saved) {
-        const parsedHabits = JSON.parse(saved).map((h:any) => ({
-          ...h,
-          progress: h.progress ?? 0,
-          completed: h.completed ?? false,
-          streak: h.streak ?? 0,
-        }));
-        setHabits(parsedHabits.length > 0 ? parsedHabits : []);
-      } else {
-        setHabits([]);
-      }
-      setHabitsInitialized(true);
-    }
-  }, [isLoading, habitsInitialized]);
-
-  useEffect(() => {
-    if (habitsInitialized && habits.length > 0) {
-      localStorage.setItem("goals360_habits", JSON.stringify(habits));
-    }
-  }, [habits, habitsInitialized]);
-
   const { toast } = useToast();
 
   const behaviorInsight = getBehaviorInsight(habits);
@@ -258,16 +225,12 @@ export default function HomePage() {
   });
 
   const handleSetProgress = (id: string, progress: number) => {
-    setHabits(prev => prev.map(h => h.id === id ? { ...h, progress } : h));
+    setProgress(id, progress);
   };
 
-  const handleComplete = (id: string) => {
-    const prevSnapshot = JSON.parse(JSON.stringify(habits));
+  const handleComplete = async (id: string) => {
     const habit = habits.find(h => h.id === id);
     if (!habit) return;
-
-    // mark complete
-    setHabits(prev => prev.map(h => h.id === id ? { ...h, completed: true, progress: 100 } : h));
 
     // Haptic feedback
     if (Capacitor.isNativePlatform()) {
@@ -276,18 +239,13 @@ export default function HomePage() {
       navigator.vibrate?.(50);
     }
 
-    // Show undo toast
-    const t = toast({
+    // Toggle complete (optimistic update handled in hook)
+    await toggleComplete(id);
+
+    // Show toast
+    toast({
       title: "Marked complete",
       description: habit.title,
-      action: (
-        <ToastAction altText="Undo habit completion" onClick={() => {
-          setHabits(prevSnapshot);
-          t.dismiss && t.dismiss();
-        }}>
-          Undo
-        </ToastAction>
-      ),
     });
   };
 
@@ -328,22 +286,24 @@ export default function HomePage() {
   const hasFinancialFocus = profile.focusAreas.includes("financial");
 
   useEffect(() => {
-    if (!habitsInitialized || isLoading) return;
+    if (isLoading) return;
     try {
-      const prev = localStorage.getItem("goals360_daily_snapshot_prev_completion");
+      // Use user-specific key for snapshot delta
+      const storageKey = userId ? `goals360_daily_snapshot_prev_completion_${userId}` : "goals360_daily_snapshot_prev_completion";
+      const prev = localStorage.getItem(storageKey);
       const prevValue = prev ? parseInt(prev, 10) : null;
       if (prevValue !== null && !Number.isNaN(prevValue)) {
         setSnapshotDelta(todayCompletion - prevValue);
       } else {
         setSnapshotDelta(0);
       }
-      localStorage.setItem("goals360_daily_snapshot_prev_completion", String(todayCompletion));
+      localStorage.setItem(storageKey, String(todayCompletion));
     } catch {
       setSnapshotDelta(0);
     }
-  }, [todayCompletion, habitsInitialized, isLoading]);
+  }, [todayCompletion, isLoading, userId]);
 
-  const isNewUser = habits.length === 0 && !isLoading && habitsInitialized;
+  const isNewUser = habits.length === 0 && !isLoading;
   
   const handleNeedHelpSettingHabits = () => {
     const suggestions = getPersonaBasedHabitSuggestions(
@@ -366,7 +326,7 @@ export default function HomePage() {
     return <NewUserWelcomeScreen />;
   }
 
-  if (!habitsInitialized || isLoading) {
+  if (isLoading) {
     return null;
   }
 
