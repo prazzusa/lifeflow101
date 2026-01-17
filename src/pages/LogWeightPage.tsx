@@ -1,27 +1,75 @@
 import { motion, AnimatePresence } from "framer-motion";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { ArrowLeft, Scale, TrendingUp, TrendingDown, Minus, Check, Target } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { MobileLayout, MobileContent } from "@/components/ui/mobile-layout";
+import { supabase } from "@/integrations/supabase/client";
+import { format } from "date-fns";
+import { useToast } from "@/hooks/use-toast";
 
 export default function LogWeightPage() {
   const navigate = useNavigate();
-  const [weight, setWeight] = useState(() => {
-    const lastWeight = localStorage.getItem("goals360_last_weight");
-    return lastWeight ? parseFloat(lastWeight) : 70;
-  });
+  const { toast } = useToast();
+  const [userId, setUserId] = useState<string | null>(null);
+  const [weight, setWeight] = useState(70);
   const [unit, setUnit] = useState<"kg" | "lbs">("kg");
-  const [goalWeight, setGoalWeight] = useState(() => {
-    const goal = localStorage.getItem("goals360_goal_weight");
-    return goal ? parseFloat(goal) : 65;
-  });
+  const [goalWeight, setGoalWeight] = useState(65);
   const [showSuccess, setShowSuccess] = useState(false);
   const [note, setNote] = useState("");
+  const [isSaving, setIsSaving] = useState(false);
+  const [lastLoggedWeight, setLastLoggedWeight] = useState<number | null>(null);
 
-  // Get weight history
-  const weightHistory = JSON.parse(localStorage.getItem("goals360_weight_logs") || "[]");
-  const lastLoggedWeight = weightHistory.length > 0 ? weightHistory[weightHistory.length - 1].weight : null;
-  
+  // Load user and their weight data
+  useEffect(() => {
+    const loadUserData = async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) {
+        navigate("/auth");
+        return;
+      }
+      
+      setUserId(user.id);
+
+      // Get user's profile for goal weight
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("target_weight_value, target_weight_unit, current_weight_value, current_weight_unit")
+        .eq("user_id", user.id)
+        .single();
+
+      if (profile) {
+        if (profile.target_weight_value) {
+          setGoalWeight(Number(profile.target_weight_value));
+        }
+        if (profile.target_weight_unit) {
+          setUnit(profile.target_weight_unit as "kg" | "lbs");
+        }
+        if (profile.current_weight_value) {
+          setWeight(Number(profile.current_weight_value));
+        }
+      }
+
+      // Get the last logged weight
+      const { data: lastLog } = await supabase
+        .from("weight_logs")
+        .select("weight_value, weight_unit")
+        .eq("user_id", user.id)
+        .order("log_date", { ascending: false })
+        .limit(1)
+        .single();
+
+      if (lastLog) {
+        setLastLoggedWeight(Number(lastLog.weight_value));
+        if (lastLog.weight_unit) {
+          setUnit(lastLog.weight_unit as "kg" | "lbs");
+        }
+        setWeight(Number(lastLog.weight_value));
+      }
+    };
+
+    loadUserData();
+  }, [navigate]);
+
   const weightDiff = lastLoggedWeight ? weight - lastLoggedWeight : 0;
   const toGoal = weight - goalWeight;
 
@@ -29,21 +77,43 @@ export default function LogWeightPage() {
     setWeight(prev => Math.max(20, Math.min(300, parseFloat((prev + delta).toFixed(1)))));
   };
 
-  const handleSave = () => {
-    const logs = JSON.parse(localStorage.getItem("goals360_weight_logs") || "[]");
-    logs.push({
-      id: Date.now().toString(),
-      date: new Date().toISOString(),
-      weight,
-      unit,
-      note: note.trim() || undefined,
-    });
-    localStorage.setItem("goals360_weight_logs", JSON.stringify(logs));
-    localStorage.setItem("goals360_last_weight", weight.toString());
-    localStorage.setItem("goals360_goal_weight", goalWeight.toString());
-    
-    setShowSuccess(true);
-    setTimeout(() => navigate("/"), 1500);
+  const handleSave = async () => {
+    if (!userId || isSaving) return;
+    setIsSaving(true);
+
+    try {
+      const { error } = await supabase.from("weight_logs").insert({
+        user_id: userId,
+        weight_value: weight,
+        weight_unit: unit,
+        log_date: format(new Date(), "yyyy-MM-dd"),
+        notes: note.trim() || null,
+      });
+
+      if (error) throw error;
+
+      // Update profile with current weight
+      await supabase
+        .from("profiles")
+        .update({
+          current_weight_value: weight,
+          current_weight_unit: unit,
+          target_weight_value: goalWeight,
+          target_weight_unit: unit,
+        })
+        .eq("user_id", userId);
+
+      setShowSuccess(true);
+      setTimeout(() => navigate("/"), 1500);
+    } catch (error) {
+      console.error("Error saving weight log:", error);
+      toast({
+        title: "Couldn't save weight",
+        description: "Please try again.",
+        variant: "destructive",
+      });
+      setIsSaving(false);
+    }
   };
 
   return (
@@ -219,11 +289,12 @@ export default function LogWeightPage() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.3 }}
           onClick={handleSave}
+          disabled={isSaving || !userId}
           whileTap={{ scale: 0.98 }}
-          className="w-full py-4 rounded-2xl text-base font-bold flex items-center justify-center gap-2 bg-gradient-to-r from-accent to-primary text-white shadow-lg shadow-accent/30"
+          className="w-full py-4 rounded-2xl text-base font-bold flex items-center justify-center gap-2 bg-gradient-to-r from-accent to-primary text-white shadow-lg shadow-accent/30 disabled:opacity-50"
         >
           <Scale className="w-5 h-5" />
-          Save Weight
+          {isSaving ? "Saving..." : "Save Weight"}
         </motion.button>
 
         <div className="h-8" />
