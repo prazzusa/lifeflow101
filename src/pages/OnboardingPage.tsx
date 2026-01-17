@@ -299,6 +299,8 @@ export default function OnboardingPage() {
   const [stepIndex, setStepIndex] = useState(0);
   const [direction, setDirection] = useState(1);
   const [isLoading, setIsLoading] = useState(false);
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [authUserId, setAuthUserId] = useState<string | null>(null);
   const [showResumePrompt, setShowResumePrompt] = useState(false);
   const [savedProgress, setSavedProgress] = useState<{ stepIndex: number; state: OnboardingState } | null>(null);
   
@@ -323,6 +325,8 @@ export default function OnboardingPage() {
     const checkAuth = async () => {
       const { data: { session } } = await supabase.auth.getSession();
       if (session?.user) {
+        setIsAuthenticated(true);
+        setAuthUserId(session.user.id);
         // User is authenticated via OAuth, check if they need to complete onboarding
         const hasOnboarded = localStorage.getItem("goals360_onboarded") === "true";
         if (hasOnboarded) {
@@ -347,6 +351,9 @@ export default function OnboardingPage() {
             }
           }
         }
+      } else {
+        setIsAuthenticated(false);
+        setAuthUserId(null);
       }
     };
     checkAuth();
@@ -354,6 +361,8 @@ export default function OnboardingPage() {
     // Listen for auth state changes
     const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
       if (event === "SIGNED_IN" && session?.user) {
+        setIsAuthenticated(true);
+        setAuthUserId(session.user.id);
         const hasOnboarded = localStorage.getItem("goals360_onboarded") === "true";
         
         if (hasOnboarded) {
@@ -377,6 +386,10 @@ export default function OnboardingPage() {
             // Stay on the onboarding page
           }
         }
+      }
+      if (event === "SIGNED_OUT") {
+        setIsAuthenticated(false);
+        setAuthUserId(null);
       }
     });
 
@@ -424,7 +437,11 @@ export default function OnboardingPage() {
     
     // If no selection yet, show minimal default flow
     if (state.focusAreas.length === 0) {
-      return [...baseSteps, "experience", "timeCommitment", "commitment", "encouragement", "account"];
+      const minimalSteps: StepType[] = [...baseSteps, "experience", "timeCommitment", "commitment", "encouragement"];
+      if (!isAuthenticated) {
+        minimalSteps.push("account");
+      }
+      return minimalSteps;
     }
     
     // Fitness branch: include physical metrics
@@ -443,15 +460,24 @@ export default function OnboardingPage() {
     }
     
     // Common ending steps
-    baseSteps.push("experience", "timeCommitment", "commitment", "encouragement", "account");
+    baseSteps.push("experience", "timeCommitment", "commitment", "encouragement");
+    if (!isAuthenticated) {
+      baseSteps.push("account");
+    }
     
     return baseSteps;
-  }, [state.focusAreas]);
+  }, [state.focusAreas, isAuthenticated]);
 
   const currentStep = steps[stepIndex];
   const totalSteps = steps.length;
   const progress = ((stepIndex + 1) / totalSteps) * 100;
   const isSkippable = SKIPPABLE_STEPS.includes(currentStep);
+
+  useEffect(() => {
+    if (stepIndex > steps.length - 1) {
+      setStepIndex(Math.max(steps.length - 1, 0));
+    }
+  }, [stepIndex, steps.length]);
 
   const canProceed = (): boolean => {
     switch (currentStep) {
@@ -530,10 +556,18 @@ export default function OnboardingPage() {
     }
   };
 
-  const handleNext = () => {
+  const handleNext = async () => {
     if (stepIndex < totalSteps - 1) {
       setDirection(1);
       setStepIndex(stepIndex + 1);
+      return;
+    }
+    if (isAuthenticated) {
+      if (!authUserId) {
+        toast.error("We couldn't confirm your account. Please try again.");
+        return;
+      }
+      await handleAuthComplete(authUserId, false);
     }
   };
 
@@ -630,6 +664,7 @@ export default function OnboardingPage() {
   };
 
   const getButtonText = () => {
+    if (currentStep === "encouragement" && isAuthenticated) return "Finish Setup";
     if (currentStep === "encouragement") return "Create Account";
     if (currentStep === "welcome") return "Let's Begin";
     return "Continue";
@@ -793,7 +828,7 @@ export default function OnboardingPage() {
               whileHover={{ scale: 1.02 }}
               whileTap={{ scale: 0.98 }}
               onClick={handleNext}
-              disabled={!canProceed()}
+              disabled={!canProceed() || isLoading}
               className={`w-full py-4 px-6 rounded-2xl text-lg font-semibold flex items-center justify-center gap-2 transition-all duration-300 ${
                 canProceed()
                   ? "gradient-primary text-primary-foreground shadow-lg"
