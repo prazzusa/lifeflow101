@@ -935,9 +935,9 @@ function AccountCreationStep({
     setErrorMessage(null);
     await triggerHaptic();
     try {
-      let redirectTo = `${window.location.origin}/`;
+      let redirectTo = `${window.location.origin}/auth`;
       if (Capacitor.isNativePlatform()) {
-        redirectTo = `com.goals360.app://`;
+        redirectTo = `com.goals360.app://auth`;
       }
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "google",
