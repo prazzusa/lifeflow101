@@ -8,6 +8,8 @@ import { useNavigate } from "react-router-dom";
 import { MobileLayout, MobileContent } from "@/components/ui/mobile-layout";
 import { Switch } from "@/components/ui/switch";
 import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import { getUserScopedItem, setUserScopedItem } from "@/lib/userStorage";
 
 interface AppSettings {
   theme: "dark" | "system";
@@ -32,21 +34,33 @@ const defaultSettings: AppSettings = {
 export default function SettingsScreen() {
   const navigate = useNavigate();
   const [settings, setSettings] = useState<AppSettings>(defaultSettings);
+  const [userId, setUserId] = useState<string | null>(null);
 
   useEffect(() => {
-    const saved = localStorage.getItem("goals360_settings");
-    if (saved) {
-      setSettings({ ...defaultSettings, ...JSON.parse(saved) });
-    }
+    const loadUserSettings = async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+      setUserId(user.id);
+      const saved = getUserScopedItem("goals360_settings", user.id);
+      if (saved) {
+        setSettings({ ...defaultSettings, ...JSON.parse(saved) });
+      }
+    };
+
+    loadUserSettings();
   }, []);
 
   const updateSetting = <K extends keyof AppSettings>(
     key: K,
     value: AppSettings[K]
   ) => {
+    if (!userId) {
+      toast.error("Please sign in to update settings.");
+      return;
+    }
     const updated = { ...settings, [key]: value };
     setSettings(updated);
-    localStorage.setItem("goals360_settings", JSON.stringify(updated));
+    setUserScopedItem("goals360_settings", userId, JSON.stringify(updated));
     toast.success("Settings updated");
   };
 

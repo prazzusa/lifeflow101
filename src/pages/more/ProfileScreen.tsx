@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { getUserScopedItem, setUserScopedItem } from "@/lib/userStorage";
 
 export default function ProfileScreen() {
   const navigate = useNavigate();
@@ -28,30 +29,29 @@ export default function ProfileScreen() {
   }, []);
 
   const loadProfile = async () => {
-    // Load from localStorage first
-    const savedPrefs = localStorage.getItem("goals360_preferences");
-    if (savedPrefs) {
-      try {
-        const parsed = JSON.parse(savedPrefs);
-        setProfile(prev => ({
-          ...prev,
-          name: parsed.name || "",
-          ageRange: parsed.ageRange || "",
-          heightValue: parsed.height?.value?.toString() || "",
-          heightUnit: parsed.height?.unit || "cm",
-          weightValue: parsed.currentWeight?.value?.toString() || "",
-          weightUnit: parsed.currentWeight?.unit || "kg",
-          useMetric: (parsed.height?.unit || "cm") === "cm",
-        }));
-      } catch (e) {
-        console.error("Failed to parse preferences:", e);
-      }
-    }
-
-    // Load from Supabase if authenticated
+    // Load from Supabase if authenticated (and scoped local storage)
     const { data: { session } } = await supabase.auth.getSession();
     if (session?.user) {
       setProfile(prev => ({ ...prev, email: session.user.email || "" }));
+
+      const savedPrefs = getUserScopedItem("goals360_preferences", session.user.id);
+      if (savedPrefs) {
+        try {
+          const parsed = JSON.parse(savedPrefs);
+          setProfile(prev => ({
+            ...prev,
+            name: parsed.name || "",
+            ageRange: parsed.ageRange || "",
+            heightValue: parsed.height?.value?.toString() || "",
+            heightUnit: parsed.height?.unit || "cm",
+            weightValue: parsed.currentWeight?.value?.toString() || "",
+            weightUnit: parsed.currentWeight?.unit || "kg",
+            useMetric: (parsed.height?.unit || "cm") === "cm",
+          }));
+        } catch (e) {
+          console.error("Failed to parse preferences:", e);
+        }
+      }
       
       const { data } = await supabase
         .from("profiles")
@@ -75,27 +75,26 @@ export default function ProfileScreen() {
   const handleSave = async () => {
     setIsLoading(true);
     
-    // Save to localStorage
-    const savedPrefs = localStorage.getItem("goals360_preferences");
-    const parsed = savedPrefs ? JSON.parse(savedPrefs) : {};
-    const updated = {
-      ...parsed,
-      name: profile.name,
-      ageRange: profile.ageRange,
-      height: {
-        value: parseFloat(profile.heightValue) || null,
-        unit: profile.heightUnit,
-      },
-      currentWeight: {
-        value: parseFloat(profile.weightValue) || null,
-        unit: profile.weightUnit,
-      },
-    };
-    localStorage.setItem("goals360_preferences", JSON.stringify(updated));
-
     // Save to Supabase if authenticated
     const { data: { session } } = await supabase.auth.getSession();
     if (session?.user) {
+      const savedPrefs = getUserScopedItem("goals360_preferences", session.user.id);
+      const parsed = savedPrefs ? JSON.parse(savedPrefs) : {};
+      const updated = {
+        ...parsed,
+        name: profile.name,
+        ageRange: profile.ageRange,
+        height: {
+          value: parseFloat(profile.heightValue) || null,
+          unit: profile.heightUnit,
+        },
+        currentWeight: {
+          value: parseFloat(profile.weightValue) || null,
+          unit: profile.weightUnit,
+        },
+      };
+      setUserScopedItem("goals360_preferences", session.user.id, JSON.stringify(updated));
+
       await supabase
         .from("profiles")
         .update({

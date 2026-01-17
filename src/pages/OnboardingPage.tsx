@@ -15,6 +15,7 @@ import { Capacitor } from "@capacitor/core";
 import { Haptics, ImpactStyle } from "@capacitor/haptics";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { getUserScopedItem, setUserScopedItem } from "@/lib/userStorage";
 
 // Types
 type FocusArea = "fitness" | "personal" | "professional";
@@ -331,7 +332,7 @@ export default function OnboardingPage() {
         setIsAuthenticated(true);
         setAuthUserId(session.user.id);
         // User is authenticated via OAuth, check if they need to complete onboarding
-        const hasOnboarded = localStorage.getItem("goals360_onboarded") === "true";
+        const hasOnboarded = getUserScopedItem("goals360_onboarded", session.user.id) === "true";
         if (hasOnboarded) {
           // User already onboarded, redirect to home
           navigate("/");
@@ -366,7 +367,7 @@ export default function OnboardingPage() {
       if (event === "SIGNED_IN" && session?.user) {
         setIsAuthenticated(true);
         setAuthUserId(session.user.id);
-        const hasOnboarded = localStorage.getItem("goals360_onboarded") === "true";
+        const hasOnboarded = getUserScopedItem("goals360_onboarded", session.user.id) === "true";
         
         if (hasOnboarded) {
           navigate("/");
@@ -381,7 +382,7 @@ export default function OnboardingPage() {
             
             if (profile) {
               // User has a profile, they've completed onboarding before
-              localStorage.setItem("goals360_onboarded", "true");
+              setUserScopedItem("goals360_onboarded", session.user.id, "true");
               navigate("/");
             }
           } catch (error) {
@@ -561,8 +562,8 @@ export default function OnboardingPage() {
 
   const completeOnboarding = async (userId: string, profileState: OnboardingState = state) => {
     await saveProfileToDatabase(userId, profileState);
-    localStorage.setItem("goals360_preferences", JSON.stringify(profileState));
-    localStorage.setItem("goals360_onboarded", "true");
+    setUserScopedItem("goals360_preferences", userId, JSON.stringify(profileState));
+    setUserScopedItem("goals360_onboarded", userId, "true");
     clearProgress();
     toast.success("Welcome to GOALS360!");
     navigate("/");
@@ -604,7 +605,7 @@ export default function OnboardingPage() {
     try {
       if (isSignIn) {
         // For sign-in, skip onboarding and go directly to home
-        localStorage.setItem("goals360_onboarded", "true");
+        setUserScopedItem("goals360_onboarded", userId, "true");
         toast.success("Welcome back to GOALS360!");
         navigate("/");
       } else {
@@ -878,7 +879,10 @@ function AccountCreationStep({
   initialMode?: "signup" | "signin";
   allowModeSwitch?: boolean;
 }) {
-  const [mode, setMode] = useState<"signup" | "signin">(initialMode);
+  const [mode, setMode] = useState<"signup" | "signin">(
+    allowModeSwitch ? initialMode : "signup"
+  );
+
   const [email, setEmail] = useState("");
   const [fullName, setFullName] = useState("");
   const [password, setPassword] = useState("");
@@ -890,12 +894,6 @@ function AccountCreationStep({
   const [forgotSent, setForgotSent] = useState(false);
   const [resendLoading, setResendLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!allowModeSwitch && mode !== "signup") {
-      setMode("signup");
-    }
-  }, [allowModeSwitch, mode]);
 
   const activeEmail = email || forgotEmail;
 
@@ -922,14 +920,16 @@ function AccountCreationStep({
     passwordRules.number &&
     passwordRules.special;
 
-  const passwordsMatch = mode === "signup" ? password === repeatPassword && repeatPassword.length > 0 : true;
+  const resolvedMode = allowModeSwitch ? mode : "signup";
+
+  const passwordsMatch = resolvedMode === "signup" ? password === repeatPassword && repeatPassword.length > 0 : true;
 
   const canSubmit = useMemo(() => {
-    if (mode === "signup") {
+    if (resolvedMode === "signup") {
       return emailValid && allPasswordRulesMet && passwordsMatch && !isSubmitting && !isLoading;
     }
     return emailValid && password.length > 0 && !isSubmitting && !isLoading;
-  }, [mode, emailValid, allPasswordRulesMet, passwordsMatch, password.length, isSubmitting, isLoading]);
+  }, [resolvedMode, emailValid, allPasswordRulesMet, passwordsMatch, password.length, isSubmitting, isLoading]);
 
   const triggerHaptic = async () => {
     if (!Capacitor.isNativePlatform()) return;
@@ -990,7 +990,9 @@ function AccountCreationStep({
     } catch (error: any) {
       if (error?.message?.toLowerCase().includes("already registered")) {
         setErrorMessage("Email already registered. Try signing in.");
-        setMode("signin");
+        if (allowModeSwitch) {
+          setMode("signin");
+        }
       } else if (error?.message?.toLowerCase().includes("password")) {
         setErrorMessage("Your password needs to meet the requirements below.");
       } else {
@@ -1265,7 +1267,7 @@ function AccountCreationStep({
           >
             {["signup", "signin"].map((key) => {
               const value = key as "signup" | "signin";
-              const active = mode === value;
+              const active = resolvedMode === value;
               return (
                 <motion.button
                   key={value}
@@ -1294,14 +1296,14 @@ function AccountCreationStep({
         {/* Auth content */}
         <AnimatePresence mode="wait">
           <motion.div
-            key={mode}
+            key={resolvedMode}
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
             transition={{ duration: 0.15 }}
             className="flex-1 flex flex-col gap-4"
           >
-            {mode === "signup" && (
+            {resolvedMode === "signup" && (
               <>
                 <div className="space-y-3">
                   <div>
@@ -1399,7 +1401,7 @@ function AccountCreationStep({
               </>
             )}
 
-            {mode === "signin" && (
+            {resolvedMode === "signin" && (
               <>
                 <div className="space-y-3">
                   <div>

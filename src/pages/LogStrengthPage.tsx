@@ -5,6 +5,8 @@ import { useNavigate } from "react-router-dom";
 import { MobileLayout, MobileContent } from "@/components/ui/mobile-layout";
 import { format, addDays, subDays, isSameDay } from "date-fns";
 import { supabase } from "@/integrations/supabase/client";
+import { getUserScopedItem, setUserScopedItem } from "@/lib/userStorage";
+import { useToast } from "@/hooks/use-toast";
 
 const defaultStrengthExercises = [
   // Upper Body - Chest
@@ -49,6 +51,8 @@ const generateWeekDates = () => {
 
 export default function LogStrengthPage() {
   const navigate = useNavigate();
+  const { toast } = useToast();
+  const [userId, setUserId] = useState<string | null>(null);
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [selectedExercise, setSelectedExercise] = useState("Bench Press");
   const [sets, setSets] = useState(3);
@@ -61,10 +65,7 @@ export default function LogStrengthPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [showCreateExercise, setShowCreateExercise] = useState(false);
   const [newExerciseName, setNewExerciseName] = useState("");
-  const [customExercises, setCustomExercises] = useState<string[]>(() => {
-    const saved = localStorage.getItem("goals360_custom_exercises");
-    return saved ? JSON.parse(saved) : [];
-  });
+  const [customExercises, setCustomExercises] = useState<string[]>([]);
 
   // Combine default and custom exercises
   const allExercises = [...defaultStrengthExercises, ...customExercises].sort();
@@ -76,19 +77,26 @@ export default function LogStrengthPage() {
 
   const weekDates = generateWeekDates();
 
-  // Load saved custom exercises on mount
+  // Load user + saved custom exercises on mount
   useEffect(() => {
-    const saved = localStorage.getItem("goals360_custom_exercises");
-    if (saved) {
-      setCustomExercises(JSON.parse(saved));
-    }
+    const loadUser = async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+      setUserId(user.id);
+      const saved = getUserScopedItem("goals360_custom_exercises", user.id);
+      if (saved) {
+        setCustomExercises(JSON.parse(saved));
+      }
+    };
+    loadUser();
   }, []);
 
   const handleCreateExercise = () => {
+    if (!userId) return;
     if (newExerciseName.trim() && !allExercises.includes(newExerciseName.trim())) {
       const updated = [...customExercises, newExerciseName.trim()];
       setCustomExercises(updated);
-      localStorage.setItem("goals360_custom_exercises", JSON.stringify(updated));
+      setUserScopedItem("goals360_custom_exercises", userId, JSON.stringify(updated));
       setSelectedExercise(newExerciseName.trim());
       setNewExerciseName("");
       setShowCreateExercise(false);
@@ -103,19 +111,27 @@ export default function LogStrengthPage() {
     try {
       const { data: { user } } = await supabase.auth.getUser();
       
-      if (user) {
-        await supabase.from('workouts').insert({
-          user_id: user.id,
-          workout_type: 'strength',
-          exercise_name: selectedExercise,
-          sets: sets,
-          reps: reps,
-          weight_value: weight,
-          weight_unit: 'lbs',
-          calories: calories > 0 ? calories : null,
-          workout_date: format(selectedDate, 'yyyy-MM-dd'),
+      if (!user) {
+        toast({
+          title: "Sign in required",
+          description: "Please sign in to log workouts.",
+          variant: "destructive",
         });
+        setIsSaving(false);
+        return;
       }
+
+      await supabase.from('workouts').insert({
+        user_id: user.id,
+        workout_type: 'strength',
+        exercise_name: selectedExercise,
+        sets: sets,
+        reps: reps,
+        weight_value: weight,
+        weight_unit: 'lbs',
+        calories: calories > 0 ? calories : null,
+        workout_date: format(selectedDate, 'yyyy-MM-dd'),
+      });
 
       setShowSuccess(true);
       setTimeout(() => {

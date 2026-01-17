@@ -1,26 +1,73 @@
 import { motion, AnimatePresence } from "framer-motion";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { ArrowLeft, Scale, TrendingUp, TrendingDown, Minus, Check, Target } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { MobileLayout, MobileContent } from "@/components/ui/mobile-layout";
+import { supabase } from "@/integrations/supabase/client";
+import { useToast } from "@/hooks/use-toast";
+import { format } from "date-fns";
 
 export default function LogWeightPage() {
   const navigate = useNavigate();
-  const [weight, setWeight] = useState(() => {
-    const lastWeight = localStorage.getItem("goals360_last_weight");
-    return lastWeight ? parseFloat(lastWeight) : 70;
-  });
+  const { toast } = useToast();
+  const [userId, setUserId] = useState<string | null>(null);
+  const [weight, setWeight] = useState(70);
   const [unit, setUnit] = useState<"kg" | "lbs">("kg");
-  const [goalWeight, setGoalWeight] = useState(() => {
-    const goal = localStorage.getItem("goals360_goal_weight");
-    return goal ? parseFloat(goal) : 65;
-  });
+  const [goalWeight, setGoalWeight] = useState(65);
   const [showSuccess, setShowSuccess] = useState(false);
   const [note, setNote] = useState("");
+  const [lastLoggedWeight, setLastLoggedWeight] = useState<number | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
 
-  // Get weight history
-  const weightHistory = JSON.parse(localStorage.getItem("goals360_weight_logs") || "[]");
-  const lastLoggedWeight = weightHistory.length > 0 ? weightHistory[weightHistory.length - 1].weight : null;
+  useEffect(() => {
+    const loadUserWeights = async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) {
+        toast({
+          title: "Sign in required",
+          description: "Please sign in to log your weight.",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      setUserId(user.id);
+
+      const [{ data: profile }, { data: logs }] = await Promise.all([
+        supabase
+          .from("profiles")
+          .select("current_weight_value, current_weight_unit, target_weight_value, target_weight_unit")
+          .eq("user_id", user.id)
+          .single(),
+        supabase
+          .from("weight_logs")
+          .select("weight_value, weight_unit, log_date")
+          .eq("user_id", user.id)
+          .order("log_date", { ascending: false })
+          .limit(1),
+      ]);
+
+      if (profile?.target_weight_value) {
+        setGoalWeight(Number(profile.target_weight_value));
+      }
+
+      if (profile?.current_weight_unit) {
+        const normalizedUnit = profile.current_weight_unit === "lb" ? "lbs" : profile.current_weight_unit;
+        setUnit((normalizedUnit as "kg" | "lbs") || "kg");
+      }
+
+      if (logs && logs.length > 0) {
+        const latest = logs[0];
+        setLastLoggedWeight(Number(latest.weight_value));
+        setWeight(Number(latest.weight_value));
+        setUnit((latest.weight_unit === "lb" ? "lbs" : latest.weight_unit) as "kg" | "lbs");
+      } else if (profile?.current_weight_value) {
+        setWeight(Number(profile.current_weight_value));
+      }
+    };
+
+    loadUserWeights();
+  }, [toast]);
   
   const weightDiff = lastLoggedWeight ? weight - lastLoggedWeight : 0;
   const toGoal = weight - goalWeight;
@@ -29,21 +76,52 @@ export default function LogWeightPage() {
     setWeight(prev => Math.max(20, Math.min(300, parseFloat((prev + delta).toFixed(1)))));
   };
 
-  const handleSave = () => {
-    const logs = JSON.parse(localStorage.getItem("goals360_weight_logs") || "[]");
-    logs.push({
-      id: Date.now().toString(),
-      date: new Date().toISOString(),
-      weight,
-      unit,
-      note: note.trim() || undefined,
-    });
-    localStorage.setItem("goals360_weight_logs", JSON.stringify(logs));
-    localStorage.setItem("goals360_last_weight", weight.toString());
-    localStorage.setItem("goals360_goal_weight", goalWeight.toString());
-    
-    setShowSuccess(true);
-    setTimeout(() => navigate("/"), 1500);
+  const handleSave = async () => {
+    if (isSaving || !userId) {
+      if (!userId) {
+        toast({
+          title: "Sign in required",
+          description: "Please sign in to log your weight.",
+          variant: "destructive",
+        });
+      }
+      return;
+    }
+
+    setIsSaving(true);
+    try {
+      const { error } = await supabase.from("weight_logs").insert({
+        user_id: userId,
+        weight_value: weight,
+        weight_unit: unit,
+        notes: note.trim() || null,
+        log_date: format(new Date(), "yyyy-MM-dd"),
+      });
+
+      if (error) throw error;
+
+      await supabase
+        .from("profiles")
+        .update({
+          current_weight_value: weight,
+          current_weight_unit: unit,
+          target_weight_value: goalWeight,
+          target_weight_unit: unit,
+        })
+        .eq("user_id", userId);
+
+      setShowSuccess(true);
+      setTimeout(() => navigate("/"), 1500);
+    } catch (error) {
+      console.error("Error saving weight:", error);
+      toast({
+        title: "Couldn't save weight",
+        description: "Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   return (
@@ -219,11 +297,12 @@ export default function LogWeightPage() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.3 }}
           onClick={handleSave}
+          disabled={isSaving}
           whileTap={{ scale: 0.98 }}
-          className="w-full py-4 rounded-2xl text-base font-bold flex items-center justify-center gap-2 bg-gradient-to-r from-accent to-primary text-white shadow-lg shadow-accent/30"
+          className="w-full py-4 rounded-2xl text-base font-bold flex items-center justify-center gap-2 bg-gradient-to-r from-accent to-primary text-white shadow-lg shadow-accent/30 disabled:opacity-60"
         >
           <Scale className="w-5 h-5" />
-          Save Weight
+          {isSaving ? "Saving..." : "Save Weight"}
         </motion.button>
 
         <div className="h-8" />

@@ -5,6 +5,9 @@ import { useNavigate } from "react-router-dom";
 import { MobileLayout, MobileContent } from "@/components/ui/mobile-layout";
 import { format, subDays, startOfWeek, endOfWeek, differenceInHours } from "date-fns";
 import { useUserProfile } from "@/hooks/useUserProfile";
+import { supabase } from "@/integrations/supabase/client";
+import { getUserScopedItem, setUserScopedItem } from "@/lib/userStorage";
+import { toast } from "sonner";
 
 interface AlcoholEntry {
   id: string;
@@ -71,20 +74,35 @@ function calculateTimeUntilSober(bac: number): number {
 export default function AlcoholTrackerPage() {
   const navigate = useNavigate();
   const { profile } = useUserProfile();
+  const [userId, setUserId] = useState<string | null>(null);
   const [drinks, setDrinks] = useState(1);
   const [selectedType, setSelectedType] = useState("beer");
   const [note, setNote] = useState("");
   const [showSuccess, setShowSuccess] = useState(false);
   const [viewMode, setViewMode] = useState<"log" | "report">("log");
-  const [gender, setGender] = useState<"male" | "female">(() => {
-    const saved = localStorage.getItem("goals360_alcohol_gender");
-    return (saved as "male" | "female") || "male";
-  });
+  const [gender, setGender] = useState<"male" | "female">("male");
   const [weight, setWeight] = useState<number | null>(null);
-  const [entries, setEntries] = useState<AlcoholEntry[]>(() => {
-    const saved = localStorage.getItem("goals360_alcohol_logs");
-    return saved ? JSON.parse(saved) : [];
-  });
+  const [entries, setEntries] = useState<AlcoholEntry[]>([]);
+
+  useEffect(() => {
+    const loadUser = async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+      setUserId(user.id);
+
+      const savedGender = getUserScopedItem("goals360_alcohol_gender", user.id);
+      if (savedGender === "male" || savedGender === "female") {
+        setGender(savedGender);
+      }
+
+      const savedEntries = getUserScopedItem("goals360_alcohol_logs", user.id);
+      if (savedEntries) {
+        setEntries(JSON.parse(savedEntries));
+      }
+    };
+
+    loadUser();
+  }, []);
 
   // Get weight from profile or localStorage
   useEffect(() => {
@@ -96,17 +114,19 @@ export default function AlcoholTrackerPage() {
       setWeight(weightKg);
     } else {
       // Try to get from localStorage weight logs
-      const weightLogs = JSON.parse(localStorage.getItem("goals360_weight_logs") || "[]");
-      if (weightLogs.length > 0) {
-        const lastWeight = weightLogs[weightLogs.length - 1];
-        let weightKg = lastWeight.weight;
-        if (lastWeight.unit === "lbs" || lastWeight.unit === "lb") {
-          weightKg = weightKg * 0.453592;
+      if (userId) {
+        const weightLogs = JSON.parse(getUserScopedItem("goals360_weight_logs", userId) || "[]");
+        if (weightLogs.length > 0) {
+          const lastWeight = weightLogs[weightLogs.length - 1];
+          let weightKg = lastWeight.weight;
+          if (lastWeight.unit === "lbs" || lastWeight.unit === "lb") {
+            weightKg = weightKg * 0.453592;
+          }
+          setWeight(weightKg);
         }
-        setWeight(weightKg);
       }
     }
-  }, [profile]);
+  }, [profile, userId]);
 
   // Calculate statistics
   const today = format(new Date(), "yyyy-MM-dd");
@@ -165,6 +185,10 @@ export default function AlcoholTrackerPage() {
   };
 
   const handleSave = () => {
+    if (!userId) {
+      toast.error("Please sign in to save entries.");
+      return;
+    }
     const newEntry: AlcoholEntry = {
       id: Date.now().toString(),
       date: today,
@@ -176,7 +200,7 @@ export default function AlcoholTrackerPage() {
 
     const updatedEntries = [...entries, newEntry];
     setEntries(updatedEntries);
-    localStorage.setItem("goals360_alcohol_logs", JSON.stringify(updatedEntries));
+    setUserScopedItem("goals360_alcohol_logs", userId, JSON.stringify(updatedEntries));
     
     setShowSuccess(true);
     setDrinks(1);
@@ -185,14 +209,22 @@ export default function AlcoholTrackerPage() {
   };
 
   const handleGenderChange = (newGender: "male" | "female") => {
+    if (!userId) {
+      toast.error("Please sign in to save settings.");
+      return;
+    }
     setGender(newGender);
-    localStorage.setItem("goals360_alcohol_gender", newGender);
+    setUserScopedItem("goals360_alcohol_gender", userId, newGender);
   };
 
   const handleDelete = (id: string) => {
+    if (!userId) {
+      toast.error("Please sign in to update entries.");
+      return;
+    }
     const updatedEntries = entries.filter(e => e.id !== id);
     setEntries(updatedEntries);
-    localStorage.setItem("goals360_alcohol_logs", JSON.stringify(updatedEntries));
+    setUserScopedItem("goals360_alcohol_logs", userId, JSON.stringify(updatedEntries));
   };
 
   const selectedDrinkType = drinkTypes.find(d => d.id === selectedType);

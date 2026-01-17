@@ -17,6 +17,7 @@ import { ToastAction } from "@/components/ui/toast";
 import { Haptics, ImpactStyle } from "@capacitor/haptics";
 import { Capacitor } from "@capacitor/core";
 import { supabase } from "@/integrations/supabase/client";
+import { getUserScopedItem, setUserScopedItem, removeUserScopedItem } from "@/lib/userStorage";
 
 const moodColors: Record<string, string> = {
   drained: "#6A6D9E",
@@ -192,15 +193,18 @@ export default function HomePage() {
   
   const [habits, setHabits] = useState<Habit[]>([]);
   const [habitsInitialized, setHabitsInitialized] = useState(false);
+  const [habitsLoading, setHabitsLoading] = useState(true);
   const [isTourOpen, setIsTourOpen] = useState(false);
   const [todayMood, setTodayMood] = useState<string | null>(null);
   const [snapshotDelta, setSnapshotDelta] = useState(0);
+  const [userId, setUserId] = useState<string | null>(null);
 
-  // Fetch today's check-in mood
+  // Fetch current user + today's check-in mood
   useEffect(() => {
     const fetchTodayMood = async () => {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return;
+      setUserId(user.id);
       
       const today = new Date().toISOString().split('T')[0];
       const { data } = await supabase
@@ -218,36 +222,57 @@ export default function HomePage() {
   }, []);
 
   useEffect(() => {
-    const shouldStartTour = localStorage.getItem("goals360_start_tour");
+    if (!userId) return;
+    const shouldStartTour = getUserScopedItem("goals360_start_tour", userId);
     if (shouldStartTour === "true") {
       setIsTourOpen(true);
-      localStorage.removeItem("goals360_start_tour");
+      removeUserScopedItem("goals360_start_tour", userId);
     }
-  }, []);
+  }, [userId]);
 
   useEffect(() => {
-    if (!isLoading && !habitsInitialized) {
-      const saved = localStorage.getItem("goals360_habits");
-      if (saved) {
-        const parsedHabits = JSON.parse(saved).map((h:any) => ({
-          ...h,
-          progress: h.progress ?? 0,
-          completed: h.completed ?? false,
-          streak: h.streak ?? 0,
+    const fetchHabits = async () => {
+      if (isLoading || habitsInitialized || !userId) return;
+      setHabitsLoading(true);
+      try {
+        const { data, error } = await supabase
+          .from("habits")
+          .select("*")
+          .eq("user_id", userId)
+          .order("created_at", { ascending: false });
+
+        if (error) throw error;
+
+        const progressMap = JSON.parse(
+          getUserScopedItem("goals360_habit_progress", userId) || "{}"
+        ) as Record<string, number>;
+
+        const mappedHabits: Habit[] = (data || []).map((h) => ({
+          id: h.id,
+          title: h.title,
+          icon: h.icon,
+          category: h.category as Habit["category"],
+          completed: h.completed,
+          note: h.note || undefined,
+          progress: h.completed ? 100 : (progressMap[h.id] ?? 0),
         }));
-        setHabits(parsedHabits.length > 0 ? parsedHabits : []);
-      } else {
-        setHabits([]);
-      }
-      setHabitsInitialized(true);
-    }
-  }, [isLoading, habitsInitialized]);
 
-  useEffect(() => {
-    if (habitsInitialized && habits.length > 0) {
-      localStorage.setItem("goals360_habits", JSON.stringify(habits));
-    }
-  }, [habits, habitsInitialized]);
+        setHabits(mappedHabits);
+      } catch (error) {
+        console.error("Error loading habits:", error);
+        toast({
+          title: "Couldn't load habits",
+          description: "Please refresh and try again.",
+          variant: "destructive",
+        });
+      } finally {
+        setHabitsInitialized(true);
+        setHabitsLoading(false);
+      }
+    };
+
+    fetchHabits();
+  }, [isLoading, habitsInitialized, userId, toast]);
 
   const { toast } = useToast();
 
@@ -258,10 +283,33 @@ export default function HomePage() {
   });
 
   const handleSetProgress = (id: string, progress: number) => {
+    if (!userId) {
+      toast({
+        title: "Sign in required",
+        description: "Please sign in to update habits.",
+        variant: "destructive",
+      });
+      return;
+    }
+
     setHabits(prev => prev.map(h => h.id === id ? { ...h, progress } : h));
+    const progressMap = JSON.parse(
+      getUserScopedItem("goals360_habit_progress", userId) || "{}"
+    ) as Record<string, number>;
+    progressMap[id] = progress;
+    setUserScopedItem("goals360_habit_progress", userId, JSON.stringify(progressMap));
   };
 
   const handleComplete = (id: string) => {
+    if (!userId) {
+      toast({
+        title: "Sign in required",
+        description: "Please sign in to update habits.",
+        variant: "destructive",
+      });
+      return;
+    }
+
     const prevSnapshot = JSON.parse(JSON.stringify(habits));
     const habit = habits.find(h => h.id === id);
     if (!habit) return;
@@ -275,6 +323,30 @@ export default function HomePage() {
     } else {
       navigator.vibrate?.(50);
     }
+
+    // Persist completion
+    supabase
+      .from("habits")
+      .update({ completed: true, completed_at: new Date().toISOString() })
+      .eq("id", id)
+      .eq("user_id", userId)
+      .then(({ error }) => {
+        if (error) throw error;
+
+        const progressMap = JSON.parse(
+          getUserScopedItem("goals360_habit_progress", userId) || "{}"
+        ) as Record<string, number>;
+        progressMap[id] = 100;
+        setUserScopedItem("goals360_habit_progress", userId, JSON.stringify(progressMap));
+      })
+      .catch(() => {
+        setHabits(prevSnapshot);
+        toast({
+          title: "Couldn't update habit",
+          description: "Please try again.",
+          variant: "destructive",
+        });
+      });
 
     // Show undo toast
     const t = toast({
@@ -328,22 +400,22 @@ export default function HomePage() {
   const hasFinancialFocus = profile.focusAreas.includes("financial");
 
   useEffect(() => {
-    if (!habitsInitialized || isLoading) return;
+    if (!habitsInitialized || isLoading || !userId) return;
     try {
-      const prev = localStorage.getItem("goals360_daily_snapshot_prev_completion");
+      const prev = getUserScopedItem("goals360_daily_snapshot_prev_completion", userId);
       const prevValue = prev ? parseInt(prev, 10) : null;
       if (prevValue !== null && !Number.isNaN(prevValue)) {
         setSnapshotDelta(todayCompletion - prevValue);
       } else {
         setSnapshotDelta(0);
       }
-      localStorage.setItem("goals360_daily_snapshot_prev_completion", String(todayCompletion));
+      setUserScopedItem("goals360_daily_snapshot_prev_completion", userId, String(todayCompletion));
     } catch {
       setSnapshotDelta(0);
     }
-  }, [todayCompletion, habitsInitialized, isLoading]);
+  }, [todayCompletion, habitsInitialized, isLoading, userId]);
 
-  const isNewUser = habits.length === 0 && !isLoading && habitsInitialized;
+  const isNewUser = habits.length === 0 && !isLoading && habitsInitialized && !habitsLoading;
   
   const handleNeedHelpSettingHabits = () => {
     const suggestions = getPersonaBasedHabitSuggestions(
@@ -353,11 +425,13 @@ export default function HomePage() {
       profile.professionalHabits || []
     );
     
-    localStorage.setItem("goals360_habit_suggestions", JSON.stringify({
+    if (userId) {
+      setUserScopedItem("goals360_habit_suggestions", userId, JSON.stringify({
       suggestions,
       personaType,
       message: `Based on your ${personaType.replace("-", " ")} profile, here are some personalized habit suggestions:`
-    }));
+      }));
+    }
     
     navigate("/add-habit");
   };
@@ -366,7 +440,7 @@ export default function HomePage() {
     return <NewUserWelcomeScreen />;
   }
 
-  if (!habitsInitialized || isLoading) {
+  if (!habitsInitialized || isLoading || habitsLoading) {
     return null;
   }
 

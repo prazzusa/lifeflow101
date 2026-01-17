@@ -5,6 +5,8 @@ import { useNavigate } from "react-router-dom";
 import { MobileLayout, MobileContent } from "@/components/ui/mobile-layout";
 import { Switch } from "@/components/ui/switch";
 import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import { getUserScopedItem, setUserScopedItem } from "@/lib/userStorage";
 
 interface NotificationSettings {
   habitReminders: boolean;
@@ -31,21 +33,33 @@ const defaultSettings: NotificationSettings = {
 export default function NotificationsScreen() {
   const navigate = useNavigate();
   const [settings, setSettings] = useState<NotificationSettings>(defaultSettings);
+  const [userId, setUserId] = useState<string | null>(null);
 
   useEffect(() => {
-    const saved = localStorage.getItem("goals360_notifications");
-    if (saved) {
-      setSettings({ ...defaultSettings, ...JSON.parse(saved) });
-    }
+    const loadUserSettings = async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+      setUserId(user.id);
+      const saved = getUserScopedItem("goals360_notifications", user.id);
+      if (saved) {
+        setSettings({ ...defaultSettings, ...JSON.parse(saved) });
+      }
+    };
+
+    loadUserSettings();
   }, []);
 
   const updateSetting = <K extends keyof NotificationSettings>(
     key: K,
     value: NotificationSettings[K]
   ) => {
+    if (!userId) {
+      toast.error("Please sign in to update settings.");
+      return;
+    }
     const updated = { ...settings, [key]: value };
     setSettings(updated);
-    localStorage.setItem("goals360_notifications", JSON.stringify(updated));
+    setUserScopedItem("goals360_notifications", userId, JSON.stringify(updated));
     toast.success("Settings updated");
   };
 

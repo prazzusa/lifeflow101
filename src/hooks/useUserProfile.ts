@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { getUserScopedItem } from "@/lib/userStorage";
 
 export interface UserProfile {
   focusAreas: string[];
@@ -41,9 +42,9 @@ export function useUserProfile() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
 
   useEffect(() => {
-    // First try to load from localStorage (for immediate display)
-    const savedPrefs = localStorage.getItem("goals360_preferences");
-    if (savedPrefs) {
+    const loadFromStorage = (userId: string) => {
+      const savedPrefs = getUserScopedItem("goals360_preferences", userId);
+      if (!savedPrefs) return;
       try {
         const parsed = JSON.parse(savedPrefs);
         setProfile({
@@ -65,7 +66,7 @@ export function useUserProfile() {
       } catch (e) {
         console.error("Failed to parse saved preferences:", e);
       }
-    }
+    };
 
     // Then try to load from Supabase if authenticated
     const loadFromDatabase = async () => {
@@ -73,6 +74,7 @@ export function useUserProfile() {
       
       if (session?.user) {
         setIsAuthenticated(true);
+        loadFromStorage(session.user.id);
         const { data, error } = await supabase
           .from("profiles")
           .select("*")
@@ -97,6 +99,9 @@ export function useUserProfile() {
             commitment: data.commitment,
           });
         }
+      } else {
+        setIsAuthenticated(false);
+        setProfile(defaultProfile);
       }
       setIsLoading(false);
     };
@@ -107,7 +112,11 @@ export function useUserProfile() {
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       setIsAuthenticated(!!session?.user);
       if (session?.user) {
+        loadFromStorage(session.user.id);
         loadFromDatabase();
+      } else {
+        setProfile(defaultProfile);
+        setIsLoading(false);
       }
     });
 

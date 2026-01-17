@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { getUserScopedItem, setUserScopedItem } from "@/lib/userStorage";
 import { Capacitor } from "@capacitor/core";
 import { Haptics, ImpactStyle } from "@capacitor/haptics";
 
@@ -95,9 +96,9 @@ export function ContactSupportScreen({ onBack }: { onBack: () => void }) {
       };
 
       // Save to localStorage
-      const tickets = JSON.parse(localStorage.getItem("goals360_support_tickets") || "[]");
+      const tickets = JSON.parse(getUserScopedItem("goals360_support_tickets", session.user.id) || "[]");
       tickets.push({ ...ticketData, id: Date.now().toString() });
-      localStorage.setItem("goals360_support_tickets", JSON.stringify(tickets));
+      setUserScopedItem("goals360_support_tickets", session.user.id, JSON.stringify(tickets));
 
       toast.success("Message sent. We'll reply soon.");
       

@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { 
   Calendar, CheckCircle2, Dumbbell, Apple, Scale, Lightbulb,
@@ -8,6 +8,8 @@ import {
 import { MobileLayout, MobileContent } from "@/components/ui/mobile-layout";
 import { BottomNav } from "@/components/BottomNav";
 import { InteractiveTour } from "@/components/InteractiveTour";
+import { supabase } from "@/integrations/supabase/client";
+import { setUserScopedItem } from "@/lib/userStorage";
 
 const featureCards = [
   {
@@ -56,6 +58,15 @@ const stars = generateStars(30);
 export function NewUserWelcomeScreen() {
   const navigate = useNavigate();
   const [isTourOpen, setIsTourOpen] = useState(false);
+  const [userId, setUserId] = useState<string | null>(null);
+
+  useEffect(() => {
+    const loadUser = async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (user) setUserId(user.id);
+    };
+    loadUser();
+  }, []);
 
   const handleAddFirstHabit = () => {
     navigate("/add-habit");
@@ -67,7 +78,9 @@ export function NewUserWelcomeScreen() {
 
   const handleTakeTour = () => {
     // Set flag to trigger tour on HomePage
-    localStorage.setItem("goals360_start_tour", "true");
+    if (userId) {
+      setUserScopedItem("goals360_start_tour", userId, "true");
+    }
     navigate("/");
   };
 

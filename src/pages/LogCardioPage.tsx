@@ -5,6 +5,7 @@ import { useNavigate } from "react-router-dom";
 import { MobileLayout, MobileContent } from "@/components/ui/mobile-layout";
 import { format, addDays, subDays, isSameDay } from "date-fns";
 import { supabase } from "@/integrations/supabase/client";
+import { useToast } from "@/hooks/use-toast";
 
 const cardioExercises = ["Running", "Walking", "Cycling", "Swimming", "Jump Rope", "Elliptical", "Rowing", "Hiking"];
 
@@ -19,6 +20,7 @@ const generateWeekDates = () => {
 
 export default function LogCardioPage() {
   const navigate = useNavigate();
+  const { toast } = useToast();
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [selectedExercise, setSelectedExercise] = useState("Running");
   const [duration, setDuration] = useState(30);
@@ -36,16 +38,24 @@ export default function LogCardioPage() {
     try {
       const { data: { user } } = await supabase.auth.getUser();
       
-      if (user) {
-        await supabase.from('workouts').insert({
-          user_id: user.id,
-          workout_type: 'cardio',
-          exercise_name: selectedExercise,
-          duration_minutes: duration,
-          calories: calories > 0 ? calories : null,
-          workout_date: format(selectedDate, 'yyyy-MM-dd'),
+      if (!user) {
+        toast({
+          title: "Sign in required",
+          description: "Please sign in to log workouts.",
+          variant: "destructive",
         });
+        setIsSaving(false);
+        return;
       }
+
+      await supabase.from('workouts').insert({
+        user_id: user.id,
+        workout_type: 'cardio',
+        exercise_name: selectedExercise,
+        duration_minutes: duration,
+        calories: calories > 0 ? calories : null,
+        workout_date: format(selectedDate, 'yyyy-MM-dd'),
+      });
 
       setShowSuccess(true);
       setTimeout(() => {

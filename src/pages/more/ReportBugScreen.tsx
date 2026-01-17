@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { getUserScopedItem, setUserScopedItem } from "@/lib/userStorage";
 import { Capacitor } from "@capacitor/core";
 import { Haptics, ImpactStyle } from "@capacitor/haptics";
 
@@ -100,9 +101,9 @@ export function ReportBugScreen({ onBack }: { onBack: () => void }) {
       };
 
       // Save to localStorage
-      const bugs = JSON.parse(localStorage.getItem("goals360_bug_reports") || "[]");
+      const bugs = JSON.parse(getUserScopedItem("goals360_bug_reports", session.user.id) || "[]");
       bugs.push({ ...bugData, id: Date.now().toString() });
-      localStorage.setItem("goals360_bug_reports", JSON.stringify(bugs));
+      setUserScopedItem("goals360_bug_reports", session.user.id, JSON.stringify(bugs));
 
       toast.success("Bug submitted. Thank you!");
       setTimeout(() => onBack(), 900);

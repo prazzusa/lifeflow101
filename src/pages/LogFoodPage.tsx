@@ -174,7 +174,8 @@ export default function LogFoodPage() {
       await supabase
         .from('favorite_foods')
         .delete()
-        .eq('id', existingFavorite.id);
+          .eq('id', existingFavorite.id)
+          .eq('user_id', user.id);
       
       setFavorites(prev => prev.filter(f => f.id !== existingFavorite.id));
       toast({
@@ -232,15 +233,23 @@ export default function LogFoodPage() {
     try {
       const { data: { user } } = await supabase.auth.getUser();
       
-      if (user) {
-        await supabase.from('food_logs').insert({
-          user_id: user.id,
-          meal_type: selectedMeal,
-          foods: selectedFoods as unknown as any,
-          total_calories: totalCalories,
-          log_date: format(new Date(), 'yyyy-MM-dd'),
+      if (!user) {
+        toast({
+          title: "Sign in required",
+          description: "Please sign in to log meals.",
+          variant: "destructive",
         });
+        setIsSaving(false);
+        return;
       }
+
+      await supabase.from('food_logs').insert({
+        user_id: user.id,
+        meal_type: selectedMeal,
+        foods: selectedFoods as unknown as any,
+        total_calories: totalCalories,
+        log_date: format(new Date(), 'yyyy-MM-dd'),
+      });
       
       setShowSuccess(true);
       setTimeout(() => navigate("/"), 1500);

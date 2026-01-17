@@ -8,6 +8,7 @@ import { useNavigate } from "react-router-dom";
 import { MobileLayout, MobileContent } from "@/components/ui/mobile-layout";
 import { BottomNav } from "@/components/BottomNav";
 import { supabase } from "@/integrations/supabase/client";
+import { removeUserScopedItem } from "@/lib/userStorage";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -43,8 +44,11 @@ export default function MorePage() {
   const [showSignOutDialog, setShowSignOutDialog] = useState(false);
 
   const handleSignOut = async () => {
+    const { data: { user } } = await supabase.auth.getUser();
     await supabase.auth.signOut();
-    localStorage.removeItem("goals360_onboarded");
+    if (user?.id) {
+      removeUserScopedItem("goals360_onboarded", user.id);
+    }
     navigate("/welcome");
   };
 

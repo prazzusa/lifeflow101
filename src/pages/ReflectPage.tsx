@@ -4,6 +4,10 @@ import { Check, Sparkles, Plus, Search } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { MobileLayout, MobileHeader, MobileContent } from "@/components/ui/mobile-layout";
 import { BottomNav } from "@/components/BottomNav";
+import { supabase } from "@/integrations/supabase/client";
+import { useToast } from "@/hooks/use-toast";
+import { getUserScopedItem, setUserScopedItem, removeUserScopedItem } from "@/lib/userStorage";
+import { format } from "date-fns";
 
 type Timeframe = "daily" | "weekly" | "monthly";
 
@@ -52,6 +56,7 @@ function getInsights(timeframe: Timeframe) {
 
 export default function ReflectPage() {
   const navigate = useNavigate();
+  const { toast } = useToast();
   const [subtitle, setSubtitle] = useState(subtitles[0]);
   const [timeframe, setTimeframe] = useState<Timeframe>("daily");
   const [insights, setInsights] = useState<string[]>(getInsights("daily"));
@@ -60,18 +65,53 @@ export default function ReflectPage() {
   const [savedAt, setSavedAt] = useState<number | null>(null);
   const [showSavedIndicator, setShowSavedIndicator] = useState(false);
   const [showPastModal, setShowPastModal] = useState(false);
+  const [userId, setUserId] = useState<string | null>(null);
+  const [pastReflections, setPastReflections] = useState<Reflection[]>([]);
+  const [pastLoading, setPastLoading] = useState(false);
 
   // Choose subtitle per visit (rotate on each visit)
   useEffect(() => {
-    const idx = Number(localStorage.getItem("goals360_reflect_subtitle_index") || "0");
-    const next = (idx + 1) % subtitles.length;
-    setSubtitle(subtitles[next]);
-    localStorage.setItem("goals360_reflect_subtitle_index", String(next));
+    const loadUser = async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) {
+        toast({
+          title: "Sign in required",
+          description: "Please sign in to save reflections.",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      setUserId(user.id);
+      const idx = Number(getUserScopedItem("goals360_reflect_subtitle_index", user.id) || "0");
+      const next = (idx + 1) % subtitles.length;
+      setSubtitle(subtitles[next]);
+      setUserScopedItem("goals360_reflect_subtitle_index", user.id, String(next));
+    };
+
+    loadUser();
   }, []);
 
   useEffect(() => {
     setInsights(getInsights(timeframe));
   }, [timeframe]);
+
+  useEffect(() => {
+    if (!userId) return;
+    const draft = getUserScopedItem(`goals360_reflection_draft_${timeframe}`, userId);
+    if (draft) {
+      try {
+        const parsed = JSON.parse(draft) as Reflection;
+        if (parsed?.text) {
+          setTextValue(parsed.text);
+        }
+      } catch (error) {
+        console.error("Error parsing reflection draft:", error);
+      }
+    } else {
+      setTextValue("");
+    }
+  }, [timeframe, userId]);
 
   const hints: Record<Timeframe, string> = {
     daily: "You kept up your hydration goal! 💧 How did that make you feel?",
@@ -82,34 +122,54 @@ export default function ReflectPage() {
   // Auto-save text with debounce
   useEffect(() => {
     const id = setTimeout(() => {
-      if (textValue.trim().length > 0) {
+      if (textValue.trim().length > 0 && userId) {
         setSavedAt(Date.now());
         setShowSavedIndicator(true);
         setTimeout(() => setShowSavedIndicator(false), 1400);
         // Save partial
-        const reflections: Reflection[] = JSON.parse(localStorage.getItem("goals360_reflections") || "[]");
         const draft: Reflection = { id: "draft-" + timeframe, date: new Date().toISOString(), timeframe, text: textValue };
-        // update or push
-        const existingIdx = reflections.findIndex(r => r.id === draft.id);
-        if (existingIdx >= 0) reflections[existingIdx] = draft;
-        else reflections.push(draft);
-        localStorage.setItem("goals360_reflections", JSON.stringify(reflections));
+        setUserScopedItem(
+          `goals360_reflection_draft_${timeframe}`,
+          userId,
+          JSON.stringify(draft)
+        );
       }
     }, 800);
 
     return () => clearTimeout(id);
-  }, [textValue, timeframe]);
+  }, [textValue, timeframe, userId]);
 
-  const saveReflection = () => {
-    const reflections: Reflection[] = JSON.parse(localStorage.getItem("goals360_reflections") || "[]");
-    const item: Reflection = {
-      id: Date.now().toString(),
-      date: new Date().toISOString(),
-      timeframe,
-      text: textValue,
-    };
-    reflections.push(item);
-    localStorage.setItem("goals360_reflections", JSON.stringify(reflections));
+  const saveReflection = async () => {
+    if (!userId) {
+      toast({
+        title: "Sign in required",
+        description: "Please sign in to save reflections.",
+        variant: "destructive",
+      });
+      return;
+    }
+    if (!textValue.trim()) return;
+
+    try {
+      const { error } = await supabase.from("reflections").insert({
+        user_id: userId,
+        content: textValue.trim(),
+        reflection_date: format(new Date(), "yyyy-MM-dd"),
+      });
+
+      if (error) throw error;
+
+      removeUserScopedItem(`goals360_reflection_draft_${timeframe}`, userId);
+    } catch (error) {
+      console.error("Error saving reflection:", error);
+      toast({
+        title: "Couldn't save reflection",
+        description: "Please try again.",
+        variant: "destructive",
+      });
+      return;
+    }
+
     // success micro-interaction
     setSavedAt(Date.now());
     setShowSavedIndicator(true);
@@ -132,9 +192,42 @@ export default function ReflectPage() {
     setTextValue((t) => (t ? t + "\n" + prompt : prompt));
   };
 
-  const loadPastReflections = () => {
-    return JSON.parse(localStorage.getItem("goals360_reflections") || "[]") as Reflection[];
-  };
+  useEffect(() => {
+    const loadPastReflections = async () => {
+      if (!showPastModal || !userId) return;
+      setPastLoading(true);
+      try {
+        const { data, error } = await supabase
+          .from("reflections")
+          .select("id, reflection_date, content, mood")
+          .eq("user_id", userId)
+          .order("reflection_date", { ascending: false })
+          .order("created_at", { ascending: false });
+
+        if (error) throw error;
+
+        const mapped = (data || []).map((r) => ({
+          id: r.id,
+          date: r.reflection_date,
+          timeframe: "daily" as Timeframe,
+          text: r.content,
+          mood: r.mood || null,
+        }));
+        setPastReflections(mapped);
+      } catch (error) {
+        console.error("Error loading reflections:", error);
+        toast({
+          title: "Couldn't load reflections",
+          description: "Please try again.",
+          variant: "destructive",
+        });
+      } finally {
+        setPastLoading(false);
+      }
+    };
+
+    loadPastReflections();
+  }, [showPastModal, userId, toast]);
 
   return (
     <MobileLayout className="bg-[linear-gradient(180deg,#1B1430,#0E0B16)]">
@@ -261,8 +354,11 @@ export default function ReflectPage() {
               </div>
 
               <div className="space-y-3 max-h-[50vh] overflow-auto">
-                {loadPastReflections().length === 0 && <div className="text-sm text-muted-foreground">No past reflections yet. Try writing a short reflection to get started.</div>}
-                {loadPastReflections().map(r => (
+                {pastLoading && <div className="text-sm text-muted-foreground">Loading reflections...</div>}
+                {!pastLoading && pastReflections.length === 0 && (
+                  <div className="text-sm text-muted-foreground">No past reflections yet. Try writing a short reflection to get started.</div>
+                )}
+                {!pastLoading && pastReflections.map(r => (
                   <div key={r.id} className="p-3 rounded-xl bg-[rgba(255,255,255,0.02)] border border-[rgba(255,255,255,0.03)]">
                     <div className="flex items-center justify-between mb-1">
                       <div className="text-sm text-muted-foreground">{new Date(r.date).toLocaleString()}</div>

@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { getUserScopedItem, setUserScopedItem } from "@/lib/userStorage";
 import { Capacitor } from "@capacitor/core";
 import { Haptics, ImpactStyle } from "@capacitor/haptics";
 
@@ -77,9 +78,9 @@ export function FeatureRequestScreen({ onBack }: { onBack: () => void }) {
       };
 
       // Save to localStorage
-      const requests = JSON.parse(localStorage.getItem("goals360_feature_requests") || "[]");
+      const requests = JSON.parse(getUserScopedItem("goals360_feature_requests", session.user.id) || "[]");
       requests.push({ ...featureData, id: Date.now().toString() });
-      localStorage.setItem("goals360_feature_requests", JSON.stringify(requests));
+      setUserScopedItem("goals360_feature_requests", session.user.id, JSON.stringify(requests));
 
       toast.success("Request sent. We read every suggestion.");
       setTimeout(() => onBack(), 900);

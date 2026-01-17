@@ -3,6 +3,8 @@ import { useState } from "react";
 import { ArrowLeft, Check, FileText } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { MobileLayout, MobileContent } from "@/components/ui/mobile-layout";
+import { supabase } from "@/integrations/supabase/client";
+import { useToast } from "@/hooks/use-toast";
 
 type Category = "personal" | "professional" | "fitness" | "financial";
 
@@ -24,35 +26,53 @@ const suggestedHabits = [
 
 export default function AddHabitPage() {
   const navigate = useNavigate();
+  const { toast } = useToast();
   const [title, setTitle] = useState("");
   const [note, setNote] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<Category>("personal");
   const [selectedIcon, setSelectedIcon] = useState("✨");
   const [frequency, setFrequency] = useState<"daily" | "weekly">("daily");
+  const [isSaving, setIsSaving] = useState(false);
 
   const icons = ["✨", "🎯", "📚", "💪", "🧘", "💰", "📋", "🌟", "🎨", "🏃", "💧", "🌙"];
 
-  const handleSave = () => {
-    const habits = JSON.parse(localStorage.getItem("goals360_habits") || "[]");
-    const newHabit = {
-      id: Date.now().toString(),
-      title,
-      icon: selectedIcon,
-      category: selectedCategory,
-      completed: false,
-      note: note.trim() || undefined,
-    };
-    habits.push(newHabit);
-    localStorage.setItem("goals360_habits", JSON.stringify(habits));
-    
-    // Mark that user has set at least one habit (so they won't see welcome screen again)
-    localStorage.setItem("goals360_has_habits", "true");
-    
-    // Clear suggestions if they were used
-    localStorage.removeItem("goals360_habit_suggestions");
-    
-    // Force reload to show regular HomePage (since they now have habits)
-    window.location.href = "/";
+  const handleSave = async () => {
+    if (isSaving) return;
+    setIsSaving(true);
+
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) {
+        toast({
+          title: "Sign in required",
+          description: "Please sign in to save habits.",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      const { error } = await supabase.from("habits").insert({
+        user_id: user.id,
+        title,
+        icon: selectedIcon,
+        category: selectedCategory,
+        completed: false,
+        note: note.trim() || null,
+      });
+
+      if (error) throw error;
+
+      navigate("/");
+    } catch (error) {
+      console.error("Error saving habit:", error);
+      toast({
+        title: "Couldn't save habit",
+        description: "Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const handleSuggestion = (habit: typeof suggestedHabits[0]) => {
@@ -227,16 +247,16 @@ export default function AddHabitPage() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.5 }}
           onClick={handleSave}
-          disabled={!canSave}
+          disabled={!canSave || isSaving}
           whileTap={canSave ? { scale: 0.98 } : {}}
           className={`w-full py-4 rounded-2xl text-base font-bold flex items-center justify-center gap-2 transition-all ${
-            canSave
+            canSave && !isSaving
               ? `bg-gradient-to-r ${selectedCategoryData?.gradient || 'from-primary to-accent'} text-white shadow-lg shadow-primary/30`
               : "bg-muted text-muted-foreground"
           }`}
         >
           <Check className="w-5 h-5" />
-          Add Habit
+          {isSaving ? "Saving..." : "Add Habit"}
         </motion.button>
 
         <div className="h-8" />

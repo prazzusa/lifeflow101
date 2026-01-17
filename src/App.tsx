@@ -3,10 +3,11 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Capacitor } from "@capacitor/core";
 import { App as CapacitorApp } from "@capacitor/app";
 import { supabase } from "@/integrations/supabase/client";
+import { getUserScopedItem } from "@/lib/userStorage";
 import WelcomePage from "./pages/WelcomePage";
 import AuthPage from "./pages/AuthPage";
 import OnboardingPage from "./pages/OnboardingPage";
@@ -46,8 +47,25 @@ const queryClient = new QueryClient();
 
 // Check if user has completed onboarding
 const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
-  const hasOnboarded = localStorage.getItem("goals360_onboarded") === "true";
-  return hasOnboarded ? <>{children}</> : <Navigate to="/welcome" replace />;
+  const [isAllowed, setIsAllowed] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    const checkOnboarding = async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) {
+        setIsAllowed(false);
+        return;
+      }
+
+      const hasOnboarded = getUserScopedItem("goals360_onboarded", user.id) === "true";
+      setIsAllowed(hasOnboarded);
+    };
+
+    checkOnboarding();
+  }, []);
+
+  if (isAllowed === null) return null;
+  return isAllowed ? <>{children}</> : <Navigate to="/welcome" replace />;
 };
 
 const App = () => {
@@ -64,7 +82,7 @@ const App = () => {
       // If we have a session and user just signed in via OAuth
       if (session?.user) {
         // Check if user has completed onboarding
-        const hasOnboarded = localStorage.getItem("goals360_onboarded") === "true";
+        const hasOnboarded = getUserScopedItem("goals360_onboarded", session.user.id) === "true";
         
         // If coming from OAuth redirect, handle appropriately
         const urlParams = new URLSearchParams(window.location.search);

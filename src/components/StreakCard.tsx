@@ -1,6 +1,8 @@
 import { motion } from "framer-motion";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { supabase } from "@/integrations/supabase/client";
+import { getUserScopedItem } from "@/lib/userStorage";
 
 export default function StreakCard() {
   const [streak, setStreak] = useState<number>(0);
@@ -9,8 +11,13 @@ export default function StreakCard() {
   useEffect(() => {
     // Read an existing streak value from localStorage if present.
     // In a real app this should come from a backend (Supabase) or derived from activity logs.
-    const s = Number(localStorage.getItem("goals360_streak") || "0");
-    setStreak(s);
+    const loadStreak = async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+      const s = Number(getUserScopedItem("goals360_streak", user.id) || "0");
+      setStreak(s);
+    };
+    loadStreak();
   }, []);
 
   return (

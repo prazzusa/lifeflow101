@@ -6,6 +6,7 @@ import { MobileLayout } from "@/components/ui/mobile-layout";
 import { Capacitor } from "@capacitor/core";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { getUserScopedItem } from "@/lib/userStorage";
 
 // Feature showcase data
 const features = [
@@ -47,6 +48,7 @@ export default function WelcomePage() {
   const navigate = useNavigate();
   const [currentFeatureIndex, setCurrentFeatureIndex] = useState(0);
   const [isSigningIn, setIsSigningIn] = useState(false);
+  const [shouldShowCta, setShouldShowCta] = useState(false);
 
   // Rotate features every 4 seconds
   useEffect(() => {
@@ -58,29 +60,21 @@ export default function WelcomePage() {
 
   // Check for OAuth callback
   useEffect(() => {
-    const checkAuth = async () => {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (session?.user) {
-        // User is authenticated, check if they've onboarded
-        const hasOnboarded = localStorage.getItem("goals360_onboarded") === "true";
-        if (hasOnboarded) {
-          navigate("/");
-        } else {
-          navigate("/onboarding");
-        }
-      }
-    };
-    checkAuth();
-
-    // Listen for auth state changes
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === "SIGNED_IN" && session?.user) {
-        const hasOnboarded = localStorage.getItem("goals360_onboarded") === "true";
+      const hasOnboarded = getUserScopedItem("goals360_onboarded", session?.user?.id) === "true";
+
+      if (session?.user) {
         if (hasOnboarded) {
           navigate("/");
         } else {
           navigate("/onboarding");
         }
+        setShouldShowCta(false);
+        return;
+      }
+
+      if (event === "INITIAL_SESSION" || event === "SIGNED_OUT") {
+        setShouldShowCta(true);
       }
     });
 
@@ -268,12 +262,13 @@ export default function WelcomePage() {
           </div>
 
           {/* CTA */}
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 1.2 }}
-            className="mt-auto space-y-3"
-          >
+          {shouldShowCta && (
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 1.2 }}
+              className="mt-auto space-y-3"
+            >
             {/* Primary Sign In Button */}
             <motion.button
               onClick={() => navigate("/auth")}
@@ -374,7 +369,8 @@ export default function WelcomePage() {
                 <span>Free to start</span>
               </div>
             </motion.div>
-          </motion.div>
+            </motion.div>
+          )}
         </div>
       </div>
     </MobileLayout>

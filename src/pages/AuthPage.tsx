@@ -6,6 +6,7 @@ import { MobileLayout } from "@/components/ui/mobile-layout";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { z } from "zod";
+import { getUserScopedItem, setUserScopedItem } from "@/lib/userStorage";
 
 // Validation schemas
 const emailSchema = z.string().trim().email({ message: "Please enter a valid email" });
@@ -28,7 +29,7 @@ export default function AuthPage() {
       const { data: { session } } = await supabase.auth.getSession();
       if (session?.user) {
         // First check localStorage
-        const hasOnboarded = localStorage.getItem("goals360_onboarded") === "true";
+        const hasOnboarded = getUserScopedItem("goals360_onboarded", session.user.id) === "true";
         if (hasOnboarded) {
           navigate("/", { replace: true });
           return;
@@ -44,7 +45,7 @@ export default function AuthPage() {
           
           if (profile) {
             // User has a profile, they've completed onboarding
-            localStorage.setItem("goals360_onboarded", "true");
+            setUserScopedItem("goals360_onboarded", session.user.id, "true");
             navigate("/", { replace: true });
             return;
           }
@@ -61,7 +62,7 @@ export default function AuthPage() {
     const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
       if (event === "SIGNED_IN" && session?.user) {
         // First check localStorage
-        const hasOnboarded = localStorage.getItem("goals360_onboarded") === "true";
+        const hasOnboarded = getUserScopedItem("goals360_onboarded", session.user.id) === "true";
         if (hasOnboarded) {
           navigate("/");
           return;
@@ -78,7 +79,7 @@ export default function AuthPage() {
             
             if (profile) {
               // User has a profile, they've completed onboarding
-              localStorage.setItem("goals360_onboarded", "true");
+              setUserScopedItem("goals360_onboarded", session.user.id, "true");
               navigate("/");
             } else {
               navigate("/onboarding");

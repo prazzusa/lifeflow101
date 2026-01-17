@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { getUserScopedItem, removeUserScopedItem } from "@/lib/userStorage";
 
 export default function PrivacyScreen() {
   const navigate = useNavigate();
@@ -53,15 +54,26 @@ export default function PrivacyScreen() {
     localStorage: {} as Record<string, unknown>,
     };
 
-    // Export localStorage data
-    const localStorageKeys = ["goals360_preferences", "goals360_notifications", "goals360_habits"];
     const localData = exportData.localStorage as Record<string, unknown>;
-    localStorageKeys.forEach(key => {
-      const value = localStorage.getItem(key);
-      if (value) {
-        localData[key] = JSON.parse(value);
-      }
-    });
+    if (session?.user) {
+      const localStorageKeys = [
+        "goals360_preferences",
+        "goals360_notifications",
+        "goals360_habit_progress",
+        "goals360_reflections",
+        "goals360_weight_logs",
+        "goals360_alcohol_logs",
+        "goals360_alcohol_gender",
+        "goals360_custom_exercises",
+      ];
+
+      localStorageKeys.forEach(key => {
+        const value = getUserScopedItem(key, session.user.id);
+        if (value) {
+          localData[key] = JSON.parse(value);
+        }
+      });
+    }
 
     // Export Supabase data if authenticated
     if (session?.user) {
@@ -121,11 +133,24 @@ export default function PrivacyScreen() {
 
       // Sign out
       await supabase.auth.signOut();
+
+      // Clear scoped localStorage for this user
+      [
+        "goals360_preferences",
+        "goals360_notifications",
+        "goals360_habit_progress",
+        "goals360_reflections",
+        "goals360_weight_logs",
+        "goals360_alcohol_logs",
+        "goals360_alcohol_gender",
+        "goals360_custom_exercises",
+        "goals360_start_tour",
+        "goals360_streak",
+        "goals360_onboarded",
+        "goals360_reflect_subtitle_index",
+      ].forEach((key) => removeUserScopedItem(key, userId));
     }
 
-    // Clear localStorage
-    localStorage.clear();
-    
     toast.success("Account deleted");
     navigate("/welcome");
   };

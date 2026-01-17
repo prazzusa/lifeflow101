@@ -114,7 +114,15 @@ export default function CheckInPage() {
   };
 
   const handleSubmit = async () => {
-    if (!selectedMood || !userId) return;
+    if (!selectedMood) return;
+    if (!userId) {
+      toast({
+        title: "Sign in required",
+        description: "Please sign in to save your check-in.",
+        variant: "destructive",
+      });
+      return;
+    }
     
     triggerHaptic();
     setIsSubmitting(true);
