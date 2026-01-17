@@ -1,5 +1,5 @@
 import { motion, AnimatePresence } from "framer-motion";
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { 
   ArrowLeft, ArrowRight, Check, Sparkles, 
@@ -303,6 +303,9 @@ export default function OnboardingPage() {
   const [authUserId, setAuthUserId] = useState<string | null>(null);
   const [showResumePrompt, setShowResumePrompt] = useState(false);
   const [savedProgress, setSavedProgress] = useState<{ stepIndex: number; state: OnboardingState } | null>(null);
+  const hasCompletedOAuthRef = useRef(false);
+
+  const oauthFlow = searchParams.get("oauth") === "google";
   
   const [state, setState] = useState<OnboardingState>({
     focusAreas: [],
@@ -501,7 +504,7 @@ export default function OnboardingPage() {
     }
   };
 
-  const saveProfileToDatabase = async (userId: string) => {
+  const saveProfileToDatabase = async (userId: string, profileState: OnboardingState = state) => {
     try {
       // First, check if profile already exists
       const { data: existingProfile } = await supabase
@@ -512,20 +515,20 @@ export default function OnboardingPage() {
 
       const profileData = {
         user_id: userId,
-        focus_areas: state.focusAreas,
-        fitness_goal: state.fitnessGoal || null,
-        height_value: state.focusAreas.includes("fitness") ? state.height.value : null,
-        height_unit: state.focusAreas.includes("fitness") ? state.height.unit : "cm",
-        current_weight_value: state.focusAreas.includes("fitness") ? state.currentWeight.value : null,
-        current_weight_unit: state.focusAreas.includes("fitness") ? state.currentWeight.unit : "kg",
-        target_weight_value: state.focusAreas.includes("fitness") ? state.targetWeight.value : null,
-        target_weight_unit: state.focusAreas.includes("fitness") ? state.targetWeight.unit : "kg",
-        activity_level: state.activityLevel || null,
-        experience: state.experience || null,
-        time_commitment: state.timeCommitment || null,
-        personal_habits: state.personalHabits || [],
-        professional_habits: state.professionalHabits || [],
-        commitment: state.commitment || null,
+        focus_areas: profileState.focusAreas,
+        fitness_goal: profileState.fitnessGoal || null,
+        height_value: profileState.focusAreas.includes("fitness") ? profileState.height.value : null,
+        height_unit: profileState.focusAreas.includes("fitness") ? profileState.height.unit : "cm",
+        current_weight_value: profileState.focusAreas.includes("fitness") ? profileState.currentWeight.value : null,
+        current_weight_unit: profileState.focusAreas.includes("fitness") ? profileState.currentWeight.unit : "kg",
+        target_weight_value: profileState.focusAreas.includes("fitness") ? profileState.targetWeight.value : null,
+        target_weight_unit: profileState.focusAreas.includes("fitness") ? profileState.targetWeight.unit : "kg",
+        activity_level: profileState.activityLevel || null,
+        experience: profileState.experience || null,
+        time_commitment: profileState.timeCommitment || null,
+        personal_habits: profileState.personalHabits || [],
+        professional_habits: profileState.professionalHabits || [],
+        commitment: profileState.commitment || null,
       };
 
       if (existingProfile) {
@@ -554,6 +557,15 @@ export default function OnboardingPage() {
       console.error("Error in saveProfileToDatabase:", error);
       throw error;
     }
+  };
+
+  const completeOnboarding = async (userId: string, profileState: OnboardingState = state) => {
+    await saveProfileToDatabase(userId, profileState);
+    localStorage.setItem("goals360_preferences", JSON.stringify(profileState));
+    localStorage.setItem("goals360_onboarded", "true");
+    clearProgress();
+    toast.success("Welcome to GOALS360!");
+    navigate("/");
   };
 
   const handleNext = async () => {
@@ -597,12 +609,7 @@ export default function OnboardingPage() {
         navigate("/");
       } else {
         // For sign-up, complete onboarding profile and continue flow
-        await saveProfileToDatabase(userId);
-        localStorage.setItem("goals360_preferences", JSON.stringify(state));
-        localStorage.setItem("goals360_onboarded", "true");
-        clearProgress();
-        toast.success("Welcome to GOALS360!");
-        navigate("/");
+        await completeOnboarding(userId);
       }
     } catch (error) {
       toast.error("Failed to save profile. Please try again.");
@@ -610,6 +617,17 @@ export default function OnboardingPage() {
       setIsLoading(false);
     }
   };
+
+  useEffect(() => {
+    if (!oauthFlow || !isAuthenticated || !authUserId || hasCompletedOAuthRef.current) return;
+    hasCompletedOAuthRef.current = true;
+    const progress = loadProgress();
+    const profileState = progress?.state || state;
+    completeOnboarding(authUserId, profileState).catch(() => {
+      hasCompletedOAuthRef.current = false;
+      toast.error("Failed to finish onboarding. Please try again.");
+    });
+  }, [oauthFlow, isAuthenticated, authUserId, state]);
 
   // Hide header on account step
   const showHeader = currentStep !== "account";
@@ -935,9 +953,9 @@ function AccountCreationStep({
     setErrorMessage(null);
     await triggerHaptic();
     try {
-      let redirectTo = `${window.location.origin}/auth`;
+      let redirectTo = `${window.location.origin}/onboarding?oauth=google`;
       if (Capacitor.isNativePlatform()) {
-        redirectTo = `com.goals360.app://auth`;
+        redirectTo = `com.goals360.app://onboarding?oauth=google`;
       }
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "google",
