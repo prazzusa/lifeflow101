@@ -198,28 +198,36 @@ export default function HomePage() {
   const [todayMood, setTodayMood] = useState<string | null>(null);
   const [snapshotDelta, setSnapshotDelta] = useState(0);
   const [userId, setUserId] = useState<string | null>(null);
+  const [authChecked, setAuthChecked] = useState(false);
 
   // Fetch current user + today's check-in mood
   useEffect(() => {
-    const fetchTodayMood = async () => {
+    const bootstrapUser = async () => {
       const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
+      if (!user) {
+        setAuthChecked(true);
+        navigate("/welcome");
+        return;
+      }
+
       setUserId(user.id);
-      
-      const today = new Date().toISOString().split('T')[0];
+      setAuthChecked(true);
+
+      const today = new Date().toISOString().split("T")[0];
       const { data } = await supabase
-        .from('check_ins')
-        .select('mood')
-        .eq('user_id', user.id)
-        .eq('check_in_date', today)
+        .from("check_ins")
+        .select("mood")
+        .eq("user_id", user.id)
+        .eq("check_in_date", today)
         .maybeSingle();
-      
+
       if (data?.mood) {
         setTodayMood(data.mood);
       }
     };
-    fetchTodayMood();
-  }, []);
+
+    bootstrapUser();
+  }, [navigate]);
 
   useEffect(() => {
     if (!userId) return;
@@ -435,6 +443,10 @@ export default function HomePage() {
     
     navigate("/add-habit");
   };
+
+  if (!authChecked) {
+    return null;
+  }
 
   if (isNewUser) {
     return <NewUserWelcomeScreen />;
