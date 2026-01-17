@@ -656,6 +656,7 @@ export default function OnboardingPage() {
             isLoading={isLoading}
             onBack={handleBack}
             initialMode={searchParams.get("mode") === "signin" ? "signin" : "signup"}
+            allowModeSwitch={searchParams.get("mode") === "signin"}
           />
         );
       default:
@@ -850,12 +851,14 @@ function AccountCreationStep({
   onAuthComplete, 
   isLoading,
   onBack,
-  initialMode = "signup"
+  initialMode = "signup",
+  allowModeSwitch = true
 }: { 
   onAuthComplete: (userId: string, isSignIn: boolean) => void;
   isLoading: boolean;
   onBack: () => void;
   initialMode?: "signup" | "signin";
+  allowModeSwitch?: boolean;
 }) {
   const [mode, setMode] = useState<"signup" | "signin">(initialMode);
   const [email, setEmail] = useState("");
@@ -869,6 +872,12 @@ function AccountCreationStep({
   const [forgotSent, setForgotSent] = useState(false);
   const [resendLoading, setResendLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!allowModeSwitch && mode !== "signup") {
+      setMode("signup");
+    }
+  }, [allowModeSwitch, mode]);
 
   const activeEmail = email || forgotEmail;
 
@@ -914,6 +923,7 @@ function AccountCreationStep({
   };
 
   const handleModeChange = (nextMode: "signup" | "signin") => {
+    if (!allowModeSwitch) return;
     if (mode === nextMode) return;
     setMode(nextMode);
     setErrorMessage(null);
@@ -1229,37 +1239,39 @@ function AccountCreationStep({
 
       <div className="flex-1 flex flex-col px-6 pb-8">
         {/* Segmented control */}
-        <motion.div
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="rounded-full bg-white/5 p-1 flex items-center mb-4"
-        >
-          {["signup", "signin"].map((key) => {
-            const value = key as "signup" | "signin";
-            const active = mode === value;
-            return (
-              <motion.button
-                key={value}
-                layout
-                whileTap={{ scale: 0.97 }}
-                onClick={() => handleModeChange(value)}
-                className={`flex-1 py-2.5 text-sm font-medium rounded-full relative z-10 ${
-                  active ? "text-slate-900" : "text-muted-foreground"
-                }`}
-                transition={{ duration: 0.2 }}
-              >
-                {value === "signup" ? "Sign Up" : "Sign In"}
-                {active && (
-                  <motion.div
-                    layoutId="auth-segment"
-                    className="absolute inset-0 -z-10 rounded-full bg-gradient-to-r from-cyan-400 to-blue-500 shadow-lg"
-                    transition={{ duration: 0.2 }}
-                  />
-                )}
-              </motion.button>
-            );
-          })}
-        </motion.div>
+        {allowModeSwitch && (
+          <motion.div
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="rounded-full bg-white/5 p-1 flex items-center mb-4"
+          >
+            {["signup", "signin"].map((key) => {
+              const value = key as "signup" | "signin";
+              const active = mode === value;
+              return (
+                <motion.button
+                  key={value}
+                  layout
+                  whileTap={{ scale: 0.97 }}
+                  onClick={() => handleModeChange(value)}
+                  className={`flex-1 py-2.5 text-sm font-medium rounded-full relative z-10 ${
+                    active ? "text-slate-900" : "text-muted-foreground"
+                  }`}
+                  transition={{ duration: 0.2 }}
+                >
+                  {value === "signup" ? "Sign Up" : "Sign In"}
+                  {active && (
+                    <motion.div
+                      layoutId="auth-segment"
+                      className="absolute inset-0 -z-10 rounded-full bg-gradient-to-r from-cyan-400 to-blue-500 shadow-lg"
+                      transition={{ duration: 0.2 }}
+                    />
+                  )}
+                </motion.button>
+              );
+            })}
+          </motion.div>
+        )}
 
         {/* Auth content */}
         <AnimatePresence mode="wait">
