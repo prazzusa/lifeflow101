@@ -179,7 +179,7 @@ const quickActions = [
 export default function HomePage() {
   const navigate = useNavigate();
   const { profile, isLoading: profileLoading, hasFitness, hasPersonal, hasProfessional } = useUserProfile();
-  const { habits, isLoading: habitsLoading, toggleComplete, setProgress, userId } = useHabits();
+  const { habits, isLoading: habitsLoading, toggleComplete, setProgress, deleteHabit, userId } = useHabits();
   
   const [isTourOpen, setIsTourOpen] = useState(false);
   const [todayMood, setTodayMood] = useState<string | null>(null);
@@ -245,6 +245,25 @@ export default function HomePage() {
     // Show toast
     toast({
       title: "Marked complete",
+      description: habit.title,
+    });
+  };
+
+  const handleDelete = async (id: string) => {
+    const habit = habits.find(h => h.id === id);
+    if (!habit) return;
+
+    // Haptic feedback
+    if (Capacitor.isNativePlatform()) {
+      Haptics.impact({ style: ImpactStyle.Heavy }).catch(() => {});
+    } else {
+      navigator.vibrate?.(100);
+    }
+
+    await deleteHabit(id);
+
+    toast({
+      title: "Habit deleted",
       description: habit.title,
     });
   };
@@ -484,6 +503,7 @@ export default function HomePage() {
             habits={habitProgressData} 
             onSetProgress={handleSetProgress}
             onComplete={handleComplete}
+            onDelete={handleDelete}
             onNeedHelp={handleNeedHelpSettingHabits}
           />
         </motion.div>
