@@ -1,5 +1,5 @@
-import { motion, AnimatePresence } from "framer-motion";
-import { ChevronRight, Check, HelpCircle, Sparkles } from "lucide-react";
+import { motion, AnimatePresence, useMotionValue, useTransform, PanInfo } from "framer-motion";
+import { Check, HelpCircle, Sparkles, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 
@@ -17,6 +17,7 @@ interface HabitProgressCardProps {
   habits: HabitProgress[];
   onSetProgress?: (id: string, progress: number) => void;
   onComplete?: (id: string) => void;
+  onDelete?: (id: string) => void;
   onNeedHelp?: () => void;
 }
 
@@ -27,7 +28,7 @@ const categoryGradients = [
   "from-[hsl(263,70%,65%)] to-[hsl(280,70%,60%)]",
 ];
 
-export function HabitProgressCard({ habits, onSetProgress, onComplete, onNeedHelp }: HabitProgressCardProps) {
+export function HabitProgressCard({ habits, onSetProgress, onComplete, onDelete, onNeedHelp }: HabitProgressCardProps) {
   const navigate = useNavigate();
   const incompleteHabits = habits.filter((h) => !h.completed);
   const hasNoHabits = habits.length === 0;
@@ -81,9 +82,10 @@ export function HabitProgressCard({ habits, onSetProgress, onComplete, onNeedHel
                 <HabitRow
                   key={habit.id}
                   habit={habit}
-                  accent={accentMap[habit.category] || 'var(--accent-aqua)'}
+                  accent={accentMap[habit.category || "personal"] || 'var(--accent-aqua)'}
                   onSetProgress={(p) => onSetProgress?.(habit.id, p)}
                   onComplete={() => onComplete?.(habit.id)}
+                  onDelete={() => onDelete?.(habit.id)}
                 />
               ))
             )}
@@ -94,10 +96,29 @@ export function HabitProgressCard({ habits, onSetProgress, onComplete, onNeedHel
   );
 }
 
-function HabitRow({ habit, accent, onSetProgress, onComplete }: { habit: HabitProgress; accent: string; onSetProgress?: (p:number)=>void; onComplete?: ()=>void }){
+function HabitRow({ 
+  habit, 
+  accent, 
+  onSetProgress, 
+  onComplete,
+  onDelete 
+}: { 
+  habit: HabitProgress; 
+  accent: string; 
+  onSetProgress?: (p: number) => void; 
+  onComplete?: () => void;
+  onDelete?: () => void;
+}) {
   const [isCompleting, setIsCompleting] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  // Swipe-to-delete motion values
+  const x = useMotionValue(0);
+  const deleteOpacity = useTransform(x, [-100, -50, 0], [1, 0.5, 0]);
+  const deleteScale = useTransform(x, [-100, -50, 0], [1, 0.8, 0.6]);
+  const rowOpacity = useTransform(x, [-150, -100, 0], [0.3, 0.8, 1]);
 
   const pipCount = Math.round(habit.progress / 20);
 
@@ -115,56 +136,106 @@ function HabitRow({ habit, accent, onSetProgress, onComplete }: { habit: HabitPr
     setTimeout(() => onComplete?.(), 220);
   };
 
+  const handleDragEnd = (event: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) => {
+    if (info.offset.x < -100) {
+      // Trigger delete
+      setIsDeleting(true);
+      setTimeout(() => {
+        onDelete?.();
+      }, 200);
+    }
+  };
+
   return (
-    <motion.div layout initial={{ opacity: 0, y: -6 }} animate={isCompleting ? { opacity: 0, y: 8, scale: 0.98 } : { opacity: 1, y: 0 }} exit={{ opacity: 0, y: 20 }} transition={{ duration: 0.24 }} className="flex items-center gap-4 p-3 rounded-xl" style={{ background: 'linear-gradient(135deg, rgba(255,255,255,0.03), rgba(255,255,255,0.02))' }}>
-      <motion.button
-        type="button"
-        onClick={(e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          handleCompleteTap();
+    <motion.div
+      layout
+      className="relative overflow-hidden rounded-xl"
+    >
+      {/* Delete background */}
+      <motion.div
+        className="absolute inset-y-0 right-0 flex items-center justify-end px-4 rounded-xl"
+        style={{ 
+          background: 'linear-gradient(90deg, transparent, hsl(0, 84%, 60%))',
+          opacity: deleteOpacity,
         }}
-        className="flex items-center justify-center"
-        style={{ width: '22px', height: '22px', borderRadius: 999, border: '2px solid rgba(255,255,255,0.18)', background: habit.progress >= 100 ? accent : 'transparent' }}
-        whileTap={{ scale: 0.95 }}
       >
-        {habit.progress >= 100 && <Check className="w-3 h-3 text-white" />}
-      </motion.button>
+        <motion.div style={{ scale: deleteScale }}>
+          <Trash2 className="w-5 h-5 text-white" />
+        </motion.div>
+      </motion.div>
 
-      <div style={{ width: '44px', height: '44px', borderRadius: '14px', background: `linear-gradient(135deg, ${accent}, rgba(0,0,0,0.12))`, display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 8px 24px rgba(0,0,0,0.25)' }}>
-        <span className="text-2xl">{habit.icon}</span>
-      </div>
+      {/* Swipeable row */}
+      <motion.div
+        drag="x"
+        dragConstraints={{ left: -120, right: 0 }}
+        dragElastic={0.1}
+        onDragEnd={handleDragEnd}
+        style={{ 
+          x, 
+          opacity: rowOpacity,
+          background: 'linear-gradient(135deg, rgba(255,255,255,0.03), rgba(255,255,255,0.02))',
+        }}
+        initial={{ opacity: 0, y: -6 }}
+        animate={
+          isDeleting 
+            ? { opacity: 0, x: -200, scale: 0.9 } 
+            : isCompleting 
+              ? { opacity: 0, y: 8, scale: 0.98 } 
+              : { opacity: 1, y: 0 }
+        }
+        exit={{ opacity: 0, x: -100, scale: 0.95 }}
+        transition={{ duration: 0.24 }}
+        className="flex items-center gap-4 p-3 rounded-xl cursor-grab active:cursor-grabbing"
+      >
+        <motion.button
+          type="button"
+          onClick={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            handleCompleteTap();
+          }}
+          className="flex items-center justify-center"
+          style={{ width: '22px', height: '22px', borderRadius: 999, border: '2px solid rgba(255,255,255,0.18)', background: habit.progress >= 100 ? accent : 'transparent' }}
+          whileTap={{ scale: 0.95 }}
+        >
+          {habit.progress >= 100 && <Check className="w-3 h-3 text-white" />}
+        </motion.button>
 
-      <div className="flex-1 min-w-0">
-        <div className="flex items-center justify-between mb-2">
-          <span className="text-sm font-semibold text-[var(--text-primary)] truncate">{habit.title}</span>
-          <span className="text-xs font-medium text-[var(--text-secondary)] ml-2 px-2 py-1 rounded-full" style={{ background: 'rgba(255,255,255,0.08)' }}>{habit.progress}%</span>
+        <div style={{ width: '44px', height: '44px', borderRadius: '14px', background: `linear-gradient(135deg, ${accent}, rgba(0,0,0,0.12))`, display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 8px 24px rgba(0,0,0,0.25)' }}>
+          <span className="text-2xl">{habit.icon}</span>
         </div>
 
-        <div className="flex items-center gap-2">
-          <div className="flex gap-2" onPointerDown={() => setIsDragging(true)} onPointerUp={() => setIsDragging(false)} onPointerLeave={() => setIsDragging(false)}>
-            {Array.from({ length: 5 }).map((_, i) => {
-              const filled = i < pipCount || (isDragging && hoverIndex !== null && i <= hoverIndex);
-              return (
-                <motion.button
-                  key={i}
-                  type="button"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    handlePipTap(i);
-                  }}
-                  onPointerEnter={() => { if (isDragging) setHoverIndex(i); }}
-                  whileTap={{ scale: 0.98 }}
-                  className="rounded-full"
-                  style={{ width: '22px', height: '8px', borderRadius: 999, background: filled ? accent : 'rgba(255,255,255,0.10)', boxShadow: filled ? `0 0 10px ${accent}66` : 'none' }}
-                />
-              );
-            })}
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-sm font-semibold text-[var(--text-primary)] truncate">{habit.title}</span>
+            <span className="text-xs font-medium text-[var(--text-secondary)] ml-2 px-2 py-1 rounded-full" style={{ background: 'rgba(255,255,255,0.08)' }}>{habit.progress}%</span>
           </div>
-          <div className="text-xs text-[var(--text-muted)] ml-3">Tap to update progress</div>
+
+          <div className="flex items-center gap-2">
+            <div className="flex gap-2" onPointerDown={() => setIsDragging(true)} onPointerUp={() => setIsDragging(false)} onPointerLeave={() => setIsDragging(false)}>
+              {Array.from({ length: 5 }).map((_, i) => {
+                const filled = i < pipCount || (isDragging && hoverIndex !== null && i <= hoverIndex);
+                return (
+                  <motion.button
+                    key={i}
+                    type="button"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      handlePipTap(i);
+                    }}
+                    onPointerEnter={() => { if (isDragging) setHoverIndex(i); }}
+                    whileTap={{ scale: 0.98 }}
+                    className="rounded-full"
+                    style={{ width: '22px', height: '8px', borderRadius: 999, background: filled ? accent : 'rgba(255,255,255,0.10)', boxShadow: filled ? `0 0 10px ${accent}66` : 'none' }}
+                  />
+                );
+              })}
+            </div>
+            <div className="text-xs text-[var(--text-muted)] ml-3">Swipe left to delete</div>
+          </div>
         </div>
-      </div>
+      </motion.div>
     </motion.div>
   );
 }
