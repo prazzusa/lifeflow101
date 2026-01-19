@@ -1,12 +1,15 @@
 import { useState, useEffect, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 
+const MILESTONES = [7, 30, 100] as const;
+
 interface StreakData {
   currentStreak: number;
   bestStreak: number;
   isLoading: boolean;
   lastCheckIn: string | null;
   hasCheckedInToday: boolean;
+  refreshStreak: () => Promise<number>;
 }
 
 export function useStreak(): StreakData {
@@ -16,12 +19,12 @@ export function useStreak(): StreakData {
   const [lastCheckIn, setLastCheckIn] = useState<string | null>(null);
   const [hasCheckedInToday, setHasCheckedInToday] = useState(false);
 
-  const calculateStreaks = useCallback(async () => {
+  const calculateStreaks = useCallback(async (): Promise<number> => {
     try {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) {
         setIsLoading(false);
-        return;
+        return 0;
       }
 
       // Fetch all check-in dates for this user, ordered by date descending
@@ -34,7 +37,7 @@ export function useStreak(): StreakData {
       if (error) {
         console.error("Error fetching check-ins:", error);
         setIsLoading(false);
-        return;
+        return 0;
       }
 
       if (!checkIns || checkIns.length === 0) {
@@ -43,7 +46,7 @@ export function useStreak(): StreakData {
         setLastCheckIn(null);
         setHasCheckedInToday(false);
         setIsLoading(false);
-        return;
+        return 0;
       }
 
       // Get unique dates (in case of multiple check-ins per day)
@@ -132,9 +135,12 @@ export function useStreak(): StreakData {
 
       setBestStreak(best);
       setIsLoading(false);
+      
+      return current;
     } catch (err) {
       console.error("Failed to calculate streaks:", err);
       setIsLoading(false);
+      return 0;
     }
   }, []);
 
@@ -155,5 +161,8 @@ export function useStreak(): StreakData {
     isLoading,
     lastCheckIn,
     hasCheckedInToday,
+    refreshStreak: calculateStreaks,
   };
 }
+
+export { MILESTONES };
