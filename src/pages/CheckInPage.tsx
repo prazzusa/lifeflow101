@@ -8,7 +8,8 @@ import { Haptics, ImpactStyle } from "@capacitor/haptics";
 import { Capacitor } from "@capacitor/core";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
-
+import { useStreak, MILESTONES } from "@/hooks/useStreak";
+import StreakCelebration from "@/components/StreakCelebration";
 const moods = [
   { id: "drained", label: "Drained", emoji: "😔", color: "#6A6D9E" },
   { id: "tired", label: "Tired", emoji: "😴", color: "#5C7CFA" },
@@ -70,6 +71,7 @@ const particles = Array.from({ length: 20 }, (_, i) => ({
 export default function CheckInPage() {
   const navigate = useNavigate();
   const { toast } = useToast();
+  const { refreshStreak } = useStreak();
   const [selectedMood, setSelectedMood] = useState<string | null>(null);
   const [selectedChips, setSelectedChips] = useState<string[]>([]);
   const [reflection, setReflection] = useState("");
@@ -77,6 +79,7 @@ export default function CheckInPage() {
   const [isComplete, setIsComplete] = useState(false);
   const [isListening, setIsListening] = useState(false);
   const [userId, setUserId] = useState<string | null>(null);
+  const [celebrationStreak, setCelebrationStreak] = useState<number | null>(null);
 
   useEffect(() => {
     const getUser = async () => {
@@ -129,11 +132,18 @@ export default function CheckInPage() {
 
       if (error) throw error;
       
-      setIsComplete(true);
+      // Refresh streak and check for milestone
+      const newStreak = await refreshStreak();
       
-      setTimeout(() => {
-        navigate("/");
-      }, 1500);
+      // Check if this is a milestone
+      if (MILESTONES.includes(newStreak as typeof MILESTONES[number])) {
+        setCelebrationStreak(newStreak);
+      } else {
+        setIsComplete(true);
+        setTimeout(() => {
+          navigate("/");
+        }, 1500);
+      }
     } catch (error) {
       console.error("Error saving check-in:", error);
       toast({
@@ -145,15 +155,32 @@ export default function CheckInPage() {
     }
   };
 
+  const handleCelebrationClose = () => {
+    setCelebrationStreak(null);
+    setIsComplete(true);
+    setTimeout(() => {
+      navigate("/");
+    }, 1000);
+  };
+
   const selectedMoodData = moods.find((m) => m.id === selectedMood);
 
   return (
-    <div className="min-h-screen max-w-[430px] mx-auto relative">
-      <div className="min-h-screen checkin-bg relative overflow-hidden">
-        {/* Animated floating particles */}
-        <div className="absolute inset-0 overflow-hidden pointer-events-none">
-          {particles.map((particle) => (
-            <FloatingParticle key={particle.id} {...particle} />
+    <>
+      {/* Streak Celebration Modal */}
+      {celebrationStreak !== null && (
+        <StreakCelebration 
+          streak={celebrationStreak} 
+          onClose={handleCelebrationClose} 
+        />
+      )}
+      
+      <div className="min-h-screen max-w-[430px] mx-auto relative">
+        <div className="min-h-screen checkin-bg relative overflow-hidden">
+          {/* Animated floating particles */}
+          <div className="absolute inset-0 overflow-hidden pointer-events-none">
+            {particles.map((particle) => (
+              <FloatingParticle key={particle.id} {...particle} />
           ))}
         </div>
 
@@ -350,8 +377,9 @@ export default function CheckInPage() {
               </AnimatePresence>
             </motion.div>
           )}
-        </AnimatePresence>
+          </AnimatePresence>
+        </div>
       </div>
-    </div>
+    </>
   );
 }
