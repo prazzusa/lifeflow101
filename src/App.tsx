@@ -41,6 +41,7 @@ import LogWeightPage from "./pages/LogWeightPage";
 import AlcoholTrackerPage from "./pages/AlcoholTrackerPage";
 import ResetPasswordPage from "./pages/ResetPasswordPage";
 import GoalsPage from "./pages/GoalsPage";
+import GoalsDetailPage from "./pages/insights/GoalsDetailPage";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -149,6 +150,7 @@ const App = () => {
             <Route path="/fitness/log-food" element={<LogFoodPage />} />
             <Route path="/fitness/log-weight" element={<LogWeightPage />} />
             <Route path="/goals" element={<GoalsPage />} />
+            <Route path="/insights/goals" element={<GoalsDetailPage />} />
             <Route path="/tools/alcohol-tracker" element={<AlcoholTrackerPage />} />
             <Route path="*" element={<NotFound />} />
           </Routes>

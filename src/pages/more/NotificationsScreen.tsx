@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
-import { ChevronLeft, Bell, Moon, Dumbbell, Brain, Lightbulb, Clock, Volume2 } from "lucide-react";
+import { ChevronLeft, Bell, Moon, Dumbbell, Brain, Lightbulb, Clock, Volume2, Target } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { MobileLayout, MobileContent } from "@/components/ui/mobile-layout";
 import { Switch } from "@/components/ui/switch";
@@ -11,6 +11,7 @@ interface NotificationSettings {
   workoutReminders: boolean;
   reflectionNudges: boolean;
   discoverTips: boolean;
+  goalReminders: boolean;
   quietHoursEnabled: boolean;
   quietHoursStart: string;
   quietHoursEnd: string;
@@ -22,6 +23,7 @@ const defaultSettings: NotificationSettings = {
   workoutReminders: true,
   reflectionNudges: true,
   discoverTips: true,
+  goalReminders: true,
   quietHoursEnabled: false,
   quietHoursStart: "22:00",
   quietHoursEnd: "08:00",
@@ -61,6 +63,12 @@ export default function NotificationsScreen() {
       icon: Dumbbell,
       label: "Workout Reminders",
       description: "Stay on track with your fitness goals",
+    },
+    {
+      key: "goalReminders" as const,
+      icon: Target,
+      label: "Goal Reminders",
+      description: "Weekly & monthly goal progress updates",
     },
     {
       key: "reflectionNudges" as const,
