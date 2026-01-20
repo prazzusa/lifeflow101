@@ -10,6 +10,7 @@ import { BottomNav } from "@/components/BottomNav";
 import { FloatingActionButton } from "@/components/FloatingActionButton";
 import { NewUserWelcomeScreen } from "@/components/NewUserWelcomeScreen";
 import { InteractiveTour } from "@/components/InteractiveTour";
+import { GoalReminderCard } from "@/components/GoalReminderCard";
 import { Bell, CheckSquare, Dumbbell, Apple, Heart } from "lucide-react";
 import { useUserProfile } from "@/hooks/useUserProfile";
 import { useHabits, Habit } from "@/hooks/useHabits";
@@ -516,6 +517,9 @@ export default function HomePage() {
         >
           <CompletedToday items={completedItems} />
         </motion.div>
+
+        {/* Goal Reminders */}
+        <GoalReminderCard />
 
         {/* Daily Snapshot */}
         <DailySnapshot

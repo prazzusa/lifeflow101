@@ -107,6 +107,16 @@ const categoryConfig = {
     chartColor: "#F472B6",
     glowColor: "rgba(236, 72, 153, 0.3)",
   },
+  goals: {
+    id: "goals",
+    label: "Goals",
+    icon: TrendingUp,
+    gradient: "from-teal-500/20 via-cyan-600/10 to-transparent",
+    border: "border-teal-500/30",
+    accent: "#14B8A6",
+    chartColor: "#2DD4BF",
+    glowColor: "rgba(20, 184, 166, 0.3)",
+  },
 };
 
 // Helper to get date range based on filter
@@ -585,6 +595,104 @@ function RemindersTile({ timeFilter, onTap }: { timeFilter: string; onTap: () =>
   );
 }
 
+// Goals Insight Tile
+function GoalsTile({ timeFilter, onTap }: { timeFilter: string; onTap: () => void }) {
+  const [data, setData] = useState<{ completed: number; inProgress: number; rate: number; isDemo: boolean }>({
+    completed: 5,
+    inProgress: 3,
+    rate: 62,
+    isDemo: true,
+  });
+  const config = categoryConfig.goals;
+  const { start, end } = getDateRange(timeFilter);
+
+  useEffect(() => {
+    const fetchData = async () => {
+      const { data: session } = await supabase.auth.getSession();
+      if (!session.session) {
+        setData({ completed: 5, inProgress: 3, rate: 62, isDemo: true });
+        return;
+      }
+
+      const { data: goals } = await supabase
+        .from("goals")
+        .select("*")
+        .eq("user_id", session.session.user.id)
+        .gte("created_at", format(start, "yyyy-MM-dd"))
+        .lte("created_at", format(end, "yyyy-MM-dd"));
+
+      if (goals && goals.length > 0) {
+        const completed = goals.filter((g) => g.completed).length;
+        const inProgress = goals.filter((g) => !g.completed).length;
+        setData({
+          completed,
+          inProgress,
+          rate: goals.length > 0 ? Math.round((completed / goals.length) * 100) : 0,
+          isDemo: false,
+        });
+      } else {
+        setData({ completed: 5, inProgress: 3, rate: 62, isDemo: true });
+      }
+    };
+    fetchData();
+  }, [timeFilter, start, end]);
+
+  // Simple donut data
+  const donutData = [
+    { value: data.rate, fill: config.chartColor },
+    { value: 100 - data.rate, fill: "rgba(255,255,255,0.1)" },
+  ];
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, scale: 0.95 }}
+      animate={{ opacity: 1, scale: 1 }}
+      transition={{ delay: 0.35 }}
+      whileTap={{ scale: 0.97 }}
+      onClick={onTap}
+      className={`rounded-2xl p-4 bg-gradient-to-br ${config.gradient} backdrop-blur-xl border ${config.border} relative overflow-hidden cursor-pointer`}
+    >
+      <div
+        className="absolute -top-10 -right-10 w-32 h-32 rounded-full blur-3xl opacity-40"
+        style={{ background: config.glowColor }}
+      />
+
+      <div className="relative z-10">
+        <div className="flex items-center justify-between mb-2">
+          <div className="flex items-center gap-2">
+            <config.icon className="w-4 h-4" style={{ color: config.accent }} />
+            <h3 className="font-semibold text-white text-sm">{config.label}</h3>
+          </div>
+          <ChevronRight className="w-4 h-4 text-white/40" />
+        </div>
+
+        <div className="flex items-center gap-3">
+          <div className="w-14 h-14 relative">
+            <ResponsiveContainer width="100%" height="100%">
+              <PieChart>
+                <Pie data={donutData} innerRadius={18} outerRadius={26} dataKey="value" startAngle={90} endAngle={-270} strokeWidth={0}>
+                  {donutData.map((entry, index) => (
+                    <Cell key={`cell-${index}`} fill={entry.fill} />
+                  ))}
+                </Pie>
+              </PieChart>
+            </ResponsiveContainer>
+            <div className="absolute inset-0 flex items-center justify-center">
+              <span className="text-white font-bold text-xs">{data.rate}%</span>
+            </div>
+          </div>
+          <div>
+            <p className="text-lg font-bold text-white">{data.completed}</p>
+            <p className="text-[10px] text-white/50">completed{data.isDemo && " (demo)"}</p>
+          </div>
+        </div>
+
+        <p className="text-[10px] text-white/50 mt-2">{data.inProgress} in progress</p>
+      </div>
+    </motion.div>
+  );
+}
+
 export default function InsightsPage() {
   const navigate = useNavigate();
   const [timeFilter, setTimeFilter] = useState("30D");
@@ -669,6 +777,7 @@ export default function InsightsPage() {
               <NutritionTile timeFilter={timeFilter} onTap={() => navigate("/insights/nutrition")} />
               <HabitsTile timeFilter={timeFilter} onTap={() => navigate("/insights/habits")} />
               <RemindersTile timeFilter={timeFilter} onTap={() => navigate("/insights/reminders")} />
+              <GoalsTile timeFilter={timeFilter} onTap={() => navigate("/insights/goals")} />
             </motion.div>
           </AnimatePresence>
         </div>
