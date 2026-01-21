@@ -1,23 +1,30 @@
 import "https://deno.land/x/xhr@0.1.0/mod.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-};
+import { handleCors, handleError, jsonResponse, rateLimit, requireAuth, safeError, validateSchema, z } from "../_shared/index.ts";
 
 const ADMIN_EMAIL = 'messtomaster.app@gmail.com';
 
+const requestSchema = z.object({
+  type: z.enum(["support", "bug", "feature"]),
+  userEmail: z.string().email(),
+  data: z.record(z.unknown()),
+});
+
 serve(async (req) => {
-  if (req.method === 'OPTIONS') {
-    return new Response(null, { headers: corsHeaders });
-  }
+  const corsResponse = handleCors(req);
+  if (corsResponse) return corsResponse;
 
   try {
-    const { type, userEmail, data } = await req.json();
+    const { userId, user } = await requireAuth(req);
+    const { type, userEmail, data } = validateSchema(await req.json(), requestSchema);
+    await rateLimit(req, "send-support-email", userId, "write");
 
     if (!userEmail || !data) {
       throw new Error('Missing required fields');
+    }
+
+    if (user.email && user.email !== userEmail) {
+      throw safeError("forbidden", "Email does not match authenticated user", 403);
     }
 
     // Format email content based on type
@@ -173,18 +180,8 @@ serve(async (req) => {
     }
     */
 
-    return new Response(JSON.stringify({ success: true, message: 'Email sent successfully' }), {
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-    });
+    return jsonResponse({ success: true, message: 'Email sent successfully' });
   } catch (error: unknown) {
-    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-    console.error('Error in send-support-email:', errorMessage);
-    return new Response(JSON.stringify({ 
-      success: false, 
-      error: errorMessage 
-    }), {
-      status: 500,
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-    });
+    return handleError(error, { route: "send-support-email" });
   }
 });

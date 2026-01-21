@@ -1,9 +1,5 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-};
+import { handleCors, handleError, jsonResponse, rateLimit, requireAuth, validateSchema, z } from "../_shared/index.ts";
 
 // USDA FoodData Central API - free to use with demo key
 const USDA_API_URL = 'https://api.nal.usda.gov/fdc/v1';
@@ -24,21 +20,21 @@ interface FoodSearchResult {
   servingSizeUnit?: string;
 }
 
+const requestSchema = z.object({
+  query: z.string().min(2),
+  pageSize: z.number().int().min(1).max(50).optional(),
+});
+
 serve(async (req) => {
-  // Handle CORS preflight
-  if (req.method === 'OPTIONS') {
-    return new Response(null, { headers: corsHeaders });
-  }
+  const corsResponse = handleCors(req);
+  if (corsResponse) return corsResponse;
 
   try {
-    const { query, pageSize = 10 } = await req.json();
+    const { userId } = await requireAuth(req);
+    const payload = validateSchema(await req.json(), requestSchema);
+    await rateLimit(req, "search-food", userId, "search");
 
-    if (!query || query.trim().length < 2) {
-      return new Response(
-        JSON.stringify({ foods: [], error: 'Query must be at least 2 characters' }),
-        { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      );
-    }
+    const { query, pageSize = 10 } = payload;
 
     // Search USDA FoodData Central
     const searchUrl = `${USDA_API_URL}/foods/search?api_key=${USDA_API_KEY}&query=${encodeURIComponent(query)}&pageSize=${pageSize}&dataType=Foundation,SR Legacy,Branded`;
@@ -89,17 +85,9 @@ serve(async (req) => {
       };
     });
 
-    return new Response(
-      JSON.stringify({ foods }),
-      { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-    );
+    return jsonResponse({ foods });
   } catch (error) {
-    console.error('Food search error:', error);
-    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-    return new Response(
-      JSON.stringify({ foods: [], error: errorMessage }),
-      { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-    );
+    return handleError(error, { route: "search-food" });
   }
 });
 

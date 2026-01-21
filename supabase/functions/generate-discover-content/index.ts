@@ -1,18 +1,19 @@
 import "https://deno.land/x/xhr@0.1.0/mod.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { handleCors, handleError, jsonResponse, rateLimit, requireAuth, validateSchema, z } from "../_shared/index.ts";
 
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-};
+const requestSchema = z.object({
+  type: z.enum(["recipe", "tip", "motivation"]),
+});
 
 serve(async (req) => {
-  if (req.method === 'OPTIONS') {
-    return new Response(null, { headers: corsHeaders });
-  }
+  const corsResponse = handleCors(req);
+  if (corsResponse) return corsResponse;
 
   try {
-    const { type } = await req.json();
+    const { userId } = await requireAuth(req);
+    const { type } = validateSchema(await req.json(), requestSchema);
+    await rateLimit(req, "generate-discover-content", userId, "export");
     const apiKey = Deno.env.get('LOVABLE_API_KEY');
 
     if (!apiKey) {
@@ -87,18 +88,8 @@ Only return valid JSON, no markdown or extra text.`;
     
     const parsed = JSON.parse(content);
 
-    return new Response(JSON.stringify({ success: true, data: parsed }), {
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-    });
+    return jsonResponse({ success: true, data: parsed });
   } catch (error: unknown) {
-    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-    console.error('Error in generate-discover-content:', errorMessage);
-    return new Response(JSON.stringify({ 
-      success: false, 
-      error: errorMessage 
-    }), {
-      status: 500,
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-    });
+    return handleError(error, { route: "generate-discover-content" });
   }
 });

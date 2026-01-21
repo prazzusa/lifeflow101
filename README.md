@@ -60,6 +60,37 @@ This project is built with:
 - shadcn-ui
 - Tailwind CSS
 
+## Security & Compliance
+
+### Audit logs
+
+Audit events are stored in `public.audit_events` and are append-only. To query a user’s audit trail:
+
+```sql
+select *
+from public.audit_events
+where actor_user_id = auth.uid()
+order by created_at desc;
+```
+
+### Security checks
+
+Run these before release:
+
+```sh
+export SUPABASE_URL="https://<project>.supabase.co"
+export SUPABASE_ANON_KEY="<public-anon-key>"
+export SUPABASE_SERVICE_ROLE_KEY="<service-role-key>"
+
+npm run security:scan
+npm run security:gate
+npm run security:test
+```
+
+### Edge Functions
+
+Edge Functions enforce authentication, request validation, and rate limiting via shared utilities in `supabase/functions/_shared`.
+
 ## How can I deploy this project?
 
 Simply open [Lovable](https://lovable.dev/projects/REPLACE_WITH_PROJECT_ID) and click on Share -> Publish.

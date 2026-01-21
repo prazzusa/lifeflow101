@@ -14,7 +14,10 @@
     "cap:sync": "npx cap sync",
     "cap:open:ios": "npx cap open ios",
     "cap:open:android": "npx cap open android",
-    "cap:build": "npm run build && npx cap sync"
+    "cap:build": "npm run build && npx cap sync",
+    "security:scan": "node scripts/scan-secrets.mjs",
+    "security:gate": "node scripts/security-gate.mjs",
+    "security:test": "node scripts/security-tests.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.0.0",

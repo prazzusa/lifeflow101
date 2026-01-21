@@ -367,7 +367,19 @@ export default function HomePage() {
   }
 
   if (!habitsInitialized || isLoading) {
-    return null;
+    return (
+      <MobileLayout className="cosmic-bg">
+        <MobileContent className="space-y-6 relative z-10 pt-safe-top">
+          <div className="h-24 rounded-3xl bg-white/5 animate-pulse" />
+          <div className="h-64 rounded-3xl bg-white/5 animate-pulse" />
+          <div className="grid grid-cols-2 gap-3">
+            <div className="h-28 rounded-2xl bg-white/5 animate-pulse" />
+            <div className="h-28 rounded-2xl bg-white/5 animate-pulse" />
+          </div>
+          <div className="h-40 rounded-3xl bg-white/5 animate-pulse" />
+        </MobileContent>
+      </MobileLayout>
+    );
   }
 
   return (
