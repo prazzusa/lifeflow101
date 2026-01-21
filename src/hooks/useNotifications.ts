@@ -3,13 +3,26 @@ import { supabase } from "@/integrations/supabase/client";
 
 export interface AppNotification {
   id: string;
-  type: "reminder" | "micro_challenge" | "weather_alert" | "insight";
+  type: "reminder" | "micro_challenge" | "weather_alert" | "insight" | string;
   title: string;
   body: string | null;
   created_at: string;
   read: boolean;
   archived: boolean;
   data: any | null;
+}
+
+function mapNotification(row: any): AppNotification {
+  return {
+    id: row.id,
+    type: row.type,
+    title: row.title,
+    body: row.message ?? null,
+    created_at: row.created_at,
+    read: row.read,
+    archived: row.archived,
+    data: row.metadata ?? null,
+  };
 }
 
 export function useNotifications() {
@@ -42,7 +55,7 @@ export function useNotifications() {
         .order("created_at", { ascending: false });
 
       if (isMounted) {
-        setNotifications((data || []) as AppNotification[]);
+        setNotifications((data || []).map(mapNotification));
         setIsLoading(false);
       }
     };
