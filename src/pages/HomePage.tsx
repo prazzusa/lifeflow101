@@ -1,17 +1,20 @@
 import { motion } from "framer-motion";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { MobileLayout, MobileContent } from "@/components/ui/mobile-layout";
 import { LifeRing, LifeRingLegend } from "@/components/LifeRing";
 import { HabitProgressCard } from "@/components/HabitProgressCard";
 import { CompletedToday } from "@/components/CompletedToday";
 import { DailySnapshot } from "@/components/DailySnapshot";
+import { GoalReminderCard } from "@/components/GoalReminderCard";
 import { BottomNav } from "@/components/BottomNav";
 import { FloatingActionButton } from "@/components/FloatingActionButton";
 import { NewUserWelcomeScreen } from "@/components/NewUserWelcomeScreen";
 import { InteractiveTour } from "@/components/InteractiveTour";
-import { Bell, Sparkles, CheckSquare, Dumbbell, Apple, Heart, } from "lucide-react";
+import { Bell, Sparkles, CheckSquare, Dumbbell, Apple, Heart } from "lucide-react";
 import { useUserProfile } from "@/hooks/useUserProfile";
+import { useAdaptiveSuggestions } from "@/hooks/useAdaptiveSuggestions";
+import { useGoals } from "@/hooks/useGoals";
 import { useToast } from "@/hooks/use-toast";
 import { ToastAction } from "@/components/ui/toast";
 import { Haptics, ImpactStyle } from "@capacitor/haptics";
@@ -62,6 +65,17 @@ function getBehaviorInsight(habits: Habit[]): string {
   }
 
   return "Start with one small habit you can commit to today.";
+}
+
+function getTimeOfDay(date: Date) {
+  const hour = date.getHours();
+  if (hour < 12) return "morning";
+  if (hour < 18) return "afternoon";
+  return "evening";
+}
+
+function isLikelyUuid(value: string) {
+  return /^[0-9a-fA-F-]{36}$/.test(value);
 }
 
 // Detect persona from profile data
@@ -195,6 +209,8 @@ export default function HomePage() {
   const [isTourOpen, setIsTourOpen] = useState(false);
   const [todayMood, setTodayMood] = useState<string | null>(null);
   const [snapshotDelta, setSnapshotDelta] = useState(0);
+  const [newBadge, setNewBadge] = useState<{ name: string; icon: string } | null>(null);
+  const [showBadgeBanner, setShowBadgeBanner] = useState(false);
 
   // Fetch today's check-in mood
   useEffect(() => {
@@ -257,6 +273,95 @@ export default function HomePage() {
     experience: profile.experience,
   });
 
+  const personaSuggestions = useMemo(
+    () =>
+      getPersonaBasedHabitSuggestions(
+        personaType,
+        profile.focusAreas,
+        profile.personalHabits || [],
+        profile.professionalHabits || []
+      ),
+    [personaType, profile.focusAreas, profile.personalHabits, profile.professionalHabits]
+  );
+
+  const { suggestions: adaptiveSuggestions } = useAdaptiveSuggestions({
+    personaType,
+    focusAreas: profile.focusAreas,
+    personalHabits: profile.personalHabits,
+    professionalHabits: profile.professionalHabits,
+  });
+
+  const adaptiveSuggestionsAsHabits = useMemo(
+    () =>
+      adaptiveSuggestions.map((suggestion) => ({
+        ...suggestion,
+        completed: false,
+      })),
+    [adaptiveSuggestions]
+  );
+
+  const mergedSuggestions = useMemo(() => {
+    const combined = [...adaptiveSuggestionsAsHabits, ...personaSuggestions];
+    const unique = new Map<string, Habit>();
+    combined.forEach((suggestion, index) => {
+      const key = suggestion.title.toLowerCase();
+      if (!unique.has(key)) {
+        unique.set(key, { ...suggestion, id: suggestion.id || `s-${index}` });
+      }
+    });
+    return Array.from(unique.values()).slice(0, 4);
+  }, [adaptiveSuggestions, personaSuggestions]);
+
+  const { goals } = useGoals();
+  const primaryGoal = goals[0];
+  const goalMetrics = useMemo(() => {
+    if (!primaryGoal || !primaryGoal.end_date) return null;
+    const startDate = new Date(primaryGoal.start_date);
+    const endDate = new Date(primaryGoal.end_date);
+    const now = new Date();
+    const totalDays = Math.max(1, Math.ceil((endDate.getTime() - startDate.getTime()) / 86400000));
+    const elapsedDays = Math.max(1, Math.ceil((now.getTime() - startDate.getTime()) / 86400000));
+    const expectedProgress = Math.min(1, elapsedDays / totalDays);
+    const safeTarget = Math.max(1, primaryGoal.target_value);
+    const actualProgress = Math.min(1, primaryGoal.current_value / safeTarget);
+    const probability = Math.max(0, Math.min(100, Math.round((actualProgress / expectedProgress) * 100)));
+    const status = actualProgress + 0.05 < expectedProgress ? "at_risk" : "on_track";
+    const progressPercent = Math.round(actualProgress * 100);
+    const suggestion =
+      status === "at_risk"
+        ? "Consider raising your daily target or splitting the goal into smaller milestones."
+        : "You are on pace. Keep your current rhythm to stay on track.";
+    return { probability, status, progressPercent, suggestion };
+  }, [primaryGoal]);
+
+  const handleAdjustGoal = async () => {
+    if (!primaryGoal || !primaryGoal.end_date) return;
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return;
+
+    const remaining = Math.max(0, primaryGoal.target_value - primaryGoal.current_value);
+    const now = new Date();
+    const endDate = new Date(primaryGoal.end_date);
+    const midDate = new Date((now.getTime() + endDate.getTime()) / 2);
+
+    const subGoal = {
+      user_id: user.id,
+      title: `${primaryGoal.title} (Phase 1)`,
+      category: primaryGoal.category,
+      target_value: Math.max(1, Math.round(remaining / 2)),
+      current_value: 0,
+      unit: primaryGoal.unit,
+      start_date: now.toISOString().split("T")[0],
+      end_date: midDate.toISOString().split("T")[0],
+      parent_goal_id: primaryGoal.id,
+      adjusted_target_value: primaryGoal.target_value,
+      adjustment_reason: "Auto-split goal after risk detection",
+      status: "active",
+    };
+
+    await supabase.from("goals").insert(subGoal);
+  };
+
   const handleSetProgress = (id: string, progress: number) => {
     setHabits(prev => prev.map(h => h.id === id ? { ...h, progress } : h));
   };
@@ -288,6 +393,23 @@ export default function HomePage() {
           Undo
         </ToastAction>
       ),
+    });
+
+    // Log habit completion context when authenticated
+    supabase.auth.getUser().then(({ data }) => {
+      const user = data?.user;
+      if (!user) return;
+      const now = new Date();
+      supabase.from("habit_events").insert({
+        user_id: user.id,
+        habit_id: isLikelyUuid(habit.id) ? habit.id : null,
+        habit_title: habit.title,
+        event_date: now.toISOString().split("T")[0],
+        event_time: now.toTimeString().slice(0, 8),
+        weekday: now.toLocaleDateString("en-US", { weekday: "long" }),
+        time_of_day: getTimeOfDay(now),
+        event_type: "completed",
+      });
     });
   };
 
@@ -343,16 +465,38 @@ export default function HomePage() {
     }
   }, [todayCompletion, habitsInitialized, isLoading]);
 
+  useEffect(() => {
+    const loadLatestBadge = async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+
+      const lastSeen = localStorage.getItem("goals360_last_badge_seen_at");
+
+      const { data } = await supabase
+        .from("user_badges")
+        .select("earned_at, badges(name, icon)")
+        .eq("user_id", user.id)
+        .order("earned_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (data?.earned_at && data.badges) {
+        const isNew = !lastSeen || new Date(data.earned_at) > new Date(lastSeen);
+        if (isNew) {
+          setNewBadge({ name: data.badges.name, icon: data.badges.icon || "🏅" });
+          setShowBadgeBanner(true);
+        }
+      }
+    };
+
+    loadLatestBadge();
+  }, []);
+
   const isNewUser = habits.length === 0 && !isLoading && habitsInitialized;
   
   const handleNeedHelpSettingHabits = () => {
-    const suggestions = getPersonaBasedHabitSuggestions(
-      personaType,
-      profile.focusAreas,
-      profile.personalHabits || [],
-      profile.professionalHabits || []
-    );
-    
+    const suggestions = mergedSuggestions.length > 0 ? mergedSuggestions : personaSuggestions;
+
     localStorage.setItem("goals360_habit_suggestions", JSON.stringify({
       suggestions,
       personaType,
@@ -447,14 +591,46 @@ export default function HomePage() {
             className="w-11 h-11 rounded-full bg-gradient-to-br from-accent to-primary p-0.5"
             whileTap={{ scale: 0.95 }}
           >
-            <div className="w-full h-full rounded-full bg-card flex items-center justify-center text-lg font-semibold text-foreground">
+            <div className="relative w-full h-full rounded-full bg-card flex items-center justify-center text-lg font-semibold text-foreground">
               👤
+              {newBadge && (
+                <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-amber-400 text-[10px] text-black flex items-center justify-center">
+                  ★
+                </span>
+              )}
             </div>
           </motion.div>
         </div>
       </motion.header>
 
       <MobileContent className="space-y-6 relative z-10">
+        {showBadgeBanner && newBadge && (
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="rounded-2xl border border-amber-400/40 bg-amber-500/10 p-4 flex items-center justify-between"
+          >
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-amber-500/20 flex items-center justify-center text-lg">
+                {newBadge.icon}
+              </div>
+              <div>
+                <p className="text-sm font-semibold text-foreground">New badge unlocked</p>
+                <p className="text-xs text-muted-foreground">{newBadge.name}</p>
+              </div>
+            </div>
+            <button
+              onClick={() => {
+                localStorage.setItem("goals360_last_badge_seen_at", new Date().toISOString());
+                setShowBadgeBanner(false);
+              }}
+              className="text-xs font-semibold text-amber-200"
+            >
+              Dismiss
+            </button>
+          </motion.div>
+        )}
+
         {/* Life Ring Section */}
         <motion.div
           initial={{ opacity: 0, scale: 0.9 }}
@@ -513,6 +689,54 @@ export default function HomePage() {
           ))}
         </motion.div>
 
+        {/* Adaptive Suggestions */}
+        {mergedSuggestions.length > 0 && (
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.22 }}
+            className="rounded-3xl border border-border/60 bg-card/60 backdrop-blur p-4"
+          >
+            <div className="flex items-center justify-between mb-3">
+              <div className="flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-primary" />
+                <h3 className="text-sm font-semibold text-foreground">Adaptive Suggestions</h3>
+              </div>
+              <button
+                onClick={handleNeedHelpSettingHabits}
+                className="text-xs text-primary font-semibold"
+              >
+                See all
+              </button>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              {mergedSuggestions.map((suggestion) => (
+                <button
+                  key={suggestion.id}
+                  onClick={() => {
+                    localStorage.setItem(
+                      "goals360_habit_suggestions",
+                      JSON.stringify({
+                        suggestions: mergedSuggestions,
+                        personaType,
+                        message: "Quick add from adaptive suggestions",
+                      })
+                    );
+                    navigate("/add-habit");
+                  }}
+                  className="rounded-2xl border border-border/50 bg-background/40 p-3 text-left"
+                >
+                  <div className="text-xl">{suggestion.icon}</div>
+                  <p className="text-sm font-semibold text-foreground mt-2 truncate">
+                    {suggestion.title}
+                  </p>
+                  <p className="text-xs text-muted-foreground capitalize">{suggestion.category}</p>
+                </button>
+              ))}
+            </div>
+          </motion.div>
+        )}
+
         {/* Today's Habits */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
@@ -527,6 +751,18 @@ export default function HomePage() {
             onNeedHelp={handleNeedHelpSettingHabits}
           />
         </motion.div>
+
+        {/* Goal Progress */}
+        {primaryGoal && goalMetrics && (
+          <GoalReminderCard
+            title={primaryGoal.title}
+            progressPercent={goalMetrics.progressPercent}
+            probability={goalMetrics.probability}
+            status={goalMetrics.status}
+            suggestion={goalMetrics.suggestion}
+            onAdjust={goalMetrics.status === "at_risk" ? handleAdjustGoal : undefined}
+          />
+        )}
 
         {/* Completed Today */}
         <motion.div

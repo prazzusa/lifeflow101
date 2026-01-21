@@ -2,7 +2,7 @@ import { useState } from "react";
 import { motion } from "framer-motion";
 import { 
   User, Bell, Shield, Settings, Star, HelpCircle, Wine,
-  ChevronRight, LogOut, Sparkles, Heart
+  ChevronRight, LogOut, Sparkles, Heart, Award, Link2, BookOpen
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { MobileLayout, MobileContent } from "@/components/ui/mobile-layout";
@@ -34,6 +34,14 @@ const menuSections = [
       { icon: Settings, label: "Settings", description: "App preferences", path: "/more/settings" },
       { icon: Star, label: "Rate Us", description: "Share your feedback", path: "/more/rate" },
       { icon: HelpCircle, label: "Help & Support", description: "Get assistance", path: "/more/help" },
+    ],
+  },
+  {
+    title: "Health & Rewards",
+    items: [
+      { icon: Link2, label: "Connect Health", description: "Sync steps & workouts", path: "/more/connect-health" },
+      { icon: Award, label: "Badges", description: "View earned milestones", path: "/more/badges" },
+      { icon: BookOpen, label: "Stories", description: "Monthly recaps & affirmations", path: "/more/stories" },
     ],
   },
 ];

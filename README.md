@@ -71,3 +71,34 @@ Yes, you can!
 To connect a domain, navigate to Project > Settings > Domains and click Connect Domain.
 
 Read more here: [Setting up a custom domain](https://docs.lovable.dev/features/custom-domain#custom-domain)
+
+## Feature Additions
+
+- Adaptive habit suggestions powered by `generate-adaptive-habit-suggestions` (edge function) with persona + completion signals.
+- Health integrations (Google Fit demo flow) storing OAuth tokens in `integration_tokens`.
+- Imported health data stored in `imported_activities` and surfaced in the Daily Snapshot.
+- Gamified badges with `badges`/`user_badges` tables and the `award-badges` job.
+- Goal progress auto-updates via `update-goal-progress` with risk status hints.
+- Behavioural analysis (miss patterns) via `analyze-failure-patterns`.
+- Monthly narratives via `generate-narrative` stored in `narratives`.
+
+## Supabase Migrations
+
+- New tables: `habit_suggestions`, `badges`, `user_badges`, `goals`, `narratives`,
+  `integration_tokens`, `imported_activities`, `habit_events`.
+- Enums: `suggestion_source_model`, `habit_event_type`.
+
+## Edge Functions
+
+- `generate-adaptive-habit-suggestions`
+- `award-badges`
+- `update-goal-progress`
+- `analyze-failure-patterns`
+- `generate-narrative`
+- `import-health-data` (demo importer; replace with provider API calls)
+
+## Environment Variables
+
+- `SUPABASE_URL`, `SUPABASE_ANON_KEY`
+- `LOVABLE_API_KEY` (for narratives + discover content)
+- `EDAMAM_APP_ID`, `EDAMAM_APP_KEY` (optional nutrition search)

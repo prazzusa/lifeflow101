@@ -412,6 +412,8 @@ export function DailySnapshot(props: DailySnapshotProps) {
   const [reminders, setReminders] = useState<Reminder[]>([]);
   const [streakDays, setStreakDays] = useState(0);
   const [unitToggle, setUnitToggle] = useState<'lbs' | 'kg'>(weightUnit === 'kg' ? 'kg' : 'lbs');
+  const [importedSteps, setImportedSteps] = useState<number | null>(null);
+  const [importedWeight, setImportedWeight] = useState<number | null>(null);
 
   // Fetch nutrition data
   useEffect(() => {
@@ -467,20 +469,75 @@ export function DailySnapshot(props: DailySnapshotProps) {
         .gte('log_date', fourMonthsAgo.toISOString().split('T')[0])
         .order('log_date', { ascending: true });
 
-      if (weightLogs && weightLogs.length > 0) {
-        const history = weightLogs.map(log => ({
+      const { data: importedWeights } = await supabase
+        .from('imported_activities')
+        .select('activity_date, value, unit')
+        .eq('user_id', user.id)
+        .eq('activity_type', 'weight')
+        .gte('activity_date', fourMonthsAgo.toISOString().split('T')[0])
+        .order('activity_date', { ascending: true });
+
+      const combined = [
+        ...(weightLogs || []).map(log => ({
           date: log.log_date,
           value: unitToggle === 'kg' && log.weight_unit === 'lbs' 
             ? log.weight_value * 0.453592 
             : unitToggle === 'lbs' && log.weight_unit === 'kg'
             ? log.weight_value * 2.20462
             : log.weight_value
-        }));
-        setWeightHistory(history);
+        })),
+        ...(importedWeights || []).map(log => ({
+          date: log.activity_date,
+          value: unitToggle === 'kg' && log.unit === 'lbs'
+            ? Number(log.value) * 0.453592
+            : unitToggle === 'lbs' && log.unit === 'kg'
+            ? Number(log.value) * 2.20462
+            : Number(log.value),
+        })),
+      ];
+
+      if (combined.length > 0) {
+        combined.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+        setWeightHistory(combined);
       }
     };
     fetchWeightHistory();
   }, [unitToggle]);
+
+  // Fetch imported activity data (steps/weight)
+  useEffect(() => {
+    const fetchImports = async () => {
+      try {
+        const savedSettings = localStorage.getItem("goals360_settings");
+        if (savedSettings) {
+          const parsed = JSON.parse(savedSettings);
+          if (parsed.healthIntegrations === false) return;
+        }
+      } catch {
+        // ignore settings parse errors
+      }
+
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+
+      const today = new Date().toISOString().split('T')[0];
+      const { data } = await supabase
+        .from('imported_activities')
+        .select('activity_type, value')
+        .eq('user_id', user.id)
+        .eq('activity_date', today);
+
+      if (data && data.length > 0) {
+        const steps = data
+          .filter(row => row.activity_type === 'steps')
+          .reduce((sum, row) => sum + Number(row.value || 0), 0);
+        const latestWeight = data.find(row => row.activity_type === 'weight');
+        if (steps > 0) setImportedSteps(steps);
+        if (latestWeight?.value) setImportedWeight(Number(latestWeight.value));
+      }
+    };
+    fetchImports();
+  }, []);
 
   // Fetch reminders
   useEffect(() => {
@@ -585,6 +642,9 @@ export function DailySnapshot(props: DailySnapshotProps) {
   if (streakDays >= 3) {
     microWins.push(`${streakDays} day streak 🔥`);
   }
+  if (importedSteps && importedSteps > 0) {
+    microWins.push(`${importedSteps.toLocaleString()} steps recorded`);
+  }
 
   return (
     <motion.section
@@ -658,7 +718,7 @@ export function DailySnapshot(props: DailySnapshotProps) {
         <div className="flex items-center justify-between mb-3">
           <div className="flex items-baseline gap-3">
             <span className="text-2xl font-bold" style={{ color: COLORS.textPrimary }}>
-              {weightValue ? weightValue.toFixed(1) : '--'}
+              {(weightValue ?? importedWeight)?.toFixed(1) || '--'}
             </span>
             <span className="text-sm" style={{ color: COLORS.textMuted }}>
               {unitToggle}

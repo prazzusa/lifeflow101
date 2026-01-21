@@ -8,6 +8,8 @@ const corsHeaders = {
 // USDA FoodData Central API - free to use with demo key
 const USDA_API_URL = 'https://api.nal.usda.gov/fdc/v1';
 const USDA_API_KEY = 'DEMO_KEY'; // Free demo key, works for basic usage
+const EDAMAM_APP_ID = Deno.env.get('EDAMAM_APP_ID');
+const EDAMAM_APP_KEY = Deno.env.get('EDAMAM_APP_KEY');
 
 interface FoodSearchResult {
   fdcId: number;
@@ -40,57 +42,87 @@ serve(async (req) => {
       );
     }
 
-    // Search USDA FoodData Central
-    const searchUrl = `${USDA_API_URL}/foods/search?api_key=${USDA_API_KEY}&query=${encodeURIComponent(query)}&pageSize=${pageSize}&dataType=Foundation,SR Legacy,Branded`;
-    
-    const response = await fetch(searchUrl);
-    
-    if (!response.ok) {
-      throw new Error(`USDA API error: ${response.status}`);
+    let foods: any[] = [];
+
+    if (EDAMAM_APP_ID && EDAMAM_APP_KEY) {
+      const edamamUrl =
+        `https://api.edamam.com/api/food-database/v2/parser?` +
+        `ingr=${encodeURIComponent(query)}&app_id=${EDAMAM_APP_ID}&app_key=${EDAMAM_APP_KEY}`;
+      const edamamResponse = await fetch(edamamUrl);
+
+      if (edamamResponse.ok) {
+        const edamamData = await edamamResponse.json();
+        foods = (edamamData.hints || []).slice(0, pageSize).map((hint: any) => {
+          const nutrients = hint.food?.nutrients || {};
+          return {
+            name: hint.food?.label,
+            emoji: getFoodEmoji(hint.food?.label || ""),
+            baseCalories: Math.round(nutrients.ENERC_KCAL || 0),
+            baseServing: 100,
+            servingUnit: "g",
+            macros: {
+              protein: Math.round((nutrients.PROCNT || 0) * 10) / 10,
+              carbs: Math.round((nutrients.CHOCDF || 0) * 10) / 10,
+              fat: Math.round((nutrients.FAT || 0) * 10) / 10,
+            },
+          };
+        });
+      }
     }
 
-    const data = await response.json();
-    
-    // Transform results to our format
-    const foods = (data.foods || []).map((food: FoodSearchResult) => {
-      // Extract key nutrients
-      const getNutrient = (names: string[]) => {
-        const nutrient = food.foodNutrients?.find(n => 
-          names.some(name => n.nutrientName?.toLowerCase().includes(name.toLowerCase()))
-        );
-        return nutrient?.value || 0;
-      };
-
-      const calories = getNutrient(['energy', 'calories']);
-      const protein = getNutrient(['protein']);
-      const carbs = getNutrient(['carbohydrate']);
-      const fat = getNutrient(['total lipid', 'fat']);
-
-      // Determine serving unit based on food type
-      let servingUnit: 'g' | 'ml' | 'piece' = 'g';
-      const description = food.description.toLowerCase();
-      if (description.includes('juice') || description.includes('milk') || description.includes('beverage') || description.includes('drink')) {
-        servingUnit = 'ml';
+    if (foods.length === 0) {
+      // Search USDA FoodData Central
+      const searchUrl = `${USDA_API_URL}/foods/search?api_key=${USDA_API_KEY}&query=${encodeURIComponent(query)}&pageSize=${pageSize}&dataType=Foundation,SR Legacy,Branded`;
+      
+      const response = await fetch(searchUrl);
+      
+      if (!response.ok) {
+        throw new Error(`USDA API error: ${response.status}`);
       }
 
-      return {
-        fdcId: food.fdcId,
-        name: food.description,
-        brandOwner: food.brandOwner,
-        emoji: getFoodEmoji(food.description),
-        baseCalories: Math.round(calories),
-        baseServing: food.servingSize || 100,
-        servingUnit,
-        macros: {
-          protein: Math.round(protein * 10) / 10,
-          carbs: Math.round(carbs * 10) / 10,
-          fat: Math.round(fat * 10) / 10,
-        },
-      };
-    });
+      const data = await response.json();
+      
+      // Transform results to our format
+      foods = (data.foods || []).map((food: FoodSearchResult) => {
+        // Extract key nutrients
+        const getNutrient = (names: string[]) => {
+          const nutrient = food.foodNutrients?.find(n => 
+            names.some(name => n.nutrientName?.toLowerCase().includes(name.toLowerCase()))
+          );
+          return nutrient?.value || 0;
+        };
+
+        const calories = getNutrient(['energy', 'calories']);
+        const protein = getNutrient(['protein']);
+        const carbs = getNutrient(['carbohydrate']);
+        const fat = getNutrient(['total lipid', 'fat']);
+
+        // Determine serving unit based on food type
+        let servingUnit: 'g' | 'ml' | 'piece' = 'g';
+        const description = food.description.toLowerCase();
+        if (description.includes('juice') || description.includes('milk') || description.includes('beverage') || description.includes('drink')) {
+          servingUnit = 'ml';
+        }
+
+        return {
+          fdcId: food.fdcId,
+          name: food.description,
+          brandOwner: food.brandOwner,
+          emoji: getFoodEmoji(food.description),
+          baseCalories: Math.round(calories),
+          baseServing: food.servingSize || 100,
+          servingUnit,
+          macros: {
+            protein: Math.round(protein * 10) / 10,
+            carbs: Math.round(carbs * 10) / 10,
+            fat: Math.round(fat * 10) / 10,
+          },
+        };
+      });
+    }
 
     return new Response(
-      JSON.stringify({ foods }),
+      JSON.stringify({ foods, provider: foods.length > 0 && EDAMAM_APP_ID ? "edamam" : "usda" }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );
   } catch (error) {

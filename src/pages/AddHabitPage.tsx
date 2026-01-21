@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowLeft, Check, FileText } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { MobileLayout, MobileContent } from "@/components/ui/mobile-layout";
@@ -29,8 +29,22 @@ export default function AddHabitPage() {
   const [selectedCategory, setSelectedCategory] = useState<Category>("personal");
   const [selectedIcon, setSelectedIcon] = useState("✨");
   const [frequency, setFrequency] = useState<"daily" | "weekly">("daily");
+  const [dynamicSuggestions, setDynamicSuggestions] = useState(suggestedHabits);
 
   const icons = ["✨", "🎯", "📚", "💪", "🧘", "💰", "📋", "🌟", "🎨", "🏃", "💧", "🌙"];
+
+  useEffect(() => {
+    const saved = localStorage.getItem("goals360_habit_suggestions");
+    if (!saved) return;
+    try {
+      const parsed = JSON.parse(saved);
+      if (Array.isArray(parsed.suggestions) && parsed.suggestions.length > 0) {
+        setDynamicSuggestions(parsed.suggestions);
+      }
+    } catch {
+      setDynamicSuggestions(suggestedHabits);
+    }
+  }, []);
 
   const handleSave = () => {
     const habits = JSON.parse(localStorage.getItem("goals360_habits") || "[]");
@@ -208,7 +222,7 @@ export default function AddHabitPage() {
         >
           <label className="text-sm font-semibold text-foreground mb-2 block">Suggestions</label>
           <div className="flex flex-wrap gap-2">
-            {suggestedHabits.map((habit, index) => (
+            {dynamicSuggestions.map((habit, index) => (
               <motion.button
                 key={habit.title}
                 onClick={() => handleSuggestion(habit)}

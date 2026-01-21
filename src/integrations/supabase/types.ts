@@ -155,6 +155,338 @@ export type Database = {
         }
         Relationships: []
       }
+      habit_events: {
+        Row: {
+          created_at: string
+          event_date: string
+          event_time: string
+          event_type: Database["public"]["Enums"]["habit_event_type"]
+          habit_id: string | null
+          habit_title: string | null
+          id: string
+          mood: string | null
+          time_of_day: string
+          user_id: string
+          weekday: string
+        }
+        Insert: {
+          created_at?: string
+          event_date: string
+          event_time: string
+          event_type: Database["public"]["Enums"]["habit_event_type"]
+          habit_id?: string | null
+          habit_title?: string | null
+          id?: string
+          mood?: string | null
+          time_of_day: string
+          user_id: string
+          weekday: string
+        }
+        Update: {
+          created_at?: string
+          event_date?: string
+          event_time?: string
+          event_type?: Database["public"]["Enums"]["habit_event_type"]
+          habit_id?: string | null
+          habit_title?: string | null
+          id?: string
+          mood?: string | null
+          time_of_day?: string
+          user_id?: string
+          weekday?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "habit_events_habit_id_fkey"
+            columns: ["habit_id"]
+            isOneToOne: false
+            referencedRelation: "habits"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      habit_suggestions: {
+        Row: {
+          accepted: boolean
+          generated_at: string
+          id: string
+          source_model: Database["public"]["Enums"]["suggestion_source_model"]
+          suggestion: Json
+          user_id: string
+          weight: number
+        }
+        Insert: {
+          accepted?: boolean
+          generated_at?: string
+          id?: string
+          source_model?: Database["public"]["Enums"]["suggestion_source_model"]
+          suggestion: Json
+          user_id: string
+          weight?: number
+        }
+        Update: {
+          accepted?: boolean
+          generated_at?: string
+          id?: string
+          source_model?: Database["public"]["Enums"]["suggestion_source_model"]
+          suggestion?: Json
+          user_id?: string
+          weight?: number
+        }
+        Relationships: []
+      }
+      badges: {
+        Row: {
+          category: string | null
+          created_at: string
+          criteria: Json | null
+          description: string | null
+          icon: string | null
+          id: string
+          name: string
+          slug: string
+        }
+        Insert: {
+          category?: string | null
+          created_at?: string
+          criteria?: Json | null
+          description?: string | null
+          icon?: string | null
+          id?: string
+          name: string
+          slug: string
+        }
+        Update: {
+          category?: string | null
+          created_at?: string
+          criteria?: Json | null
+          description?: string | null
+          icon?: string | null
+          id?: string
+          name?: string
+          slug?: string
+        }
+        Relationships: []
+      }
+      goals: {
+        Row: {
+          adjusted_target_value: number | null
+          adjustment_reason: string | null
+          category: string | null
+          created_at: string
+          current_value: number
+          description: string | null
+          end_date: string | null
+          id: string
+          parent_goal_id: string | null
+          start_date: string
+          status: string
+          target_value: number
+          title: string
+          unit: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          adjusted_target_value?: number | null
+          adjustment_reason?: string | null
+          category?: string | null
+          created_at?: string
+          current_value?: number
+          description?: string | null
+          end_date?: string | null
+          id?: string
+          parent_goal_id?: string | null
+          start_date?: string
+          status?: string
+          target_value: number
+          title: string
+          unit?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          adjusted_target_value?: number | null
+          adjustment_reason?: string | null
+          category?: string | null
+          created_at?: string
+          current_value?: number
+          description?: string | null
+          end_date?: string | null
+          id?: string
+          parent_goal_id?: string | null
+          start_date?: string
+          status?: string
+          target_value?: number
+          title?: string
+          unit?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "goals_parent_goal_id_fkey"
+            columns: ["parent_goal_id"]
+            isOneToOne: false
+            referencedRelation: "goals"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      imported_activities: {
+        Row: {
+          activity_date: string
+          activity_type: string
+          created_at: string
+          id: string
+          metadata: Json | null
+          provider: string
+          unit: string | null
+          user_id: string
+          value: number
+          workout_id: string | null
+        }
+        Insert: {
+          activity_date: string
+          activity_type: string
+          created_at?: string
+          id?: string
+          metadata?: Json | null
+          provider: string
+          unit?: string | null
+          user_id: string
+          value: number
+          workout_id?: string | null
+        }
+        Update: {
+          activity_date?: string
+          activity_type?: string
+          created_at?: string
+          id?: string
+          metadata?: Json | null
+          provider?: string
+          unit?: string | null
+          user_id?: string
+          value?: number
+          workout_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "imported_activities_workout_id_fkey"
+            columns: ["workout_id"]
+            isOneToOne: false
+            referencedRelation: "workouts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      integration_tokens: {
+        Row: {
+          access_token: string
+          created_at: string
+          expires_at: string | null
+          id: string
+          metadata: Json | null
+          provider: string
+          refresh_token: string | null
+          scope: string | null
+          token_type: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          access_token: string
+          created_at?: string
+          expires_at?: string | null
+          id?: string
+          metadata?: Json | null
+          provider: string
+          refresh_token?: string | null
+          scope?: string | null
+          token_type?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          access_token?: string
+          created_at?: string
+          expires_at?: string | null
+          id?: string
+          metadata?: Json | null
+          provider?: string
+          refresh_token?: string | null
+          scope?: string | null
+          token_type?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      narratives: {
+        Row: {
+          content: string
+          created_at: string
+          id: string
+          mood_summary: Json | null
+          narrative_month: string | null
+          narrative_type: string
+          persona: string | null
+          user_id: string
+        }
+        Insert: {
+          content: string
+          created_at?: string
+          id?: string
+          mood_summary?: Json | null
+          narrative_month?: string | null
+          narrative_type?: string
+          persona?: string | null
+          user_id: string
+        }
+        Update: {
+          content?: string
+          created_at?: string
+          id?: string
+          mood_summary?: Json | null
+          narrative_month?: string | null
+          narrative_type?: string
+          persona?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
+      user_badges: {
+        Row: {
+          badge_id: string
+          earned_at: string
+          id: string
+          metadata: Json | null
+          user_id: string
+        }
+        Insert: {
+          badge_id: string
+          earned_at?: string
+          id?: string
+          metadata?: Json | null
+          user_id: string
+        }
+        Update: {
+          badge_id?: string
+          earned_at?: string
+          id?: string
+          metadata?: Json | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_badges_badge_id_fkey"
+            columns: ["badge_id"]
+            isOneToOne: false
+            referencedRelation: "badges"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           activity_level: string | null
@@ -370,7 +702,8 @@ export type Database = {
       [_ in never]: never
     }
     Enums: {
-      [_ in never]: never
+      habit_event_type: "completed" | "missed"
+      suggestion_source_model: "rule-based" | "ml" | "llm" | "persona"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -497,6 +830,9 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      habit_event_type: ["completed", "missed"],
+      suggestion_source_model: ["rule-based", "ml", "llm", "persona"],
+    },
   },
 } as const

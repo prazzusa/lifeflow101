@@ -679,6 +679,24 @@ export default function InsightsPage() {
           <HappySparkTile />
         </div>
 
+        {/* Behavioural Analysis */}
+        <div className="px-4 pb-8">
+          <motion.button
+            whileTap={{ scale: 0.98 }}
+            onClick={() => navigate("/insights/behavioral")}
+            className="w-full rounded-2xl border border-white/10 bg-white/5 p-4 flex items-center justify-between"
+          >
+            <div className="flex items-center gap-3">
+              <Brain className="w-5 h-5 text-yellow-300" />
+              <div className="text-left">
+                <p className="text-sm font-semibold text-white">Behavioural Analysis</p>
+                <p className="text-xs text-white/60">Spot habit patterns and misses</p>
+              </div>
+            </div>
+            <ChevronRight className="w-4 h-4 text-white/40" />
+          </motion.button>
+        </div>
+
       </div>
 
       <BottomNav />

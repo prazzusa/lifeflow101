@@ -17,6 +17,7 @@ interface AppSettings {
   defaultTab: string;
   haptics: boolean;
   sounds: boolean;
+  healthIntegrations: boolean;
 }
 
 const defaultSettings: AppSettings = {
@@ -27,6 +28,7 @@ const defaultSettings: AppSettings = {
   defaultTab: "today",
   haptics: true,
   sounds: true,
+  healthIntegrations: true,
 };
 
 export default function SettingsScreen() {
@@ -234,6 +236,35 @@ export default function SettingsScreen() {
                 onCheckedChange={(checked) => updateSetting("sounds", checked)}
               />
             </div>
+          </div>
+        </motion.div>
+
+        {/* Integrations */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.25 }}
+          className="space-y-3"
+        >
+          <h3 className="text-sm font-medium text-[#B8B3D6] px-1">Integrations</h3>
+          <div className="rounded-2xl bg-[rgba(255,255,255,0.06)] border border-[rgba(255,255,255,0.08)] overflow-hidden">
+            <div className="flex items-center gap-4 p-4 border-b border-[rgba(255,255,255,0.08)]">
+              <Home className="w-5 h-5 text-[#8B87A6]" />
+              <div className="flex-1">
+                <p className="text-sm font-medium text-foreground">Health Sync</p>
+                <p className="text-xs text-[#8B87A6]">Import steps, workouts, and weight</p>
+              </div>
+              <Switch
+                checked={settings.healthIntegrations}
+                onCheckedChange={(checked) => updateSetting("healthIntegrations", checked)}
+              />
+            </div>
+            <button
+              onClick={() => navigate("/more/connect-health")}
+              className="w-full text-left px-4 py-3 text-sm text-[#B8B3D6] hover:text-foreground"
+            >
+              Manage connected providers →
+            </button>
           </div>
         </motion.div>
 

@@ -20,11 +20,15 @@ import WeightDetailPage from "./pages/insights/WeightDetailPage";
 import HabitsDetailPage from "./pages/insights/HabitsDetailPage";
 import MoodDetailPage from "./pages/insights/MoodDetailPage";
 import RemindersDetailPage from "./pages/insights/RemindersDetailPage";
+import BehavioralAnalysisPage from "./pages/insights/BehavioralAnalysisPage";
 import DiscoverPage from "./pages/DiscoverPage";
 import ReflectPage from "./pages/ReflectPage";
 import AddHabitPage from "./pages/AddHabitPage";
 import SettingsPage from "./pages/SettingsPage";
 import MorePage from "./pages/MorePage";
+import ConnectHealthPage from "./pages/ConnectHealthPage";
+import BadgesPage from "./pages/BadgesPage";
+import StoriesPage from "./pages/StoriesPage";
 import ProfileScreen from "./pages/more/ProfileScreen";
 import NotificationsScreen from "./pages/more/NotificationsScreen";
 import PrivacyScreen from "./pages/more/PrivacyScreen";
@@ -127,11 +131,15 @@ const App = () => {
             <Route path="/insights/habits" element={<HabitsDetailPage />} />
             <Route path="/insights/mood" element={<MoodDetailPage />} />
             <Route path="/insights/reminders" element={<RemindersDetailPage />} />
+            <Route path="/insights/behavioral" element={<BehavioralAnalysisPage />} />
             <Route path="/discover" element={<DiscoverPage />} />
             <Route path="/reflect" element={<ReflectPage />} />
             <Route path="/add-habit" element={<AddHabitPage />} />
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="/more" element={<MorePage />} />
+            <Route path="/more/connect-health" element={<ConnectHealthPage />} />
+            <Route path="/more/badges" element={<BadgesPage />} />
+            <Route path="/more/stories" element={<StoriesPage />} />
             <Route path="/more/profile" element={<ProfileScreen />} />
             <Route path="/more/notifications" element={<NotificationsScreen />} />
             <Route path="/more/privacy" element={<PrivacyScreen />} />
