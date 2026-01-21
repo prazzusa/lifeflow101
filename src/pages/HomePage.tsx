@@ -786,7 +786,7 @@ export default function HomePage() {
             title={primaryGoal.title}
             progressPercent={goalMetrics.progressPercent}
             probability={goalMetrics.probability}
-            status={goalMetrics.status}
+            status={goalMetrics.status as "on_track" | "at_risk"}
             suggestion={goalMetrics.suggestion}
             onAdjust={goalMetrics.status === "at_risk" ? handleAdjustGoal : undefined}
           />
