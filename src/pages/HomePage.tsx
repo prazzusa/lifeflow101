@@ -7,6 +7,8 @@ import { HabitProgressCard } from "@/components/HabitProgressCard";
 import { CompletedToday } from "@/components/CompletedToday";
 import { DailySnapshot } from "@/components/DailySnapshot";
 import { GoalReminderCard } from "@/components/GoalReminderCard";
+import { NotificationCenter } from "@/components/NotificationCenter";
+import { UserControlCenter } from "@/components/UserControlCenter";
 import { BottomNav } from "@/components/BottomNav";
 import { FloatingActionButton } from "@/components/FloatingActionButton";
 import { NewUserWelcomeScreen } from "@/components/NewUserWelcomeScreen";
@@ -15,6 +17,7 @@ import { Bell, Sparkles, CheckSquare, Dumbbell, Apple, Heart } from "lucide-reac
 import { useUserProfile } from "@/hooks/useUserProfile";
 import { useAdaptiveSuggestions } from "@/hooks/useAdaptiveSuggestions";
 import { useGoals } from "@/hooks/useGoals";
+import { useNotifications } from "@/hooks/useNotifications";
 import { useToast } from "@/hooks/use-toast";
 import { ToastAction } from "@/components/ui/toast";
 import { Haptics, ImpactStyle } from "@capacitor/haptics";
@@ -211,6 +214,8 @@ export default function HomePage() {
   const [snapshotDelta, setSnapshotDelta] = useState(0);
   const [newBadge, setNewBadge] = useState<{ name: string; icon: string } | null>(null);
   const [showBadgeBanner, setShowBadgeBanner] = useState(false);
+  const [showNotifications, setShowNotifications] = useState(false);
+  const [showControlCenter, setShowControlCenter] = useState(false);
 
   // Fetch today's check-in mood
   useEffect(() => {
@@ -268,10 +273,10 @@ export default function HomePage() {
   const { toast } = useToast();
 
   const behaviorInsight = getBehaviorInsight(habits);
-  const personaType = detectPersonaFromProfile({
+  const personaType = (profile.personaOverride || detectPersonaFromProfile({
     focusAreas: profile.focusAreas,
     experience: profile.experience,
-  });
+  })) as PersonaType;
 
   const personaSuggestions = useMemo(
     () =>
@@ -313,6 +318,7 @@ export default function HomePage() {
   }, [adaptiveSuggestions, personaSuggestions]);
 
   const { goals } = useGoals();
+  const { notifications, setNotifications, unreadCount } = useNotifications();
   const primaryGoal = goals[0];
   const goalMetrics = useMemo(() => {
     if (!primaryGoal || !primaryGoal.end_date) return null;
@@ -410,6 +416,20 @@ export default function HomePage() {
         time_of_day: getTimeOfDay(now),
         event_type: "completed",
       });
+
+      supabase
+        .from("virtual_pets")
+        .select("id, health")
+        .eq("user_id", user.id)
+        .maybeSingle()
+        .then(({ data: pet }) => {
+          if (!pet) return;
+          const nextHealth = Math.min(100, (pet.health || 70) + 2);
+          supabase
+            .from("virtual_pets")
+            .update({ health: nextHealth, last_updated: now.toISOString() })
+            .eq("id", pet.id);
+        });
     });
   };
 
@@ -576,20 +596,28 @@ export default function HomePage() {
           </motion.p>
         </div>
         <div className="flex items-center gap-3">
-          <motion.button
-            className="relative w-10 h-10 rounded-full bg-card/50 backdrop-blur-xl flex items-center justify-center border border-border/30"
-            whileTap={{ scale: 0.95 }}
-          >
-            <Bell className="w-5 h-5 text-foreground" />
-            <motion.div
-              className="absolute top-1 right-1 w-2.5 h-2.5 rounded-full bg-destructive"
-              animate={{ scale: [1, 1.2, 1] }}
-              transition={{ duration: 2, repeat: Infinity, repeatDelay: 6 }}
-            />
-          </motion.button>
+          {!profile.focusModeEnabled && (
+            <motion.button
+              className="relative w-10 h-10 rounded-full bg-card/50 backdrop-blur-xl flex items-center justify-center border border-border/30"
+              whileTap={{ scale: 0.95 }}
+              onClick={() => setShowNotifications(true)}
+            >
+              <Bell className="w-5 h-5 text-foreground" />
+              {unreadCount > 0 && (
+                <motion.div
+                  className="absolute -top-1 -right-1 min-w-[18px] h-[18px] rounded-full bg-destructive text-[10px] text-white flex items-center justify-center px-1"
+                  animate={{ scale: [1, 1.1, 1] }}
+                  transition={{ duration: 2, repeat: Infinity, repeatDelay: 6 }}
+                >
+                  {unreadCount}
+                </motion.div>
+              )}
+            </motion.button>
+          )}
           <motion.div
             className="w-11 h-11 rounded-full bg-gradient-to-br from-accent to-primary p-0.5"
             whileTap={{ scale: 0.95 }}
+            onClick={() => setShowControlCenter(true)}
           >
             <div className="relative w-full h-full rounded-full bg-card flex items-center justify-center text-lg font-semibold text-foreground">
               👤
@@ -795,6 +823,25 @@ export default function HomePage() {
       <FloatingActionButton />
       <BottomNav />
       <InteractiveTour isOpen={isTourOpen} onClose={() => setIsTourOpen(false)} />
+      <NotificationCenter
+        isOpen={showNotifications}
+        onClose={() => setShowNotifications(false)}
+        notifications={notifications}
+        onUpdate={setNotifications}
+      />
+      <UserControlCenter
+        isOpen={showControlCenter}
+        onClose={() => setShowControlCenter(false)}
+        profile={{
+          personaOverride: profile.personaOverride,
+          themeMode: profile.themeMode,
+          accentColor: profile.accentColor,
+          aiTone: profile.aiTone,
+          focusModeEnabled: profile.focusModeEnabled,
+          healthIntegrationEnabled: profile.healthIntegrationEnabled,
+          nutritionIntegrationEnabled: profile.nutritionIntegrationEnabled,
+        }}
+      />
     </MobileLayout>
   );
 }

@@ -490,60 +490,87 @@ export type Database = {
       profiles: {
         Row: {
           activity_level: string | null
+          accent_color: string | null
+          ai_tone: string | null
           commitment: string | null
           created_at: string
           current_weight_unit: string | null
           current_weight_value: number | null
           experience: string | null
           fitness_goal: string | null
+          focus_mode_enabled: boolean
           focus_areas: string[] | null
+          health_integration_enabled: boolean
           height_unit: string | null
           height_value: number | null
           id: string
+          location: Json | null
+          location_enabled: boolean
+          nutrition_integration_enabled: boolean
+          persona_override: string | null
           personal_habits: string[] | null
           professional_habits: string[] | null
           target_weight_unit: string | null
           target_weight_value: number | null
+          theme_mode: string | null
           time_commitment: string | null
           updated_at: string
           user_id: string
         }
         Insert: {
           activity_level?: string | null
+          accent_color?: string | null
+          ai_tone?: string | null
           commitment?: string | null
           created_at?: string
           current_weight_unit?: string | null
           current_weight_value?: number | null
           experience?: string | null
           fitness_goal?: string | null
+          focus_mode_enabled?: boolean
           focus_areas?: string[] | null
+          health_integration_enabled?: boolean
           height_unit?: string | null
           height_value?: number | null
           id?: string
+          location?: Json | null
+          location_enabled?: boolean
+          nutrition_integration_enabled?: boolean
+          persona_override?: string | null
           personal_habits?: string[] | null
           professional_habits?: string[] | null
           target_weight_unit?: string | null
           target_weight_value?: number | null
+          theme_mode?: string | null
           time_commitment?: string | null
           updated_at?: string
           user_id: string
         }
         Update: {
           activity_level?: string | null
+          accent_color?: string | null
+          ai_tone?: string | null
           commitment?: string | null
           created_at?: string
           current_weight_unit?: string | null
           current_weight_value?: number | null
           experience?: string | null
           fitness_goal?: string | null
+          focus_mode_enabled?: boolean
           focus_areas?: string[] | null
+          health_integration_enabled?: boolean
           height_unit?: string | null
           height_value?: number | null
           id?: string
+          location?: Json | null
+          location_enabled?: boolean
+          nutrition_integration_enabled?: boolean
+          persona_override?: string | null
           personal_habits?: string[] | null
           professional_habits?: string[] | null
           target_weight_unit?: string | null
           target_weight_value?: number | null
+          theme_mode?: string | null
           time_commitment?: string | null
           updated_at?: string
           user_id?: string
@@ -694,6 +721,104 @@ export type Database = {
         }
         Relationships: []
       }
+      micro_challenge_participation: {
+        Row: {
+          id: string
+          notification_id: string | null
+          responded_at: string | null
+          status: string
+          user_id: string
+        }
+        Insert: {
+          id?: string
+          notification_id?: string | null
+          responded_at?: string | null
+          status?: string
+          user_id: string
+        }
+        Update: {
+          id?: string
+          notification_id?: string | null
+          responded_at?: string | null
+          status?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "micro_challenge_participation_notification_id_fkey"
+            columns: ["notification_id"]
+            isOneToOne: false
+            referencedRelation: "notifications"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      notifications: {
+        Row: {
+          archived: boolean
+          body: string | null
+          created_at: string
+          data: Json | null
+          id: string
+          read: boolean
+          title: string
+          type: Database["public"]["Enums"]["notification_type"]
+          user_id: string
+        }
+        Insert: {
+          archived?: boolean
+          body?: string | null
+          created_at?: string
+          data?: Json | null
+          id?: string
+          read?: boolean
+          title: string
+          type: Database["public"]["Enums"]["notification_type"]
+          user_id: string
+        }
+        Update: {
+          archived?: boolean
+          body?: string | null
+          created_at?: string
+          data?: Json | null
+          id?: string
+          read?: boolean
+          title?: string
+          type?: Database["public"]["Enums"]["notification_type"]
+          user_id?: string
+        }
+        Relationships: []
+      }
+      virtual_pets: {
+        Row: {
+          attributes: Json | null
+          health: number
+          id: string
+          last_updated: string
+          mood: string | null
+          pet_type: Database["public"]["Enums"]["pet_type"]
+          user_id: string
+        }
+        Insert: {
+          attributes?: Json | null
+          health?: number
+          id?: string
+          last_updated?: string
+          mood?: string | null
+          pet_type?: Database["public"]["Enums"]["pet_type"]
+          user_id: string
+        }
+        Update: {
+          attributes?: Json | null
+          health?: number
+          id?: string
+          last_updated?: string
+          mood?: string | null
+          pet_type?: Database["public"]["Enums"]["pet_type"]
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
@@ -703,6 +828,8 @@ export type Database = {
     }
     Enums: {
       habit_event_type: "completed" | "missed"
+      notification_type: "reminder" | "micro_challenge" | "weather_alert" | "insight"
+      pet_type: "plant" | "animal"
       suggestion_source_model: "rule-based" | "ml" | "llm" | "persona"
     }
     CompositeTypes: {
@@ -832,6 +959,8 @@ export const Constants = {
   public: {
     Enums: {
       habit_event_type: ["completed", "missed"],
+      notification_type: ["reminder", "micro_challenge", "weather_alert", "insight"],
+      pet_type: ["plant", "animal"],
       suggestion_source_model: ["rule-based", "ml", "llm", "persona"],
     },
   },

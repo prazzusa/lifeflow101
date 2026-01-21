@@ -16,6 +16,15 @@ export interface UserProfile {
   personalHabits: string[];
   professionalHabits: string[];
   commitment: string | null;
+  locationEnabled: boolean;
+  location: any | null;
+  themeMode: string | null;
+  accentColor: string | null;
+  aiTone: string | null;
+  focusModeEnabled: boolean;
+  healthIntegrationEnabled: boolean;
+  nutritionIntegrationEnabled: boolean;
+  personaOverride: string | null;
 }
 
 const defaultProfile: UserProfile = {
@@ -33,6 +42,15 @@ const defaultProfile: UserProfile = {
   personalHabits: [],
   professionalHabits: [],
   commitment: null,
+  locationEnabled: false,
+  location: null,
+  themeMode: null,
+  accentColor: null,
+  aiTone: null,
+  focusModeEnabled: false,
+  healthIntegrationEnabled: true,
+  nutritionIntegrationEnabled: true,
+  personaOverride: null,
 };
 
 export function useUserProfile() {
@@ -43,9 +61,11 @@ export function useUserProfile() {
   useEffect(() => {
     // First try to load from localStorage (for immediate display)
     const savedPrefs = localStorage.getItem("goals360_preferences");
-    if (savedPrefs) {
+    const savedProfilePrefs = localStorage.getItem("goals360_profile_prefs");
+    if (savedPrefs || savedProfilePrefs) {
       try {
-        const parsed = JSON.parse(savedPrefs);
+        const parsed = savedPrefs ? JSON.parse(savedPrefs) : {};
+        const parsedProfilePrefs = savedProfilePrefs ? JSON.parse(savedProfilePrefs) : {};
         setProfile({
           focusAreas: parsed.focusAreas || [],
           fitnessGoal: parsed.fitnessGoal || null,
@@ -61,6 +81,15 @@ export function useUserProfile() {
           personalHabits: parsed.personalHabits || [],
           professionalHabits: parsed.professionalHabits || [],
           commitment: parsed.commitment || null,
+          locationEnabled: parsedProfilePrefs.locationEnabled ?? false,
+          location: parsedProfilePrefs.location ?? null,
+          themeMode: parsedProfilePrefs.themeMode || null,
+          accentColor: parsedProfilePrefs.accentColor || null,
+          aiTone: parsedProfilePrefs.aiTone || null,
+          focusModeEnabled: parsedProfilePrefs.focusModeEnabled ?? false,
+          healthIntegrationEnabled: parsedProfilePrefs.healthIntegrationEnabled ?? true,
+          nutritionIntegrationEnabled: parsedProfilePrefs.nutritionIntegrationEnabled ?? true,
+          personaOverride: parsedProfilePrefs.personaOverride || null,
         });
       } catch (e) {
         console.error("Failed to parse saved preferences:", e);
@@ -95,6 +124,15 @@ export function useUserProfile() {
             personalHabits: data.personal_habits || [],
             professionalHabits: data.professional_habits || [],
             commitment: data.commitment,
+            locationEnabled: data.location_enabled ?? false,
+            location: data.location ?? null,
+            themeMode: data.theme_mode ?? null,
+            accentColor: data.accent_color ?? null,
+            aiTone: data.ai_tone ?? null,
+            focusModeEnabled: data.focus_mode_enabled ?? false,
+            healthIntegrationEnabled: data.health_integration_enabled ?? true,
+            nutritionIntegrationEnabled: data.nutrition_integration_enabled ?? true,
+            personaOverride: data.persona_override ?? null,
           });
         }
       }

@@ -29,6 +29,7 @@ import MorePage from "./pages/MorePage";
 import ConnectHealthPage from "./pages/ConnectHealthPage";
 import BadgesPage from "./pages/BadgesPage";
 import StoriesPage from "./pages/StoriesPage";
+import MemoryLanePage from "./pages/MemoryLanePage";
 import ProfileScreen from "./pages/more/ProfileScreen";
 import NotificationsScreen from "./pages/more/NotificationsScreen";
 import PrivacyScreen from "./pages/more/PrivacyScreen";
@@ -140,6 +141,7 @@ const App = () => {
             <Route path="/more/connect-health" element={<ConnectHealthPage />} />
             <Route path="/more/badges" element={<BadgesPage />} />
             <Route path="/more/stories" element={<StoriesPage />} />
+            <Route path="/more/memory-lane" element={<MemoryLanePage />} />
             <Route path="/more/profile" element={<ProfileScreen />} />
             <Route path="/more/notifications" element={<NotificationsScreen />} />
             <Route path="/more/privacy" element={<PrivacyScreen />} />

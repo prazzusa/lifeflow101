@@ -81,6 +81,8 @@ Read more here: [Setting up a custom domain](https://docs.lovable.dev/features/c
 - Goal progress auto-updates via `update-goal-progress` with risk status hints.
 - Behavioural analysis (miss patterns) via `analyze-failure-patterns`.
 - Monthly narratives via `generate-narrative` stored in `narratives`.
+- Notification hub with unread counts, filtering, and micro-challenges via `notifications`.
+- User control center with virtual pet, personalization, and quick reflections.
 
 ## Supabase Migrations
 
@@ -96,9 +98,13 @@ Read more here: [Setting up a custom domain](https://docs.lovable.dev/features/c
 - `analyze-failure-patterns`
 - `generate-narrative`
 - `import-health-data` (demo importer; replace with provider API calls)
+- `generate-micro-challenge`
+- `fetch-weather-alerts`
+- `pet-update`
 
 ## Environment Variables
 
 - `SUPABASE_URL`, `SUPABASE_ANON_KEY`
 - `LOVABLE_API_KEY` (for narratives + discover content)
 - `EDAMAM_APP_ID`, `EDAMAM_APP_KEY` (optional nutrition search)
+- `WEATHER_API_KEY` (optional weather alerts)

@@ -83,6 +83,19 @@ serve(async (req) => {
     const { error } = await supabase.from("goals").upsert(updates);
     if (error) throw error;
 
+    const atRiskGoals = updates.filter((u) => u.status === "at_risk");
+    if (atRiskGoals.length > 0) {
+      await supabase.from("notifications").insert(
+        atRiskGoals.map((goal) => ({
+          user_id: userId,
+          type: "insight",
+          title: "Goal at risk",
+          body: "You're behind pace. Consider adjusting your plan.",
+          data: { goal_id: goal.id },
+        }))
+      );
+    }
+
     return new Response(JSON.stringify({ updated: updates.length }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });

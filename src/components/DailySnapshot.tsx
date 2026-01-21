@@ -513,6 +513,11 @@ export function DailySnapshot(props: DailySnapshotProps) {
           const parsed = JSON.parse(savedSettings);
           if (parsed.healthIntegrations === false) return;
         }
+        const savedProfilePrefs = localStorage.getItem("goals360_profile_prefs");
+        if (savedProfilePrefs) {
+          const parsedProfile = JSON.parse(savedProfilePrefs);
+          if (parsedProfile.healthIntegrationEnabled === false) return;
+        }
       } catch {
         // ignore settings parse errors
       }

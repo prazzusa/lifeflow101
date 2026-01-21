@@ -81,6 +81,16 @@ serve(async (req) => {
       });
     }
 
+    if (body.notify && insights.length > 0) {
+      await supabase.from("notifications").insert({
+        user_id: userId,
+        type: "insight",
+        title: "Behavioural insight",
+        body: insights[0].insight,
+        data: { habit: insights[0].habit },
+      });
+    }
+
     return new Response(JSON.stringify({ insights }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
