@@ -70,7 +70,7 @@ serve(async (req) => {
 Reflections: ${JSON.stringify(reflections.data || [])}
 Moods: ${JSON.stringify(moodSummary)}
 Workouts: ${workouts.data?.length || 0}
-Badges: ${badges.data?.map((b) => b.badges?.name).filter(Boolean).join(", ") || "none"}
+Badges: ${badges.data?.map((b: any) => b.badges?.name).filter(Boolean).join(", ") || "none"}
 Return JSON with {"story":"..."} only.`;
 
     let story = `This month you showed up with steady momentum. You logged ${

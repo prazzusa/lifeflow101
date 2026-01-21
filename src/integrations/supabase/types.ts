@@ -14,6 +14,39 @@ export type Database = {
   }
   public: {
     Tables: {
+      badges: {
+        Row: {
+          category: string | null
+          created_at: string
+          description: string | null
+          icon: string | null
+          id: string
+          name: string
+          requirement_type: string | null
+          requirement_value: number | null
+        }
+        Insert: {
+          category?: string | null
+          created_at?: string
+          description?: string | null
+          icon?: string | null
+          id?: string
+          name: string
+          requirement_type?: string | null
+          requirement_value?: number | null
+        }
+        Update: {
+          category?: string | null
+          created_at?: string
+          description?: string | null
+          icon?: string | null
+          id?: string
+          name?: string
+          requirement_type?: string | null
+          requirement_value?: number | null
+        }
+        Relationships: []
+      }
       check_ins: {
         Row: {
           check_in_date: string
@@ -116,6 +149,119 @@ export type Database = {
         }
         Relationships: []
       }
+      goals: {
+        Row: {
+          adjusted_target_value: number | null
+          adjustment_reason: string | null
+          category: string
+          completed: boolean
+          completed_at: string | null
+          created_at: string
+          current_value: number
+          description: string | null
+          end_date: string
+          goal_type: string
+          id: string
+          parent_goal_id: string | null
+          start_date: string
+          status: string | null
+          target_value: number
+          title: string
+          unit: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          adjusted_target_value?: number | null
+          adjustment_reason?: string | null
+          category?: string
+          completed?: boolean
+          completed_at?: string | null
+          created_at?: string
+          current_value?: number
+          description?: string | null
+          end_date: string
+          goal_type?: string
+          id?: string
+          parent_goal_id?: string | null
+          start_date?: string
+          status?: string | null
+          target_value?: number
+          title: string
+          unit?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          adjusted_target_value?: number | null
+          adjustment_reason?: string | null
+          category?: string
+          completed?: boolean
+          completed_at?: string | null
+          created_at?: string
+          current_value?: number
+          description?: string | null
+          end_date?: string
+          goal_type?: string
+          id?: string
+          parent_goal_id?: string | null
+          start_date?: string
+          status?: string | null
+          target_value?: number
+          title?: string
+          unit?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "goals_parent_goal_id_fkey"
+            columns: ["parent_goal_id"]
+            isOneToOne: false
+            referencedRelation: "goals"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      habit_events: {
+        Row: {
+          created_at: string
+          event_date: string
+          event_time: string | null
+          event_type: string
+          habit_id: string | null
+          habit_title: string
+          id: string
+          time_of_day: string | null
+          user_id: string
+          weekday: string | null
+        }
+        Insert: {
+          created_at?: string
+          event_date?: string
+          event_time?: string | null
+          event_type?: string
+          habit_id?: string | null
+          habit_title: string
+          id?: string
+          time_of_day?: string | null
+          user_id: string
+          weekday?: string | null
+        }
+        Update: {
+          created_at?: string
+          event_date?: string
+          event_time?: string | null
+          event_type?: string
+          habit_id?: string | null
+          habit_title?: string
+          id?: string
+          time_of_day?: string | null
+          user_id?: string
+          weekday?: string | null
+        }
+        Relationships: []
+      }
       habits: {
         Row: {
           category: string
@@ -155,269 +301,101 @@ export type Database = {
         }
         Relationships: []
       }
-      habit_events: {
-        Row: {
-          created_at: string
-          event_date: string
-          event_time: string
-          event_type: Database["public"]["Enums"]["habit_event_type"]
-          habit_id: string | null
-          habit_title: string | null
-          id: string
-          mood: string | null
-          time_of_day: string
-          user_id: string
-          weekday: string
-        }
-        Insert: {
-          created_at?: string
-          event_date: string
-          event_time: string
-          event_type: Database["public"]["Enums"]["habit_event_type"]
-          habit_id?: string | null
-          habit_title?: string | null
-          id?: string
-          mood?: string | null
-          time_of_day: string
-          user_id: string
-          weekday: string
-        }
-        Update: {
-          created_at?: string
-          event_date?: string
-          event_time?: string
-          event_type?: Database["public"]["Enums"]["habit_event_type"]
-          habit_id?: string | null
-          habit_title?: string | null
-          id?: string
-          mood?: string | null
-          time_of_day?: string
-          user_id?: string
-          weekday?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "habit_events_habit_id_fkey"
-            columns: ["habit_id"]
-            isOneToOne: false
-            referencedRelation: "habits"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      habit_suggestions: {
-        Row: {
-          accepted: boolean
-          generated_at: string
-          id: string
-          source_model: Database["public"]["Enums"]["suggestion_source_model"]
-          suggestion: Json
-          user_id: string
-          weight: number
-        }
-        Insert: {
-          accepted?: boolean
-          generated_at?: string
-          id?: string
-          source_model?: Database["public"]["Enums"]["suggestion_source_model"]
-          suggestion: Json
-          user_id: string
-          weight?: number
-        }
-        Update: {
-          accepted?: boolean
-          generated_at?: string
-          id?: string
-          source_model?: Database["public"]["Enums"]["suggestion_source_model"]
-          suggestion?: Json
-          user_id?: string
-          weight?: number
-        }
-        Relationships: []
-      }
-      badges: {
-        Row: {
-          category: string | null
-          created_at: string
-          criteria: Json | null
-          description: string | null
-          icon: string | null
-          id: string
-          name: string
-          slug: string
-        }
-        Insert: {
-          category?: string | null
-          created_at?: string
-          criteria?: Json | null
-          description?: string | null
-          icon?: string | null
-          id?: string
-          name: string
-          slug: string
-        }
-        Update: {
-          category?: string | null
-          created_at?: string
-          criteria?: Json | null
-          description?: string | null
-          icon?: string | null
-          id?: string
-          name?: string
-          slug?: string
-        }
-        Relationships: []
-      }
-      goals: {
-        Row: {
-          adjusted_target_value: number | null
-          adjustment_reason: string | null
-          category: string | null
-          created_at: string
-          current_value: number
-          description: string | null
-          end_date: string | null
-          id: string
-          parent_goal_id: string | null
-          start_date: string
-          status: string
-          target_value: number
-          title: string
-          unit: string | null
-          updated_at: string
-          user_id: string
-        }
-        Insert: {
-          adjusted_target_value?: number | null
-          adjustment_reason?: string | null
-          category?: string | null
-          created_at?: string
-          current_value?: number
-          description?: string | null
-          end_date?: string | null
-          id?: string
-          parent_goal_id?: string | null
-          start_date?: string
-          status?: string
-          target_value: number
-          title: string
-          unit?: string | null
-          updated_at?: string
-          user_id: string
-        }
-        Update: {
-          adjusted_target_value?: number | null
-          adjustment_reason?: string | null
-          category?: string | null
-          created_at?: string
-          current_value?: number
-          description?: string | null
-          end_date?: string | null
-          id?: string
-          parent_goal_id?: string | null
-          start_date?: string
-          status?: string
-          target_value?: number
-          title?: string
-          unit?: string | null
-          updated_at?: string
-          user_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "goals_parent_goal_id_fkey"
-            columns: ["parent_goal_id"]
-            isOneToOne: false
-            referencedRelation: "goals"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       imported_activities: {
         Row: {
           activity_date: string
           activity_type: string
           created_at: string
           id: string
-          metadata: Json | null
-          provider: string
+          source: string | null
           unit: string | null
           user_id: string
-          value: number
-          workout_id: string | null
+          value: number | null
         }
         Insert: {
-          activity_date: string
+          activity_date?: string
           activity_type: string
           created_at?: string
           id?: string
-          metadata?: Json | null
-          provider: string
+          source?: string | null
           unit?: string | null
           user_id: string
-          value: number
-          workout_id?: string | null
+          value?: number | null
         }
         Update: {
           activity_date?: string
           activity_type?: string
           created_at?: string
           id?: string
-          metadata?: Json | null
-          provider?: string
+          source?: string | null
           unit?: string | null
           user_id?: string
-          value?: number
-          workout_id?: string | null
+          value?: number | null
         }
-        Relationships: [
-          {
-            foreignKeyName: "imported_activities_workout_id_fkey"
-            columns: ["workout_id"]
-            isOneToOne: false
-            referencedRelation: "workouts"
-            referencedColumns: ["id"]
-          },
-        ]
+        Relationships: []
       }
       integration_tokens: {
         Row: {
-          access_token: string
+          access_token: string | null
           created_at: string
           expires_at: string | null
           id: string
-          metadata: Json | null
           provider: string
           refresh_token: string | null
-          scope: string | null
-          token_type: string | null
           updated_at: string
           user_id: string
         }
         Insert: {
-          access_token: string
+          access_token?: string | null
           created_at?: string
           expires_at?: string | null
           id?: string
-          metadata?: Json | null
           provider: string
           refresh_token?: string | null
-          scope?: string | null
-          token_type?: string | null
           updated_at?: string
           user_id: string
         }
         Update: {
-          access_token?: string
+          access_token?: string | null
           created_at?: string
           expires_at?: string | null
           id?: string
-          metadata?: Json | null
           provider?: string
           refresh_token?: string | null
-          scope?: string | null
-          token_type?: string | null
           updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      micro_challenge_participation: {
+        Row: {
+          challenge_id: string | null
+          completed_at: string | null
+          created_at: string
+          id: string
+          notification_id: string | null
+          responded_at: string | null
+          status: string
+          user_id: string
+        }
+        Insert: {
+          challenge_id?: string | null
+          completed_at?: string | null
+          created_at?: string
+          id?: string
+          notification_id?: string | null
+          responded_at?: string | null
+          status?: string
+          user_id: string
+        }
+        Update: {
+          challenge_id?: string | null
+          completed_at?: string | null
+          created_at?: string
+          id?: string
+          notification_id?: string | null
+          responded_at?: string | null
+          status?: string
           user_id?: string
         }
         Relationships: []
@@ -428,9 +406,8 @@ export type Database = {
           created_at: string
           id: string
           mood_summary: Json | null
-          narrative_month: string | null
+          narrative_month: string
           narrative_type: string
-          persona: string | null
           user_id: string
         }
         Insert: {
@@ -438,9 +415,8 @@ export type Database = {
           created_at?: string
           id?: string
           mood_summary?: Json | null
-          narrative_month?: string | null
+          narrative_month: string
           narrative_type?: string
-          persona?: string | null
           user_id: string
         }
         Update: {
@@ -448,49 +424,55 @@ export type Database = {
           created_at?: string
           id?: string
           mood_summary?: Json | null
-          narrative_month?: string | null
+          narrative_month?: string
           narrative_type?: string
-          persona?: string | null
           user_id?: string
         }
         Relationships: []
       }
-      user_badges: {
+      notifications: {
         Row: {
-          badge_id: string
-          earned_at: string
+          action_url: string | null
+          archived: boolean
+          created_at: string
           id: string
+          message: string | null
           metadata: Json | null
+          read: boolean
+          title: string
+          type: string
           user_id: string
         }
         Insert: {
-          badge_id: string
-          earned_at?: string
+          action_url?: string | null
+          archived?: boolean
+          created_at?: string
           id?: string
+          message?: string | null
           metadata?: Json | null
+          read?: boolean
+          title: string
+          type?: string
           user_id: string
         }
         Update: {
-          badge_id?: string
-          earned_at?: string
+          action_url?: string | null
+          archived?: boolean
+          created_at?: string
           id?: string
+          message?: string | null
           metadata?: Json | null
+          read?: boolean
+          title?: string
+          type?: string
           user_id?: string
         }
-        Relationships: [
-          {
-            foreignKeyName: "user_badges_badge_id_fkey"
-            columns: ["badge_id"]
-            isOneToOne: false
-            referencedRelation: "badges"
-            referencedColumns: ["id"]
-          },
-        ]
+        Relationships: []
       }
       profiles: {
         Row: {
-          activity_level: string | null
           accent_color: string | null
+          activity_level: string | null
           ai_tone: string | null
           commitment: string | null
           created_at: string
@@ -498,28 +480,30 @@ export type Database = {
           current_weight_value: number | null
           experience: string | null
           fitness_goal: string | null
-          focus_mode_enabled: boolean
           focus_areas: string[] | null
-          health_integration_enabled: boolean
+          focus_mode_enabled: boolean | null
+          health_integration_enabled: boolean | null
           height_unit: string | null
           height_value: number | null
           id: string
           location: Json | null
-          location_enabled: boolean
-          nutrition_integration_enabled: boolean
+          location_enabled: boolean | null
+          nutrition_integration_enabled: boolean | null
           persona_override: string | null
           personal_habits: string[] | null
           professional_habits: string[] | null
+          subscription_status: string | null
           target_weight_unit: string | null
           target_weight_value: number | null
           theme_mode: string | null
           time_commitment: string | null
+          trial_start: string | null
           updated_at: string
           user_id: string
         }
         Insert: {
-          activity_level?: string | null
           accent_color?: string | null
+          activity_level?: string | null
           ai_tone?: string | null
           commitment?: string | null
           created_at?: string
@@ -527,28 +511,30 @@ export type Database = {
           current_weight_value?: number | null
           experience?: string | null
           fitness_goal?: string | null
-          focus_mode_enabled?: boolean
           focus_areas?: string[] | null
-          health_integration_enabled?: boolean
+          focus_mode_enabled?: boolean | null
+          health_integration_enabled?: boolean | null
           height_unit?: string | null
           height_value?: number | null
           id?: string
           location?: Json | null
-          location_enabled?: boolean
-          nutrition_integration_enabled?: boolean
+          location_enabled?: boolean | null
+          nutrition_integration_enabled?: boolean | null
           persona_override?: string | null
           personal_habits?: string[] | null
           professional_habits?: string[] | null
+          subscription_status?: string | null
           target_weight_unit?: string | null
           target_weight_value?: number | null
           theme_mode?: string | null
           time_commitment?: string | null
+          trial_start?: string | null
           updated_at?: string
           user_id: string
         }
         Update: {
-          activity_level?: string | null
           accent_color?: string | null
+          activity_level?: string | null
           ai_tone?: string | null
           commitment?: string | null
           created_at?: string
@@ -556,22 +542,24 @@ export type Database = {
           current_weight_value?: number | null
           experience?: string | null
           fitness_goal?: string | null
-          focus_mode_enabled?: boolean
           focus_areas?: string[] | null
-          health_integration_enabled?: boolean
+          focus_mode_enabled?: boolean | null
+          health_integration_enabled?: boolean | null
           height_unit?: string | null
           height_value?: number | null
           id?: string
           location?: Json | null
-          location_enabled?: boolean
-          nutrition_integration_enabled?: boolean
+          location_enabled?: boolean | null
+          nutrition_integration_enabled?: boolean | null
           persona_override?: string | null
           personal_habits?: string[] | null
           professional_habits?: string[] | null
+          subscription_status?: string | null
           target_weight_unit?: string | null
           target_weight_value?: number | null
           theme_mode?: string | null
           time_commitment?: string | null
+          trial_start?: string | null
           updated_at?: string
           user_id?: string
         }
@@ -639,6 +627,128 @@ export type Database = {
           title?: string
           updated_at?: string
           urgent?: boolean
+          user_id?: string
+        }
+        Relationships: []
+      }
+      subscriptions: {
+        Row: {
+          billing_interval: string | null
+          created_at: string
+          end_date: string | null
+          id: string
+          payment_provider_id: string | null
+          plan: string
+          price_annual: number | null
+          price_monthly: number | null
+          renewal_date: string | null
+          start_date: string
+          status: string
+          stripe_customer_id: string | null
+          stripe_subscription_id: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          billing_interval?: string | null
+          created_at?: string
+          end_date?: string | null
+          id?: string
+          payment_provider_id?: string | null
+          plan?: string
+          price_annual?: number | null
+          price_monthly?: number | null
+          renewal_date?: string | null
+          start_date?: string
+          status?: string
+          stripe_customer_id?: string | null
+          stripe_subscription_id?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          billing_interval?: string | null
+          created_at?: string
+          end_date?: string | null
+          id?: string
+          payment_provider_id?: string | null
+          plan?: string
+          price_annual?: number | null
+          price_monthly?: number | null
+          renewal_date?: string | null
+          start_date?: string
+          status?: string
+          stripe_customer_id?: string | null
+          stripe_subscription_id?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      user_badges: {
+        Row: {
+          badge_id: string | null
+          earned_at: string
+          id: string
+          user_id: string
+        }
+        Insert: {
+          badge_id?: string | null
+          earned_at?: string
+          id?: string
+          user_id: string
+        }
+        Update: {
+          badge_id?: string | null
+          earned_at?: string
+          id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_badges_badge_id_fkey"
+            columns: ["badge_id"]
+            isOneToOne: false
+            referencedRelation: "badges"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      virtual_pets: {
+        Row: {
+          created_at: string
+          experience: number
+          happiness: number
+          health: number
+          id: string
+          last_updated: string
+          level: number
+          pet_name: string | null
+          pet_type: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          experience?: number
+          happiness?: number
+          health?: number
+          id?: string
+          last_updated?: string
+          level?: number
+          pet_name?: string | null
+          pet_type?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          experience?: number
+          happiness?: number
+          health?: number
+          id?: string
+          last_updated?: string
+          level?: number
+          pet_name?: string | null
+          pet_type?: string
           user_id?: string
         }
         Relationships: []
@@ -721,104 +831,6 @@ export type Database = {
         }
         Relationships: []
       }
-      micro_challenge_participation: {
-        Row: {
-          id: string
-          notification_id: string | null
-          responded_at: string | null
-          status: string
-          user_id: string
-        }
-        Insert: {
-          id?: string
-          notification_id?: string | null
-          responded_at?: string | null
-          status?: string
-          user_id: string
-        }
-        Update: {
-          id?: string
-          notification_id?: string | null
-          responded_at?: string | null
-          status?: string
-          user_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "micro_challenge_participation_notification_id_fkey"
-            columns: ["notification_id"]
-            isOneToOne: false
-            referencedRelation: "notifications"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      notifications: {
-        Row: {
-          archived: boolean
-          body: string | null
-          created_at: string
-          data: Json | null
-          id: string
-          read: boolean
-          title: string
-          type: Database["public"]["Enums"]["notification_type"]
-          user_id: string
-        }
-        Insert: {
-          archived?: boolean
-          body?: string | null
-          created_at?: string
-          data?: Json | null
-          id?: string
-          read?: boolean
-          title: string
-          type: Database["public"]["Enums"]["notification_type"]
-          user_id: string
-        }
-        Update: {
-          archived?: boolean
-          body?: string | null
-          created_at?: string
-          data?: Json | null
-          id?: string
-          read?: boolean
-          title?: string
-          type?: Database["public"]["Enums"]["notification_type"]
-          user_id?: string
-        }
-        Relationships: []
-      }
-      virtual_pets: {
-        Row: {
-          attributes: Json | null
-          health: number
-          id: string
-          last_updated: string
-          mood: string | null
-          pet_type: Database["public"]["Enums"]["pet_type"]
-          user_id: string
-        }
-        Insert: {
-          attributes?: Json | null
-          health?: number
-          id?: string
-          last_updated?: string
-          mood?: string | null
-          pet_type?: Database["public"]["Enums"]["pet_type"]
-          user_id: string
-        }
-        Update: {
-          attributes?: Json | null
-          health?: number
-          id?: string
-          last_updated?: string
-          mood?: string | null
-          pet_type?: Database["public"]["Enums"]["pet_type"]
-          user_id?: string
-        }
-        Relationships: []
-      }
     }
     Views: {
       [_ in never]: never
@@ -827,10 +839,7 @@ export type Database = {
       [_ in never]: never
     }
     Enums: {
-      habit_event_type: "completed" | "missed"
-      notification_type: "reminder" | "micro_challenge" | "weather_alert" | "insight"
-      pet_type: "plant" | "animal"
-      suggestion_source_model: "rule-based" | "ml" | "llm" | "persona"
+      [_ in never]: never
     }
     CompositeTypes: {
       [_ in never]: never
@@ -957,11 +966,6 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {
-      habit_event_type: ["completed", "missed"],
-      notification_type: ["reminder", "micro_challenge", "weather_alert", "insight"],
-      pet_type: ["plant", "animal"],
-      suggestion_source_model: ["rule-based", "ml", "llm", "persona"],
-    },
+    Enums: {},
   },
 } as const
