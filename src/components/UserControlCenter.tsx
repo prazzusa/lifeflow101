@@ -86,7 +86,8 @@ export function UserControlCenter({ isOpen, onClose, profile }: UserControlCente
         .maybeSingle();
       if (data) {
         setLocationEnabled(data.location_enabled ?? false);
-        setLocationValue(data.location || {});
+        const loc = data.location as { lat?: number; lon?: number } | null;
+        setLocationValue(loc || {});
       }
     };
     if (isOpen) loadLocation();
