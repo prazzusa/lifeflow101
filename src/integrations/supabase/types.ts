@@ -571,7 +571,9 @@ export type Database = {
           created_at: string
           id: string
           mood: string | null
+          period: string
           reflection_date: string
+          tags: string[] | null
           user_id: string
         }
         Insert: {
@@ -579,7 +581,9 @@ export type Database = {
           created_at?: string
           id?: string
           mood?: string | null
+          period?: string
           reflection_date?: string
+          tags?: string[] | null
           user_id: string
         }
         Update: {
@@ -587,7 +591,9 @@ export type Database = {
           created_at?: string
           id?: string
           mood?: string | null
+          period?: string
           reflection_date?: string
+          tags?: string[] | null
           user_id?: string
         }
         Relationships: []

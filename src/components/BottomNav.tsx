@@ -1,11 +1,12 @@
 import { motion } from "framer-motion";
-import { Home, BarChart3, Compass, MoreHorizontal } from "lucide-react";
+import { Home, BarChart3, Compass, BookOpen, MoreHorizontal } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
 
 const navItems = [
   { path: "/", icon: Home, label: "Today", action: "navigate" },
   { path: "/insights", icon: BarChart3, label: "Insights", action: "navigate" },
   { path: "/discover", icon: Compass, label: "Glow", action: "navigate" },
+  { path: "/journal", icon: BookOpen, label: "Journal", action: "navigate" },
   { path: "/more", icon: MoreHorizontal, label: "More", action: "navigate" },
 ];
 
@@ -18,10 +19,13 @@ export function BottomNav() {
 
   const isActive = (item: typeof navItems[0]) => {
     if (item.path === "/more") {
-      return location.pathname === "/more" || location.pathname === "/settings";
+      return location.pathname === "/more" || location.pathname === "/settings" || location.pathname.startsWith("/more/");
+    }
+    if (item.path === "/journal") {
+      return location.pathname === "/journal" || location.pathname.startsWith("/journal/");
     }
     return location.pathname === item.path;
-  }; 
+  };
 
   return (
     <>
