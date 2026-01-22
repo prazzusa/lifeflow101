@@ -26,6 +26,11 @@ import ReflectPage from "./pages/ReflectPage";
 import AddHabitPage from "./pages/AddHabitPage";
 import SettingsPage from "./pages/SettingsPage";
 import MorePage from "./pages/MorePage";
+import JournalHomePage from "./pages/JournalHomePage";
+import JournalGoalsPage from "./pages/JournalGoalsPage";
+import JournalReflectPage from "./pages/JournalReflectPage";
+import GoalsPeriodPage from "./pages/journal/GoalsPeriodPage";
+import ReflectPeriodPage from "./pages/journal/ReflectPeriodPage";
 import ConnectHealthPage from "./pages/ConnectHealthPage";
 import BadgesPage from "./pages/BadgesPage";
 import StoriesPage from "./pages/StoriesPage";
@@ -138,6 +143,11 @@ const App = () => {
             <Route path="/add-habit" element={<AddHabitPage />} />
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="/more" element={<MorePage />} />
+            <Route path="/journal" element={<JournalHomePage />} />
+            <Route path="/journal/goals" element={<JournalGoalsPage />} />
+            <Route path="/journal/goals/:period" element={<GoalsPeriodPage />} />
+            <Route path="/journal/reflect" element={<JournalReflectPage />} />
+            <Route path="/journal/reflect/:period" element={<ReflectPeriodPage />} />
             <Route path="/more/connect-health" element={<ConnectHealthPage />} />
             <Route path="/more/badges" element={<BadgesPage />} />
             <Route path="/more/stories" element={<StoriesPage />} />
