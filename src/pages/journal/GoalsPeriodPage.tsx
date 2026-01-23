@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { Target, Plus, ArrowLeft, Check, Trash2 } from "lucide-react";
+import { Target, Plus, ArrowLeft } from "lucide-react";
 import { useNavigate, useParams } from "react-router-dom";
 import { MobileLayout, MobileContent } from "@/components/ui/mobile-layout";
 import { BottomNav } from "@/components/BottomNav";
@@ -11,6 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { toast } from "sonner";
 import { format, startOfWeek, endOfWeek, startOfMonth, endOfMonth, startOfYear, endOfYear } from "date-fns";
+import { GoalProgressCard } from "@/components/journal/GoalProgressCard";
 
 interface Goal {
   id: string;
@@ -27,6 +28,7 @@ const periodConfig = {
   weekly: {
     title: "Weekly Goals",
     gradient: "from-[#10B981] to-[#34D399]",
+    accentColor: "#10B981",
     getDateRange: () => ({
       start: startOfWeek(new Date(), { weekStartsOn: 1 }),
       end: endOfWeek(new Date(), { weekStartsOn: 1 }),
@@ -35,6 +37,7 @@ const periodConfig = {
   monthly: {
     title: "Monthly Goals",
     gradient: "from-[#6D5DF6] to-[#4F8BFF]",
+    accentColor: "#6D5DF6",
     getDateRange: () => ({
       start: startOfMonth(new Date()),
       end: endOfMonth(new Date()),
@@ -43,6 +46,7 @@ const periodConfig = {
   yearly: {
     title: "Yearly Goals",
     gradient: "from-[#F97316] to-[#FBBF24]",
+    accentColor: "#F97316",
     getDateRange: () => ({
       start: startOfYear(new Date()),
       end: endOfYear(new Date()),
@@ -121,9 +125,16 @@ export default function GoalsPeriodPage() {
 
   const handleToggleComplete = async (goal: Goal) => {
     const newStatus = goal.status === "completed" ? "active" : "completed";
+    const newCurrentValue = newStatus === "completed" ? (goal.target_value || 1) : goal.current_value;
+    
     const { error } = await supabase
       .from("goals")
-      .update({ status: newStatus, completed: newStatus === "completed", completed_at: newStatus === "completed" ? new Date().toISOString() : null })
+      .update({ 
+        status: newStatus, 
+        current_value: newCurrentValue,
+        completed: newStatus === "completed", 
+        completed_at: newStatus === "completed" ? new Date().toISOString() : null 
+      })
       .eq("id", goal.id);
 
     if (error) {
@@ -143,8 +154,38 @@ export default function GoalsPeriodPage() {
     }
   };
 
+  const handleIncrementGoal = async (goal: Goal, delta: number) => {
+    const newValue = Math.max(0, (goal.current_value || 0) + delta);
+    const targetValue = goal.target_value || 1;
+    const isNowComplete = newValue >= targetValue;
+    
+    const { error } = await supabase
+      .from("goals")
+      .update({ 
+        current_value: newValue,
+        status: isNowComplete ? "completed" : "active",
+        completed: isNowComplete,
+        completed_at: isNowComplete ? new Date().toISOString() : null,
+      })
+      .eq("id", goal.id);
+
+    if (error) {
+      toast.error("Failed to update progress");
+    } else {
+      if (isNowComplete && goal.status !== "completed") {
+        toast.success("🎉 Goal completed!");
+      }
+      fetchGoals();
+    }
+  };
+
   const activeGoals = goals.filter((g) => g.status === "active");
   const completedGoals = goals.filter((g) => g.status === "completed");
+
+  // Calculate overall progress
+  const totalProgress = goals.length > 0 
+    ? Math.round((completedGoals.length / goals.length) * 100) 
+    : 0;
 
   return (
     <MobileLayout>
@@ -163,7 +204,7 @@ export default function GoalsPeriodPage() {
               <ArrowLeft className="w-5 h-5 text-foreground" />
             </button>
             <div className="flex items-center gap-2">
-              <Target className="w-5 h-5 text-[#6D5DF6]" />
+              <Target className="w-5 h-5" style={{ color: config.accentColor }} />
               <h1 className={`text-xl font-bold bg-gradient-to-r ${config.gradient} bg-clip-text text-transparent`}>
                 {config.title}
               </h1>
@@ -193,13 +234,18 @@ export default function GoalsPeriodPage() {
                   onChange={(e) => setNewGoal({ ...newGoal, description: e.target.value })}
                   className="bg-[rgba(255,255,255,0.06)] border-[rgba(255,255,255,0.08)]"
                 />
-                <Input
-                  type="number"
-                  placeholder="Target value (optional)"
-                  value={newGoal.target}
-                  onChange={(e) => setNewGoal({ ...newGoal, target: e.target.value })}
-                  className="bg-[rgba(255,255,255,0.06)] border-[rgba(255,255,255,0.08)]"
-                />
+                <div>
+                  <Input
+                    type="number"
+                    placeholder="Target value (e.g., 10 workouts, 5 books)"
+                    value={newGoal.target}
+                    onChange={(e) => setNewGoal({ ...newGoal, target: e.target.value })}
+                    className="bg-[rgba(255,255,255,0.06)] border-[rgba(255,255,255,0.08)]"
+                  />
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Leave empty for a simple yes/no goal
+                  </p>
+                </div>
                 <Button
                   onClick={handleCreateGoal}
                   disabled={isLoading}
@@ -214,44 +260,44 @@ export default function GoalsPeriodPage() {
       </motion.header>
 
       <MobileContent className="space-y-6 px-4">
+        {/* Overall Progress Summary */}
+        {goals.length > 0 && (
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="bg-[rgba(255,255,255,0.06)] rounded-2xl p-4 border border-[rgba(255,255,255,0.08)]"
+          >
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-sm text-muted-foreground">Overall Progress</span>
+              <span className="text-sm font-medium" style={{ color: config.accentColor }}>
+                {completedGoals.length}/{goals.length} completed
+              </span>
+            </div>
+            <div className="h-3 bg-[rgba(255,255,255,0.1)] rounded-full overflow-hidden">
+              <motion.div
+                initial={{ width: 0 }}
+                animate={{ width: `${totalProgress}%` }}
+                transition={{ delay: 0.2, duration: 0.6 }}
+                className={`h-full bg-gradient-to-r ${config.gradient} rounded-full`}
+              />
+            </div>
+          </motion.div>
+        )}
+
         {activeGoals.length > 0 && (
           <div>
             <h2 className="text-sm font-semibold text-muted-foreground mb-3">Active</h2>
             <div className="space-y-3">
               {activeGoals.map((goal, index) => (
-                <motion.div
+                <GoalProgressCard
                   key={goal.id}
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: index * 0.05 }}
-                  className="bg-[rgba(255,255,255,0.06)] rounded-2xl p-4 border border-[rgba(255,255,255,0.08)]"
-                >
-                  <div className="flex items-start gap-3">
-                    <button
-                      onClick={() => handleToggleComplete(goal)}
-                      className="mt-1 w-5 h-5 rounded-full border-2 border-[rgba(255,255,255,0.3)] flex items-center justify-center"
-                    >
-                      {goal.status === "completed" && <Check className="w-3 h-3 text-green-400" />}
-                    </button>
-                    <div className="flex-1">
-                      <h3 className="font-semibold text-foreground">{goal.title}</h3>
-                      {goal.description && (
-                        <p className="text-sm text-muted-foreground mt-1">{goal.description}</p>
-                      )}
-                      {goal.target_value && (
-                        <p className="text-xs text-[#6D5DF6] mt-2">
-                          Target: {goal.current_value || 0} / {goal.target_value}
-                        </p>
-                      )}
-                    </div>
-                    <button
-                      onClick={() => handleDeleteGoal(goal.id)}
-                      className="p-2 rounded-full hover:bg-[rgba(255,255,255,0.06)]"
-                    >
-                      <Trash2 className="w-4 h-4 text-red-400" />
-                    </button>
-                  </div>
-                </motion.div>
+                  goal={goal}
+                  index={index}
+                  accentColor={config.accentColor}
+                  onToggleComplete={handleToggleComplete}
+                  onDelete={handleDeleteGoal}
+                  onIncrement={handleIncrementGoal}
+                />
               ))}
             </div>
           </div>
@@ -262,25 +308,15 @@ export default function GoalsPeriodPage() {
             <h2 className="text-sm font-semibold text-muted-foreground mb-3">Completed</h2>
             <div className="space-y-3">
               {completedGoals.map((goal, index) => (
-                <motion.div
+                <GoalProgressCard
                   key={goal.id}
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: index * 0.05 }}
-                  className="bg-[rgba(255,255,255,0.04)] rounded-2xl p-4 border border-[rgba(255,255,255,0.06)] opacity-70"
-                >
-                  <div className="flex items-start gap-3">
-                    <button
-                      onClick={() => handleToggleComplete(goal)}
-                      className="mt-1 w-5 h-5 rounded-full bg-green-500/20 border-2 border-green-500 flex items-center justify-center"
-                    >
-                      <Check className="w-3 h-3 text-green-400" />
-                    </button>
-                    <div className="flex-1">
-                      <h3 className="font-semibold text-foreground line-through">{goal.title}</h3>
-                    </div>
-                  </div>
-                </motion.div>
+                  goal={goal}
+                  index={index}
+                  accentColor={config.accentColor}
+                  onToggleComplete={handleToggleComplete}
+                  onDelete={handleDeleteGoal}
+                  onIncrement={handleIncrementGoal}
+                />
               ))}
             </div>
           </div>
