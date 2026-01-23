@@ -1,8 +1,26 @@
+import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { Target, BookOpen, Sparkles, ChevronRight } from "lucide-react";
+import { Target, BookOpen, Sparkles, ChevronRight, Check, Calendar } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { MobileLayout, MobileContent } from "@/components/ui/mobile-layout";
 import { BottomNav } from "@/components/BottomNav";
+import { supabase } from "@/integrations/supabase/client";
+import { format } from "date-fns";
+
+interface Goal {
+  id: string;
+  title: string;
+  status: string;
+  goal_type: string;
+}
+
+interface Reflection {
+  id: string;
+  content: string;
+  mood: string | null;
+  period: string;
+  reflection_date: string;
+}
 
 const journalOptions = [
   {
@@ -23,8 +41,75 @@ const journalOptions = [
   },
 ];
 
+const moodEmojis: Record<string, string> = {
+  "Great": "😊",
+  "Good": "🙂",
+  "Okay": "😐",
+  "Low": "😔",
+  "Tough": "😢",
+};
+
+const periodLabels: Record<string, string> = {
+  weekly: "Weekly",
+  monthly: "Monthly",
+  yearly: "Yearly",
+  daily: "Daily",
+};
+
 export default function JournalHomePage() {
   const navigate = useNavigate();
+  const [recentGoals, setRecentGoals] = useState<Goal[]>([]);
+  const [recentReflections, setRecentReflections] = useState<Reflection[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    fetchRecentData();
+  }, []);
+
+  const fetchRecentData = async () => {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) {
+      setIsLoading(false);
+      return;
+    }
+
+    const [goalsResult, reflectionsResult] = await Promise.all([
+      supabase
+        .from("goals")
+        .select("id, title, status, goal_type")
+        .eq("user_id", user.id)
+        .eq("status", "active")
+        .order("created_at", { ascending: false })
+        .limit(5),
+      supabase
+        .from("reflections")
+        .select("id, content, mood, period, reflection_date")
+        .eq("user_id", user.id)
+        .order("created_at", { ascending: false })
+        .limit(3),
+    ]);
+
+    if (goalsResult.data) {
+      setRecentGoals(goalsResult.data);
+    }
+    if (reflectionsResult.data) {
+      setRecentReflections(reflectionsResult.data);
+    }
+    setIsLoading(false);
+  };
+
+  const formatReflectionDate = (dateStr: string) => {
+    try {
+      return format(new Date(dateStr), "MMM d");
+    } catch {
+      return dateStr;
+    }
+  };
+
+  const truncateContent = (content: string, maxLength: number = 80) => {
+    if (content.length <= maxLength) return content;
+    return content.substring(0, maxLength).trim() + "...";
+  };
 
   return (
     <MobileLayout>
@@ -45,32 +130,142 @@ export default function JournalHomePage() {
         </p>
       </motion.header>
 
-      <MobileContent className="space-y-4 px-4">
-        {journalOptions.map((option, index) => {
-          const Icon = option.icon;
-          return (
-            <motion.button
-              key={option.id}
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.1 + index * 0.1 }}
-              onClick={() => navigate(option.path)}
-              whileTap={{ scale: 0.98 }}
-              className="w-full bg-[rgba(255,255,255,0.06)] rounded-3xl p-6 border border-[rgba(255,255,255,0.08)] text-left"
-            >
-              <div className="flex items-center gap-4">
-                <div className={`w-14 h-14 rounded-2xl bg-gradient-to-br ${option.gradient} flex items-center justify-center`}>
-                  <Icon className="w-7 h-7 text-white" />
+      <MobileContent className="space-y-6 px-4">
+        {/* Navigation Cards */}
+        <div className="space-y-4">
+          {journalOptions.map((option, index) => {
+            const Icon = option.icon;
+            return (
+              <motion.button
+                key={option.id}
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.1 + index * 0.1 }}
+                onClick={() => navigate(option.path)}
+                whileTap={{ scale: 0.98 }}
+                className="w-full bg-[rgba(255,255,255,0.06)] rounded-3xl p-6 border border-[rgba(255,255,255,0.08)] text-left"
+              >
+                <div className="flex items-center gap-4">
+                  <div className={`w-14 h-14 rounded-2xl bg-gradient-to-br ${option.gradient} flex items-center justify-center`}>
+                    <Icon className="w-7 h-7 text-white" />
+                  </div>
+                  <div className="flex-1">
+                    <h3 className="text-lg font-bold text-foreground">{option.title}</h3>
+                    <p className="text-sm text-muted-foreground">{option.description}</p>
+                  </div>
+                  <ChevronRight className="w-5 h-5 text-muted-foreground" />
                 </div>
-                <div className="flex-1">
-                  <h3 className="text-lg font-bold text-foreground">{option.title}</h3>
-                  <p className="text-sm text-muted-foreground">{option.description}</p>
-                </div>
-                <ChevronRight className="w-5 h-5 text-muted-foreground" />
-              </div>
-            </motion.button>
-          );
-        })}
+              </motion.button>
+            );
+          })}
+        </div>
+
+        {/* Recent Goals Section */}
+        {recentGoals.length > 0 && (
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.3 }}
+          >
+            <div className="flex items-center justify-between mb-3">
+              <h2 className="text-sm font-semibold text-muted-foreground flex items-center gap-2">
+                <Target className="w-4 h-4 text-[#6D5DF6]" />
+                Active Goals
+              </h2>
+              <button
+                onClick={() => navigate("/journal/goals")}
+                className="text-xs text-[#6D5DF6] hover:underline"
+              >
+                View all
+              </button>
+            </div>
+            <div className="space-y-2">
+              {recentGoals.map((goal, index) => (
+                <motion.div
+                  key={goal.id}
+                  initial={{ opacity: 0, x: -10 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ delay: 0.35 + index * 0.05 }}
+                  onClick={() => navigate(`/journal/goals/${goal.goal_type}`)}
+                  className="bg-[rgba(255,255,255,0.04)] rounded-xl p-3 border border-[rgba(255,255,255,0.06)] flex items-center gap-3 cursor-pointer hover:bg-[rgba(255,255,255,0.06)] transition-colors"
+                >
+                  <div className="w-8 h-8 rounded-full bg-[#6D5DF6]/20 flex items-center justify-center">
+                    <Target className="w-4 h-4 text-[#6D5DF6]" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium text-foreground truncate">{goal.title}</p>
+                    <p className="text-xs text-muted-foreground">{periodLabels[goal.goal_type] || goal.goal_type}</p>
+                  </div>
+                  <ChevronRight className="w-4 h-4 text-muted-foreground flex-shrink-0" />
+                </motion.div>
+              ))}
+            </div>
+          </motion.div>
+        )}
+
+        {/* Recent Reflections Section */}
+        {recentReflections.length > 0 && (
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.4 }}
+          >
+            <div className="flex items-center justify-between mb-3">
+              <h2 className="text-sm font-semibold text-muted-foreground flex items-center gap-2">
+                <BookOpen className="w-4 h-4 text-[#F97316]" />
+                Recent Reflections
+              </h2>
+              <button
+                onClick={() => navigate("/journal/reflect")}
+                className="text-xs text-[#F97316] hover:underline"
+              >
+                View all
+              </button>
+            </div>
+            <div className="space-y-2">
+              {recentReflections.map((reflection, index) => (
+                <motion.div
+                  key={reflection.id}
+                  initial={{ opacity: 0, x: -10 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ delay: 0.45 + index * 0.05 }}
+                  onClick={() => navigate(`/journal/reflect/${reflection.period}`)}
+                  className="bg-[rgba(255,255,255,0.04)] rounded-xl p-3 border border-[rgba(255,255,255,0.06)] cursor-pointer hover:bg-[rgba(255,255,255,0.06)] transition-colors"
+                >
+                  <div className="flex items-center gap-2 mb-1">
+                    <Calendar className="w-3 h-3 text-muted-foreground" />
+                    <span className="text-xs text-muted-foreground">
+                      {formatReflectionDate(reflection.reflection_date)} · {periodLabels[reflection.period] || reflection.period}
+                    </span>
+                    {reflection.mood && (
+                      <span className="ml-auto text-sm">
+                        {moodEmojis[reflection.mood] || ""}
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-sm text-foreground/80 line-clamp-2">
+                    {truncateContent(reflection.content)}
+                  </p>
+                </motion.div>
+              ))}
+            </div>
+          </motion.div>
+        )}
+
+        {/* Empty state when nothing exists */}
+        {!isLoading && recentGoals.length === 0 && recentReflections.length === 0 && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ delay: 0.3 }}
+            className="text-center py-8"
+          >
+            <Sparkles className="w-10 h-10 text-muted-foreground mx-auto mb-3" />
+            <p className="text-muted-foreground text-sm">
+              Start your journal journey by setting goals or writing a reflection
+            </p>
+          </motion.div>
+        )}
 
         <div className="h-24" />
       </MobileContent>
