@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { Target, Plus, ArrowLeft } from "lucide-react";
+import { Target, Plus, ArrowLeft, Dumbbell, Briefcase, User, Heart, BookOpen, DollarSign, Sparkles } from "lucide-react";
 import { useNavigate, useParams } from "react-router-dom";
 import { MobileLayout, MobileContent } from "@/components/ui/mobile-layout";
 import { BottomNav } from "@/components/BottomNav";
@@ -22,6 +22,24 @@ interface Goal {
   status: string | null;
   start_date: string;
   end_date: string;
+  category: string | null;
+}
+
+// Goal categories with color coding
+export const goalCategories = [
+  { id: "fitness", label: "Fitness", icon: Dumbbell, color: "#10B981", bgColor: "rgba(16, 185, 129, 0.15)" },
+  { id: "career", label: "Career", icon: Briefcase, color: "#6D5DF6", bgColor: "rgba(109, 93, 246, 0.15)" },
+  { id: "personal", label: "Personal", icon: User, color: "#F97316", bgColor: "rgba(249, 115, 22, 0.15)" },
+  { id: "health", label: "Health", icon: Heart, color: "#EC4899", bgColor: "rgba(236, 72, 153, 0.15)" },
+  { id: "learning", label: "Learning", icon: BookOpen, color: "#3B82F6", bgColor: "rgba(59, 130, 246, 0.15)" },
+  { id: "finance", label: "Finance", icon: DollarSign, color: "#FBBF24", bgColor: "rgba(251, 191, 36, 0.15)" },
+  { id: "general", label: "General", icon: Sparkles, color: "#8B5CF6", bgColor: "rgba(139, 92, 246, 0.15)" },
+] as const;
+
+export type GoalCategoryId = typeof goalCategories[number]["id"];
+
+export function getCategoryConfig(categoryId: string | null) {
+  return goalCategories.find(c => c.id === categoryId) || goalCategories.find(c => c.id === "general")!;
 }
 
 const periodConfig = {
@@ -59,7 +77,7 @@ export default function GoalsPeriodPage() {
   const { period } = useParams<{ period: string }>();
   const [goals, setGoals] = useState<Goal[]>([]);
   const [isSheetOpen, setIsSheetOpen] = useState(false);
-  const [newGoal, setNewGoal] = useState({ title: "", description: "", target: "" });
+  const [newGoal, setNewGoal] = useState({ title: "", description: "", target: "", category: "general" });
   const [isLoading, setIsLoading] = useState(false);
 
   const config = periodConfig[period as keyof typeof periodConfig] || periodConfig.weekly;
@@ -106,7 +124,7 @@ export default function GoalsPeriodPage() {
       target_value: newGoal.target ? parseFloat(newGoal.target) : 1,
       current_value: 0,
       goal_type: period,
-      category: "general",
+      category: newGoal.category,
       status: "active",
       start_date: format(dateRange.start, "yyyy-MM-dd"),
       end_date: format(dateRange.end, "yyyy-MM-dd"),
@@ -116,7 +134,7 @@ export default function GoalsPeriodPage() {
       toast.error("Failed to create goal");
     } else {
       toast.success("Goal created!");
-      setNewGoal({ title: "", description: "", target: "" });
+      setNewGoal({ title: "", description: "", target: "", category: "general" });
       setIsSheetOpen(false);
       fetchGoals();
     }
@@ -217,7 +235,7 @@ export default function GoalsPeriodPage() {
                 Add
               </Button>
             </SheetTrigger>
-            <SheetContent side="bottom" className="bg-[#1A1F2E] border-[rgba(255,255,255,0.08)] rounded-t-3xl">
+            <SheetContent side="bottom" className="bg-[#1A1F2E] border-[rgba(255,255,255,0.08)] rounded-t-3xl max-h-[85vh] overflow-y-auto">
               <SheetHeader>
                 <SheetTitle className="text-foreground">New {period?.charAt(0).toUpperCase()}{period?.slice(1)} Goal</SheetTitle>
               </SheetHeader>
@@ -234,6 +252,38 @@ export default function GoalsPeriodPage() {
                   onChange={(e) => setNewGoal({ ...newGoal, description: e.target.value })}
                   className="bg-[rgba(255,255,255,0.06)] border-[rgba(255,255,255,0.08)]"
                 />
+
+                {/* Category Selection */}
+                <div>
+                  <p className="text-sm text-muted-foreground mb-2">Category</p>
+                  <div className="grid grid-cols-4 gap-2">
+                    {goalCategories.map((cat) => {
+                      const Icon = cat.icon;
+                      const isSelected = newGoal.category === cat.id;
+                      return (
+                        <button
+                          key={cat.id}
+                          type="button"
+                          onClick={() => setNewGoal({ ...newGoal, category: cat.id })}
+                          className={`flex flex-col items-center gap-1 p-2 rounded-xl transition-all ${
+                            isSelected 
+                              ? "ring-2 ring-offset-1 ring-offset-transparent" 
+                              : "hover:bg-[rgba(255,255,255,0.06)]"
+                          }`}
+                          style={{ 
+                            backgroundColor: isSelected ? cat.bgColor : "rgba(255,255,255,0.04)",
+                            // @ts-ignore - using CSS custom property for ring color
+                            "--tw-ring-color": isSelected ? cat.color : undefined,
+                          } as React.CSSProperties}
+                        >
+                          <Icon className="w-5 h-5" style={{ color: cat.color }} />
+                          <span className="text-[10px] text-muted-foreground">{cat.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
                 <div>
                   <Input
                     type="number"
