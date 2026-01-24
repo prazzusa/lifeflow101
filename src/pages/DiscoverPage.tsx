@@ -520,48 +520,6 @@ export default function DiscoverPage() {
           </AnimatePresence>
         </motion.div>
 
-        {/* Quick Actions */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.5 }}
-          className="mb-6"
-        >
-          <div className="flex items-center gap-2 mb-4">
-            <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-rose-400 to-pink-500 flex items-center justify-center">
-              <Rocket className="w-4 h-4 text-white" />
-            </div>
-            <h3 className="text-lg font-semibold text-foreground">Quick Actions</h3>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            {[
-              { icon: Target, label: "Set Weekly Goal", color: "from-blue-500 to-indigo-600" },
-              { icon: BookOpen, label: "Review Progress", color: "from-green-500 to-emerald-600" },
-              { icon: Calendar, label: "Plan Tomorrow", color: "from-purple-500 to-violet-600" },
-              { icon: CheckCircle2, label: "Reflect Today", color: "from-amber-500 to-orange-600" }
-            ].map((action, index) => {
-              const IconComponent = action.icon;
-              return (
-                <motion.button
-                  key={action.label}
-                  initial={{ opacity: 0, scale: 0.9 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  transition={{ delay: 0.55 + index * 0.05 }}
-                  whileHover={{ scale: 1.02 }}
-                  whileTap={{ scale: 0.98 }}
-                  className="glass-card rounded-2xl p-4 flex flex-col items-center gap-2 border border-border/50 hover:border-primary/50 transition-all"
-                >
-                  <div className={`w-10 h-10 rounded-xl bg-gradient-to-br ${action.color} flex items-center justify-center`}>
-                    <IconComponent className="w-5 h-5 text-white" />
-                  </div>
-                  <span className="text-xs font-medium text-foreground text-center">{action.label}</span>
-                </motion.button>
-              );
-            })}
-          </div>
-        </motion.div>
-
         {/* Encouragement */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
