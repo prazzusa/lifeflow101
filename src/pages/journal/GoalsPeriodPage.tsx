@@ -240,16 +240,17 @@ export default function GoalsPeriodPage() {
                 <SheetTitle className="text-foreground">New {period?.charAt(0).toUpperCase()}{period?.slice(1)} Goal</SheetTitle>
               </SheetHeader>
               <div className="space-y-4 mt-4">
-                <Input
+              <Input
                   placeholder="Goal title"
                   value={newGoal.title}
-                  onChange={(e) => setNewGoal({ ...newGoal, title: e.target.value })}
+                  onChange={(e) => setNewGoal(prev => ({ ...prev, title: e.target.value }))}
                   className="bg-[rgba(255,255,255,0.06)] border-[rgba(255,255,255,0.08)]"
+                  autoFocus
                 />
                 <Textarea
                   placeholder="Description (optional)"
                   value={newGoal.description}
-                  onChange={(e) => setNewGoal({ ...newGoal, description: e.target.value })}
+                  onChange={(e) => setNewGoal(prev => ({ ...prev, description: e.target.value }))}
                   className="bg-[rgba(255,255,255,0.06)] border-[rgba(255,255,255,0.08)]"
                 />
 
@@ -264,7 +265,7 @@ export default function GoalsPeriodPage() {
                         <button
                           key={cat.id}
                           type="button"
-                          onClick={() => setNewGoal({ ...newGoal, category: cat.id })}
+                          onClick={() => setNewGoal(prev => ({ ...prev, category: cat.id }))}
                           className={`flex flex-col items-center gap-1 p-2 rounded-xl transition-all ${
                             isSelected 
                               ? "ring-2 ring-offset-1 ring-offset-transparent" 
@@ -272,7 +273,6 @@ export default function GoalsPeriodPage() {
                           }`}
                           style={{ 
                             backgroundColor: isSelected ? cat.bgColor : "rgba(255,255,255,0.04)",
-                            // @ts-ignore - using CSS custom property for ring color
                             "--tw-ring-color": isSelected ? cat.color : undefined,
                           } as React.CSSProperties}
                         >
@@ -289,7 +289,7 @@ export default function GoalsPeriodPage() {
                     type="number"
                     placeholder="Target value (e.g., 10 workouts, 5 books)"
                     value={newGoal.target}
-                    onChange={(e) => setNewGoal({ ...newGoal, target: e.target.value })}
+                    onChange={(e) => setNewGoal(prev => ({ ...prev, target: e.target.value }))}
                     className="bg-[rgba(255,255,255,0.06)] border-[rgba(255,255,255,0.08)]"
                   />
                   <p className="text-xs text-muted-foreground mt-1">
