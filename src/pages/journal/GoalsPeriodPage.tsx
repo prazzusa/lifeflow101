@@ -86,16 +86,38 @@ export default function GoalsPeriodPage() {
     fetchGoals();
   }, [period]);
 
+  // Ensure we have a fresh session; mobile Safari can drop storage, so we gate writes with a toast.
+  const getUserOrToast = async () => {
+    const { data, error } = await supabase.auth.getSession();
+    if (error) {
+      console.error("Error getting session", error);
+      toast.error("Could not verify session. Please sign in again.");
+      return null;
+    }
+    const user = data.session?.user;
+    if (!user) {
+      toast.error("Session expired. Please sign in again.");
+      return null;
+    }
+    return user;
+  };
+
   const fetchGoals = async () => {
-    const { data: { user } } = await supabase.auth.getUser();
+    const user = await getUserOrToast();
     if (!user) return;
 
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from("goals")
       .select("*")
       .eq("user_id", user.id)
       .eq("goal_type", period)
       .order("created_at", { ascending: false });
+
+    if (error) {
+      console.error("Failed to fetch goals", error);
+      toast.error("Unable to load goals right now.");
+      return;
+    }
 
     if (data) {
       setGoals(data as Goal[]);
@@ -109,7 +131,7 @@ export default function GoalsPeriodPage() {
     }
 
     setIsLoading(true);
-    const { data: { user } } = await supabase.auth.getUser();
+    const user = await getUserOrToast();
     if (!user) {
       setIsLoading(false);
       return;
@@ -131,7 +153,8 @@ export default function GoalsPeriodPage() {
     });
 
     if (error) {
-      toast.error("Failed to create goal");
+      console.error("Failed to create goal", error);
+      toast.error(error.message || "Failed to create goal");
     } else {
       toast.success("Goal created!");
       setNewGoal({ title: "", description: "", target: "", category: "general" });
@@ -142,6 +165,9 @@ export default function GoalsPeriodPage() {
   };
 
   const handleToggleComplete = async (goal: Goal) => {
+    const user = await getUserOrToast();
+    if (!user) return;
+
     const newStatus = goal.status === "completed" ? "active" : "completed";
     const newCurrentValue = newStatus === "completed" ? (goal.target_value || 1) : goal.current_value;
     
@@ -153,19 +179,25 @@ export default function GoalsPeriodPage() {
         completed: newStatus === "completed", 
         completed_at: newStatus === "completed" ? new Date().toISOString() : null 
       })
-      .eq("id", goal.id);
+      .eq("id", goal.id)
+      .eq("user_id", user.id);
 
     if (error) {
-      toast.error("Failed to update goal");
+      console.error("Failed to update goal", error);
+      toast.error(error.message || "Failed to update goal");
     } else {
       fetchGoals();
     }
   };
 
   const handleDeleteGoal = async (goalId: string) => {
-    const { error } = await supabase.from("goals").delete().eq("id", goalId);
+    const user = await getUserOrToast();
+    if (!user) return;
+
+    const { error } = await supabase.from("goals").delete().eq("id", goalId).eq("user_id", user.id);
     if (error) {
-      toast.error("Failed to delete goal");
+      console.error("Failed to delete goal", error);
+      toast.error(error.message || "Failed to delete goal");
     } else {
       toast.success("Goal deleted");
       fetchGoals();
@@ -173,6 +205,9 @@ export default function GoalsPeriodPage() {
   };
 
   const handleIncrementGoal = async (goal: Goal, delta: number) => {
+    const user = await getUserOrToast();
+    if (!user) return;
+
     const newValue = Math.max(0, (goal.current_value || 0) + delta);
     const targetValue = goal.target_value || 1;
     const isNowComplete = newValue >= targetValue;
@@ -185,10 +220,12 @@ export default function GoalsPeriodPage() {
         completed: isNowComplete,
         completed_at: isNowComplete ? new Date().toISOString() : null,
       })
-      .eq("id", goal.id);
+      .eq("id", goal.id)
+      .eq("user_id", user.id);
 
     if (error) {
-      toast.error("Failed to update progress");
+      console.error("Failed to update progress", error);
+      toast.error(error.message || "Failed to update progress");
     } else {
       if (isNowComplete && goal.status !== "completed") {
         toast.success("🎉 Goal completed!");

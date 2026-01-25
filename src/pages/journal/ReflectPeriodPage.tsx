@@ -121,16 +121,37 @@ export default function ReflectPeriodPage() {
     fetchReflections();
   }, [period]);
 
+  const getUserOrToast = async () => {
+    const { data, error } = await supabase.auth.getSession();
+    if (error) {
+      console.error("Error getting session", error);
+      toast.error("Could not verify session. Please sign in again.");
+      return null;
+    }
+    const user = data.session?.user;
+    if (!user) {
+      toast.error("Session expired. Please sign in again.");
+      return null;
+    }
+    return user;
+  };
+
   const fetchReflections = async () => {
-    const { data: { user } } = await supabase.auth.getUser();
+    const user = await getUserOrToast();
     if (!user) return;
 
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from("reflections")
       .select("*")
       .eq("user_id", user.id)
       .eq("period", period)
       .order("reflection_date", { ascending: false });
+
+    if (error) {
+      console.error("Failed to fetch reflections", error);
+      toast.error("Unable to load reflections right now.");
+      return;
+    }
 
     if (data) {
       setReflections(data as Reflection[]);
@@ -144,7 +165,7 @@ export default function ReflectPeriodPage() {
     }
 
     setIsLoading(true);
-    const { data: { user } } = await supabase.auth.getUser();
+    const user = await getUserOrToast();
     if (!user) {
       setIsLoading(false);
       return;
@@ -153,13 +174,20 @@ export default function ReflectPeriodPage() {
     const anchorDate = config.getAnchorDate();
 
     // Check if reflection already exists for this period
-    const { data: existing } = await supabase
+    const { data: existing, error: existingError } = await supabase
       .from("reflections")
       .select("id")
       .eq("user_id", user.id)
       .eq("period", period)
       .eq("reflection_date", anchorDate)
       .maybeSingle();
+
+    if (existingError) {
+      console.error("Failed to check existing reflection", existingError);
+      toast.error(existingError.message || "Could not save reflection");
+      setIsLoading(false);
+      return;
+    }
 
     if (existing) {
       // Update existing
@@ -169,10 +197,12 @@ export default function ReflectPeriodPage() {
           content: newReflection.content.trim(),
           mood: newReflection.mood || null,
         })
-        .eq("id", existing.id);
+        .eq("id", existing.id)
+        .eq("user_id", user.id);
 
       if (error) {
-        toast.error("Failed to update reflection");
+        console.error("Failed to update reflection", error);
+        toast.error(error.message || "Failed to update reflection");
       } else {
         toast.success("Reflection updated!");
       }
@@ -187,7 +217,8 @@ export default function ReflectPeriodPage() {
       });
 
       if (error) {
-        toast.error("Failed to save reflection");
+        console.error("Failed to save reflection", error);
+        toast.error(error.message || "Failed to save reflection");
       } else {
         toast.success("Reflection saved!");
       }
