@@ -108,3 +108,17 @@ Read more here: [Setting up a custom domain](https://docs.lovable.dev/features/c
 - `LOVABLE_API_KEY` (for narratives + discover content)
 - `EDAMAM_APP_ID`, `EDAMAM_APP_KEY` (optional nutrition search)
 - `WEATHER_API_KEY` (optional weather alerts)
+
+## HealthKit setup
+
+- Run `npm run cap:add:ios` if you have not added the iOS project yet.
+- In Xcode, confirm the App target has the HealthKit capability enabled.
+- Ensure `App.entitlements` is present and includes `com.apple.developer.healthkit`.
+- Review `Info.plist` for `NSHealthShareUsageDescription` and `NSHealthUpdateUsageDescription`.
+- Provide a clear in-app disclosure and link to the privacy policy before requesting permissions.
+
+## Troubleshooting
+
+- HealthKit toggle does nothing: confirm you are running on an iOS device (not Android/web).
+- Permission prompt not showing: verify the HealthKit capability and entitlements are set.
+- Steps return empty: check Apple Health has data for the date range and the user granted access.

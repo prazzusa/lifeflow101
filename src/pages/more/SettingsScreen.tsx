@@ -2,12 +2,14 @@ import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { 
   ChevronLeft, Palette, Globe, Accessibility, Type, 
-  Contrast, Home, Vibrate, Volume2
+  Contrast, Home, Vibrate, Volume2, HeartPulse
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { MobileLayout, MobileContent } from "@/components/ui/mobile-layout";
 import { Switch } from "@/components/ui/switch";
 import { toast } from "sonner";
+import { Capacitor } from "@capacitor/core";
+import { requestPermissions } from "@/services/health";
 
 interface AppSettings {
   theme: "dark" | "system";
@@ -18,6 +20,7 @@ interface AppSettings {
   haptics: boolean;
   sounds: boolean;
   healthIntegrations: boolean;
+  appleHealthConnected: boolean;
 }
 
 const defaultSettings: AppSettings = {
@@ -29,11 +32,14 @@ const defaultSettings: AppSettings = {
   haptics: true,
   sounds: true,
   healthIntegrations: true,
+  appleHealthConnected: false,
 };
 
 export default function SettingsScreen() {
   const navigate = useNavigate();
   const [settings, setSettings] = useState<AppSettings>(defaultSettings);
+  const [isHealthKitLoading, setIsHealthKitLoading] = useState(false);
+  const isIOS = Capacitor.getPlatform() === "ios";
 
   useEffect(() => {
     const saved = localStorage.getItem("goals360_settings");
@@ -50,6 +56,42 @@ export default function SettingsScreen() {
     setSettings(updated);
     localStorage.setItem("goals360_settings", JSON.stringify(updated));
     toast.success("Settings updated");
+  };
+
+  const handleAppleHealthToggle = async (checked: boolean) => {
+    if (!checked) {
+      updateSetting("appleHealthConnected", false);
+      return;
+    }
+
+    if (!isIOS) {
+      toast.error("Apple Health is available on iOS only.");
+      updateSetting("appleHealthConnected", false);
+      return;
+    }
+
+    try {
+      setIsHealthKitLoading(true);
+      const result = await requestPermissions();
+      if (!result.supported) {
+        toast.error("Apple Health is not available on this device.");
+        updateSetting("appleHealthConnected", false);
+        return;
+      }
+      if (!result.granted) {
+        toast.error("Apple Health permissions were not granted.");
+        updateSetting("appleHealthConnected", false);
+        return;
+      }
+      updateSetting("appleHealthConnected", true);
+      toast.success("Apple Health connected.");
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unable to connect Apple Health.";
+      toast.error(message);
+      updateSetting("appleHealthConnected", false);
+    } finally {
+      setIsHealthKitLoading(false);
+    }
   };
 
   return (
@@ -258,6 +300,28 @@ export default function SettingsScreen() {
                 checked={settings.healthIntegrations}
                 onCheckedChange={(checked) => updateSetting("healthIntegrations", checked)}
               />
+            </div>
+            <div className="flex items-center gap-4 p-4 border-b border-[rgba(255,255,255,0.08)]">
+              <HeartPulse className="w-5 h-5 text-[#8B87A6]" />
+              <div className="flex-1">
+                <p className="text-sm font-medium text-foreground">Connect Apple Health</p>
+                <p className="text-xs text-[#8B87A6]">Sync daily step counts (not for medical use)</p>
+              </div>
+              <Switch
+                checked={settings.appleHealthConnected}
+                onCheckedChange={handleAppleHealthToggle}
+                disabled={!isIOS || isHealthKitLoading}
+              />
+            </div>
+            <div className="px-4 py-3 text-xs text-[#8B87A6] border-b border-[rgba(255,255,255,0.08)]">
+              Manage permissions in the Apple Health app. Review our{" "}
+              <button
+                onClick={() => navigate("/more/privacy-policy")}
+                className="underline text-[#B8B3D6] hover:text-foreground"
+              >
+                privacy policy
+              </button>
+              .
             </div>
             <button
               onClick={() => navigate("/more/connect-health")}

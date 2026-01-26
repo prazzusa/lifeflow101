@@ -23,4 +23,9 @@ export default defineConfig(({ mode }) => ({
       external: ['@capawesome/capacitor-calendar'],
     },
   },
+  test: {
+    environment: "node",
+    globals: true,
+    include: ["src/**/*.test.ts", "src/**/*.test.tsx"],
+  },
 }));
