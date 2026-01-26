@@ -101,28 +101,29 @@ export default function LogStrengthPage() {
     setIsSaving(true);
 
     try {
-      const { data: { user } } = await supabase.auth.getUser();
-      
-      if (user) {
-        await supabase.from('workouts').insert({
-          user_id: user.id,
-          workout_type: 'strength',
-          exercise_name: selectedExercise,
-          sets: sets,
-          reps: reps,
-          weight_value: weight,
-          weight_unit: 'lbs',
-          calories: calories > 0 ? calories : null,
-          workout_date: format(selectedDate, 'yyyy-MM-dd'),
-        });
-      }
+      const { data: { user }, error: userError } = await supabase.auth.getUser();
+      if (userError) throw userError;
+      if (!user) throw new Error("No active session; please sign in again.");
+
+      const { error } = await supabase.from('workouts').insert({
+        user_id: user.id,
+        workout_type: 'strength',
+        exercise_name: selectedExercise,
+        sets: sets,
+        reps: reps,
+        weight_value: weight,
+        weight_unit: 'lbs',
+        calories: calories > 0 ? calories : null,
+        workout_date: format(selectedDate, 'yyyy-MM-dd'),
+      });
+
+      if (error) throw error;
 
       setShowSuccess(true);
-      setTimeout(() => {
-        navigate("/");
-      }, 1500);
+      setTimeout(() => navigate("/"), 1500);
     } catch (error) {
       console.error('Error saving workout:', error);
+    } finally {
       setIsSaving(false);
     }
   };

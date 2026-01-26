@@ -113,13 +113,27 @@ export function UserControlCenter({ isOpen, onClose, profile }: UserControlCente
 
   const handleSaveReflection = async () => {
     if (!reflection.trim()) return;
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return;
-    await supabase.from("reflections").insert({
+    const { data: { user }, error: userError } = await supabase.auth.getUser();
+    if (userError) {
+      console.error("Error fetching user:", userError);
+      return;
+    }
+    if (!user) {
+      console.warn("No active session; reflection not saved.");
+      return;
+    }
+
+    const { error } = await supabase.from("reflections").insert({
       user_id: user.id,
       content: reflection.trim(),
       reflection_date: new Date().toISOString().split("T")[0],
     });
+
+    if (error) {
+      console.error("Error saving reflection:", error);
+      return;
+    }
+
     setReflection("");
   };
 

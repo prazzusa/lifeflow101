@@ -207,9 +207,43 @@ export default function HabitsDetailPage() {
   };
 
   const handleToggleHabit = async (habitId: string) => {
-    setHabits(prev => prev.map(h => 
-      h.id === habitId ? { ...h, completed: !h.completed } : h
+    const habit = habits.find((h) => h.id === habitId);
+    if (!habit) return;
+
+    const nextCompleted = !habit.completed;
+    const nextCompletedAt = nextCompleted ? new Date().toISOString() : null;
+
+    // Optimistically update UI
+    setHabits((prev) => prev.map((h) =>
+      h.id === habitId ? { ...h, completed: nextCompleted, completed_at: nextCompletedAt } : h
     ));
+    setAllHabits((prev) => prev.map((h) =>
+      h.id === habitId ? { ...h, completed: nextCompleted, completed_at: nextCompletedAt } : h
+    ));
+
+    try {
+      const { data: { user }, error: userError } = await supabase.auth.getUser();
+      if (userError) throw userError;
+      if (!user) throw new Error("No active session; please sign in again.");
+
+      const { error } = await supabase
+        .from("habits")
+        .update({ completed: nextCompleted, completed_at: nextCompletedAt })
+        .eq("id", habitId)
+        .eq("user_id", user.id);
+
+      if (error) throw error;
+    } catch (error) {
+      console.error("Error updating habit:", error);
+
+      // Roll back optimistic update on failure
+      setHabits((prev) => prev.map((h) =>
+        h.id === habitId ? { ...h, completed: habit.completed, completed_at: habit.completed_at } : h
+      ));
+      setAllHabits((prev) => prev.map((h) =>
+        h.id === habitId ? { ...h, completed: habit.completed, completed_at: habit.completed_at } : h
+      ));
+    }
   };
 
   const handleDatePickerConfirm = () => {

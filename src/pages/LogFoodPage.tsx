@@ -230,22 +230,25 @@ export default function LogFoodPage() {
     setIsSaving(true);
     
     try {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user }, error: userError } = await supabase.auth.getUser();
+      if (userError) throw userError;
+      if (!user) throw new Error("No active session; please sign in again.");
       
-      if (user) {
-        await supabase.from('food_logs').insert({
-          user_id: user.id,
-          meal_type: selectedMeal,
-          foods: selectedFoods as unknown as any,
-          total_calories: totalCalories,
-          log_date: format(new Date(), 'yyyy-MM-dd'),
-        });
-      }
+      const { error } = await supabase.from('food_logs').insert({
+        user_id: user.id,
+        meal_type: selectedMeal,
+        foods: selectedFoods as unknown as any,
+        total_calories: totalCalories,
+        log_date: format(new Date(), 'yyyy-MM-dd'),
+      });
+
+      if (error) throw error;
       
       setShowSuccess(true);
       setTimeout(() => navigate("/"), 1500);
     } catch (error) {
       console.error('Error saving food log:', error);
+    } finally {
       setIsSaving(false);
     }
   };
