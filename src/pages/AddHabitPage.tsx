@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { ArrowLeft, Check, FileText } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { MobileLayout, MobileContent } from "@/components/ui/mobile-layout";
+import { supabase } from "@/integrations/supabase/client";
 
 type Category = "personal" | "professional" | "fitness" | "financial";
 
@@ -30,6 +31,7 @@ export default function AddHabitPage() {
   const [selectedIcon, setSelectedIcon] = useState("✨");
   const [frequency, setFrequency] = useState<"daily" | "weekly">("daily");
   const [dynamicSuggestions, setDynamicSuggestions] = useState(suggestedHabits);
+  const [isSaving, setIsSaving] = useState(false);
 
   const icons = ["✨", "🎯", "📚", "💪", "🧘", "💰", "📋", "🌟", "🎨", "🏃", "💧", "🌙"];
 
@@ -46,27 +48,57 @@ export default function AddHabitPage() {
     }
   }, []);
 
-  const handleSave = () => {
-    const habits = JSON.parse(localStorage.getItem("goals360_habits") || "[]");
+  const handleSave = async () => {
+    if (isSaving || !title.trim()) return;
+    setIsSaving(true);
+
     const newHabit = {
       id: Date.now().toString(),
-      title,
+      title: title.trim(),
       icon: selectedIcon,
       category: selectedCategory,
       completed: false,
       note: note.trim() || undefined,
     };
-    habits.push(newHabit);
-    localStorage.setItem("goals360_habits", JSON.stringify(habits));
-    
-    // Mark that user has set at least one habit (so they won't see welcome screen again)
-    localStorage.setItem("goals360_has_habits", "true");
-    
-    // Clear suggestions if they were used
-    localStorage.removeItem("goals360_habit_suggestions");
-    
-    // Force reload to show regular HomePage (since they now have habits)
-    window.location.href = "/";
+
+    try {
+      const { data: { user }, error: userError } = await supabase.auth.getUser();
+      if (userError) throw userError;
+      if (!user) throw new Error("No active session; please sign in again.");
+
+      const { data, error } = await supabase
+        .from("habits")
+        .insert({
+          user_id: user.id,
+          title: newHabit.title,
+          icon: newHabit.icon,
+          category: newHabit.category,
+          completed: false,
+          completed_at: null,
+          note: newHabit.note ?? null,
+        })
+        .select("id")
+        .single();
+
+      if (error) throw error;
+
+      const habits = JSON.parse(localStorage.getItem("goals360_habits") || "[]");
+      habits.push({ ...newHabit, id: data?.id ?? newHabit.id });
+      localStorage.setItem("goals360_habits", JSON.stringify(habits));
+
+      // Mark that user has set at least one habit (so they won't see welcome screen again)
+      localStorage.setItem("goals360_has_habits", "true");
+
+      // Clear suggestions if they were used
+      localStorage.removeItem("goals360_habit_suggestions");
+
+      // Force reload to show regular HomePage (since they now have habits)
+      window.location.href = "/";
+    } catch (error) {
+      console.error("Error saving habit:", error);
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const handleSuggestion = (habit: typeof suggestedHabits[0]) => {

@@ -157,21 +157,25 @@ export default function HabitsDetailPage() {
   // Filter habits for selected date
   useEffect(() => {
     const dateStr = format(selectedDate, "yyyy-MM-dd");
-    const filteredHabits = allHabits.filter(h => 
-      h.created_at.startsWith(dateStr) || 
-      (h.completed_at && h.completed_at.startsWith(dateStr))
-    );
-    
-    // If no habits for this date, show demo data
-    if (filteredHabits.length === 0) {
+    if (allHabits.length === 0) {
       setHabits([
         { id: "1", title: "Drink water", completed: true, completed_at: `${dateStr}T07:00:00`, created_at: dateStr, icon: "💧", category: "health" },
         { id: "2", title: "Meditate", completed: true, completed_at: `${dateStr}T09:00:00`, created_at: dateStr, icon: "🧘", category: "mindfulness" },
         { id: "3", title: "Journal", completed: false, completed_at: null, created_at: dateStr, icon: "📝", category: "reflection" },
       ]);
-    } else {
-      setHabits(filteredHabits);
+      return;
     }
+
+    const habitsForDate = allHabits.map((habit) => {
+      const completedOnDate = habit.completed_at?.startsWith(dateStr) ?? false;
+      return {
+        ...habit,
+        completed: completedOnDate,
+        completed_at: completedOnDate ? habit.completed_at : null,
+      };
+    });
+
+    setHabits(habitsForDate);
   }, [selectedDate, allHabits]);
 
   // Animate numbers on mount
@@ -211,7 +215,9 @@ export default function HabitsDetailPage() {
     if (!habit) return;
 
     const nextCompleted = !habit.completed;
-    const nextCompletedAt = nextCompleted ? new Date().toISOString() : null;
+    const selectedDateStr = format(selectedDate, "yyyy-MM-dd");
+    const timeStr = format(new Date(), "HH:mm:ss");
+    const nextCompletedAt = nextCompleted ? `${selectedDateStr}T${timeStr}` : null;
 
     // Optimistically update UI
     setHabits((prev) => prev.map((h) =>
