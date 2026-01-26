@@ -1,5 +1,5 @@
 import { motion, AnimatePresence } from "framer-motion";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { MobileLayout } from "@/components/ui/mobile-layout";
 import { 
@@ -18,16 +18,9 @@ import { supabase } from "@/integrations/supabase/client";
 import { 
   format, 
   subDays, 
-  startOfMonth, 
-  endOfMonth, 
-  eachDayOfInterval, 
-  isSameDay, 
-  addMonths, 
-  subMonths,
-  startOfWeek,
-  endOfWeek,
+  addDays,
   isToday,
-  getDay
+  isYesterday,
 } from "date-fns";
 import {
   AreaChart,
@@ -92,7 +85,6 @@ interface DayData {
 export default function HabitsDetailPage() {
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState<TabType>("diary");
-  const [currentMonth, setCurrentMonth] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState(subDays(new Date(), 1)); // Default to yesterday
   const [isDatePickerOpen, setIsDatePickerOpen] = useState(false);
   const [habits, setHabits] = useState<Habit[]>([]);
@@ -100,12 +92,18 @@ export default function HabitsDetailPage() {
   const [animatedRate, setAnimatedRate] = useState(0);
   const [animatedCurrentStreak, setAnimatedCurrentStreak] = useState(0);
   const [animatedBestStreak, setAnimatedBestStreak] = useState(0);
-  const calendarRef = useRef<HTMLDivElement>(null);
 
   // Date picker state
   const [pickerMonth, setPickerMonth] = useState(selectedDate.getMonth());
   const [pickerDay, setPickerDay] = useState(selectedDate.getDate());
   const [pickerYear, setPickerYear] = useState(selectedDate.getFullYear());
+
+  // Keep picker wheels in sync with the currently selected date
+  useEffect(() => {
+    setPickerMonth(selectedDate.getMonth());
+    setPickerDay(selectedDate.getDate());
+    setPickerYear(selectedDate.getFullYear());
+  }, [selectedDate]);
 
   // Stats
   const [stats, setStats] = useState({
@@ -198,26 +196,14 @@ export default function HabitsDetailPage() {
     return () => clearInterval(timer);
   }, [stats]);
 
-  // Get days for calendar strip
-  const getCalendarDays = () => {
-    const start = startOfWeek(startOfMonth(currentMonth), { weekStartsOn: 0 });
-    const end = endOfWeek(endOfMonth(currentMonth), { weekStartsOn: 0 });
-    return eachDayOfInterval({ start, end });
+  const formatDateLabel = (date: Date) => {
+    if (isToday(date)) return "Today";
+    if (isYesterday(date)) return "Yesterday";
+    return format(date, "EEE, MMM d");
   };
 
-  const getDayCompletionData = (date: Date): { completed: number; total: number } => {
-    // Mock data - in real app, aggregate from habits
-    const dayOfWeek = getDay(date);
-    if (dayOfWeek === 0 || dayOfWeek === 6) return { completed: 2, total: 3 };
-    return { completed: Math.floor(Math.random() * 4) + 1, total: 4 };
-  };
-
-  const handlePrevMonth = () => {
-    setCurrentMonth(subMonths(currentMonth, 1));
-  };
-
-  const handleNextMonth = () => {
-    setCurrentMonth(addMonths(currentMonth, 1));
+  const navigateDate = (direction: "prev" | "next") => {
+    setSelectedDate((prev) => (direction === "prev" ? subDays(prev, 1) : addDays(prev, 1)));
   };
 
   const handleToggleHabit = async (habitId: string) => {
@@ -229,7 +215,6 @@ export default function HabitsDetailPage() {
   const handleDatePickerConfirm = () => {
     const newDate = new Date(pickerYear, pickerMonth, pickerDay);
     setSelectedDate(newDate);
-    setCurrentMonth(newDate);
     setIsDatePickerOpen(false);
   };
 
@@ -241,8 +226,6 @@ export default function HabitsDetailPage() {
     { id: "diary", label: "Diary" },
     { id: "stats", label: "Stats" },
   ];
-
-  const dayNames = ["S", "M", "T", "W", "T", "F", "S"];
 
   return (
     <MobileLayout>
@@ -466,123 +449,45 @@ export default function HabitsDetailPage() {
               exit={{ opacity: 0, y: -10 }}
               transition={{ duration: 0.15 }}
             >
-              {/* Month Header */}
-              <div className="px-4 mb-3">
-                <div className="flex items-center justify-between">
-                  <motion.button
-                    whileTap={{ scale: 0.9 }}
-                    onClick={handlePrevMonth}
-                    className="p-2 rounded-full"
-                    style={{ background: COLORS.glass.surface }}
-                  >
-                    <ChevronLeft className="w-5 h-5" style={{ color: COLORS.text.primary }} />
-                  </motion.button>
-                  
-                  <motion.button
-                    whileTap={{ scale: 0.97 }}
-                    onClick={() => {
-                      setPickerMonth(currentMonth.getMonth());
-                      setPickerDay(selectedDate.getDate());
-                      setPickerYear(currentMonth.getFullYear());
-                      setIsDatePickerOpen(true);
-                    }}
-                    className="text-lg font-semibold"
-                    style={{ color: COLORS.text.primary }}
-                  >
-                    {format(currentMonth, "MMMM yyyy")}
-                  </motion.button>
-                  
-                  <motion.button
-                    whileTap={{ scale: 0.9 }}
-                    onClick={handleNextMonth}
-                    className="p-2 rounded-full"
-                    style={{ background: COLORS.glass.surface }}
-                  >
-                    <ChevronRight className="w-5 h-5" style={{ color: COLORS.text.primary }} />
-                  </motion.button>
-                </div>
-              </div>
-
-              {/* Day Names Row */}
-              <div className="px-4 mb-2">
-                <div className="grid grid-cols-7 gap-1">
-                  {dayNames.map((day, i) => (
-                    <div 
-                      key={i}
-                      className="text-center text-xs py-1"
-                      style={{ color: COLORS.text.muted }}
-                    >
-                      {day}
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Calendar Grid */}
+              {/* Date Navigator */}
               <div className="px-4 mb-4">
-                <div 
-                  ref={calendarRef}
-                  className="rounded-[22px] p-3"
+                <div
+                  className="flex items-center justify-center gap-4 py-2 rounded-full"
                   style={{
                     background: COLORS.glass.surface,
                     border: `1px solid ${COLORS.glass.border}`,
                   }}
                 >
-                  <div className="grid grid-cols-7 gap-1">
-                    {getCalendarDays().map((date, i) => {
-                      const isSelected = isSameDay(date, selectedDate);
-                      const isCurrentMonth = date.getMonth() === currentMonth.getMonth();
-                      const completionData = getDayCompletionData(date);
-                      const hasCompletion = completionData.completed > 0;
-                      const allCompleted = completionData.completed === completionData.total;
+                  <motion.button
+                    whileTap={{ scale: 0.9 }}
+                    onClick={() => navigateDate("prev")}
+                    className="p-2 rounded-full"
+                  >
+                    <ChevronLeft className="w-5 h-5" style={{ color: COLORS.text.secondary }} />
+                  </motion.button>
 
-                      return (
-                        <motion.button
-                          key={i}
-                          whileTap={{ scale: 0.95 }}
-                          onClick={() => setSelectedDate(date)}
-                          className="relative aspect-square flex flex-col items-center justify-center rounded-xl transition-all"
-                          style={{
-                            opacity: isCurrentMonth ? 1 : 0.3,
-                            background: isSelected ? `${COLORS.accent.cyan}15` : "transparent",
-                            border: isSelected ? `2px solid ${COLORS.accent.cyan}` : "2px solid transparent",
-                            boxShadow: isSelected ? `0 0 12px ${COLORS.accent.cyan}30` : "none",
-                          }}
-                        >
-                          {hasCompletion && isCurrentMonth ? (
-                            <Check 
-                              className="w-4 h-4" 
-                              style={{ 
-                                color: allCompleted ? COLORS.accent.success : COLORS.accent.cyan 
-                              }} 
-                            />
-                          ) : (
-                            <span 
-                              className="text-sm font-medium"
-                              style={{ 
-                                color: isToday(date) ? COLORS.accent.cyan : COLORS.text.primary 
-                              }}
-                            >
-                              {date.getDate()}
-                            </span>
-                          )}
-                          
-                          {/* Dot indicators */}
-                          {hasCompletion && !allCompleted && isCurrentMonth && (
-                            <div className="flex gap-0.5 mt-0.5">
-                              {Array.from({ length: Math.min(completionData.total - completionData.completed, 3) }).map((_, j) => (
-                                <div 
-                                  key={j}
-                                  className="w-1 h-1 rounded-full"
-                                  style={{ background: COLORS.text.muted }}
-                                />
-                              ))}
-                            </div>
-                          )}
-                        </motion.button>
-                      );
-                    })}
-                  </div>
+                  <motion.button
+                    whileTap={{ scale: 0.97 }}
+                    onClick={() => setIsDatePickerOpen(true)}
+                    className="flex items-center gap-1 px-3 py-1.5 rounded-full"
+                    style={{ background: `${COLORS.glass.elevated}` }}
+                  >
+                    <span className="text-sm font-medium" style={{ color: COLORS.text.primary }}>
+                      {formatDateLabel(selectedDate)}
+                    </span>
+                    <ChevronRight
+                      className="w-4 h-4 rotate-90"
+                      style={{ color: COLORS.text.muted }}
+                    />
+                  </motion.button>
+
+                  <motion.button
+                    whileTap={{ scale: 0.9 }}
+                    onClick={() => navigateDate("next")}
+                    className="p-2 rounded-full"
+                  >
+                    <ChevronRight className="w-5 h-5" style={{ color: COLORS.text.secondary }} />
+                  </motion.button>
                 </div>
               </div>
 
