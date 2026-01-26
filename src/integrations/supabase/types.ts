@@ -14,6 +14,39 @@ export type Database = {
   }
   public: {
     Tables: {
+      alcohol_logs: {
+        Row: {
+          consumed_at: string | null
+          created_at: string
+          drink_type: string
+          drinks: number
+          id: string
+          log_date: string
+          note: string | null
+          user_id: string
+        }
+        Insert: {
+          consumed_at?: string | null
+          created_at?: string
+          drink_type?: string
+          drinks?: number
+          id?: string
+          log_date?: string
+          note?: string | null
+          user_id: string
+        }
+        Update: {
+          consumed_at?: string | null
+          created_at?: string
+          drink_type?: string
+          drinks?: number
+          id?: string
+          log_date?: string
+          note?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       badges: {
         Row: {
           category: string | null
@@ -719,6 +752,75 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      user_settings: {
+        Row: {
+          alcohol_gender: string | null
+          apple_health_connected: boolean | null
+          created_at: string
+          custom_exercises: string[] | null
+          default_tab: string | null
+          haptics: boolean | null
+          health_integrations: boolean | null
+          high_contrast: boolean | null
+          id: string
+          language: string | null
+          notification_habits: boolean | null
+          notification_intensity: string | null
+          notification_reflections: boolean | null
+          notification_tips: boolean | null
+          notification_workouts: boolean | null
+          sounds: boolean | null
+          text_size: string | null
+          theme: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          alcohol_gender?: string | null
+          apple_health_connected?: boolean | null
+          created_at?: string
+          custom_exercises?: string[] | null
+          default_tab?: string | null
+          haptics?: boolean | null
+          health_integrations?: boolean | null
+          high_contrast?: boolean | null
+          id?: string
+          language?: string | null
+          notification_habits?: boolean | null
+          notification_intensity?: string | null
+          notification_reflections?: boolean | null
+          notification_tips?: boolean | null
+          notification_workouts?: boolean | null
+          sounds?: boolean | null
+          text_size?: string | null
+          theme?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          alcohol_gender?: string | null
+          apple_health_connected?: boolean | null
+          created_at?: string
+          custom_exercises?: string[] | null
+          default_tab?: string | null
+          haptics?: boolean | null
+          health_integrations?: boolean | null
+          high_contrast?: boolean | null
+          id?: string
+          language?: string | null
+          notification_habits?: boolean | null
+          notification_intensity?: string | null
+          notification_reflections?: boolean | null
+          notification_tips?: boolean | null
+          notification_workouts?: boolean | null
+          sounds?: boolean | null
+          text_size?: string | null
+          theme?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
       }
       virtual_pets: {
         Row: {

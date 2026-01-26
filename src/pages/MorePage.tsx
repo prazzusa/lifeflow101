@@ -51,8 +51,13 @@ export default function MorePage() {
   const [showSignOutDialog, setShowSignOutDialog] = useState(false);
 
   const handleSignOut = async () => {
+    // Clear all localStorage keys for this app
+    const keysToRemove = Object.keys(localStorage).filter(key => 
+      key.startsWith("goals360_")
+    );
+    keysToRemove.forEach(key => localStorage.removeItem(key));
+    
     await supabase.auth.signOut();
-    localStorage.removeItem("goals360_onboarded");
     navigate("/welcome");
   };
 
