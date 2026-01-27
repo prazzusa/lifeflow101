@@ -941,7 +941,51 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      user_subscription_status: {
+        Row: {
+          billing_interval: string | null
+          created_at: string | null
+          end_date: string | null
+          id: string | null
+          plan: string | null
+          price_annual: number | null
+          price_monthly: number | null
+          renewal_date: string | null
+          start_date: string | null
+          status: string | null
+          updated_at: string | null
+          user_id: string | null
+        }
+        Insert: {
+          billing_interval?: string | null
+          created_at?: string | null
+          end_date?: string | null
+          id?: string | null
+          plan?: string | null
+          price_annual?: number | null
+          price_monthly?: number | null
+          renewal_date?: string | null
+          start_date?: string | null
+          status?: string | null
+          updated_at?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          billing_interval?: string | null
+          created_at?: string | null
+          end_date?: string | null
+          id?: string | null
+          plan?: string | null
+          price_annual?: number | null
+          price_monthly?: number | null
+          renewal_date?: string | null
+          start_date?: string | null
+          status?: string | null
+          updated_at?: string | null
+          user_id?: string | null
+        }
+        Relationships: []
+      }
     }
     Functions: {
       [_ in never]: never
