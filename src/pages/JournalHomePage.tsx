@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { Target, BookOpen, Sparkles, ChevronRight, Calendar, BarChart3 } from "lucide-react";
+import { Target, BookOpen, Sparkles, ChevronRight, Calendar, BarChart3, Sunrise } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { MobileLayout, MobileContent } from "@/components/ui/mobile-layout";
 import { BottomNav } from "@/components/BottomNav";
@@ -38,6 +38,14 @@ const journalOptions = [
     description: "Capture progress & feelings",
     path: "/journal/reflect",
     gradient: "from-[#F97316] to-[#FBBF24]",
+  },
+  {
+    id: "morning",
+    icon: Sunrise,
+    title: "Morning Mindset",
+    description: "Start your day with intention",
+    path: "/journal/morning-mindset",
+    gradient: "from-[#F59E0B] to-[#FB923C]",
   },
   {
     id: "insights",
