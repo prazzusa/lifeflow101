@@ -1,11 +1,20 @@
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { BarChart3, Target, BookOpen, TrendingUp, Flame, ArrowLeft, Calendar } from "lucide-react";
+import { BarChart3, Target, TrendingUp, Flame, ArrowLeft, Calendar, Sunrise } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { MobileLayout, MobileContent } from "@/components/ui/mobile-layout";
 import { BottomNav } from "@/components/BottomNav";
 import { supabase } from "@/integrations/supabase/client";
-import { format, subDays, differenceInDays, parseISO, isAfter, startOfDay } from "date-fns";
+import { format, subDays, differenceInDays, parseISO, startOfDay } from "date-fns";
+
+interface MorningStats {
+  totalEntries: number;
+  currentStreak: number;
+  longestStreak: number;
+  moodDistribution: Record<string, number>;
+  weeklyCompletion: boolean[];
+  topCategories: { category: string; count: number }[];
+}
 
 interface InsightStats {
   totalGoals: number;
@@ -16,7 +25,8 @@ interface InsightStats {
   reflectionStreak: number;
   longestStreak: number;
   moodDistribution: Record<string, number>;
-  weeklyActivity: { date: string; goals: number; reflections: number }[];
+  weeklyActivity: { date: string; goals: number; reflections: number; morning: number }[];
+  morningStats: MorningStats;
 }
 
 const moodEmojis: Record<string, string> = {
@@ -25,6 +35,11 @@ const moodEmojis: Record<string, string> = {
   "Okay": "😐",
   "Low": "😔",
   "Tough": "😢",
+  "Energized": "😊",
+  "Calm": "😌",
+  "Reflective": "🤔",
+  "Tired": "😴",
+  "Motivated": "💪",
 };
 
 const moodColors: Record<string, string> = {
@@ -33,6 +48,11 @@ const moodColors: Record<string, string> = {
   "Okay": "#FBBF24",
   "Low": "#F97316",
   "Tough": "#EF4444",
+  "Energized": "#10B981",
+  "Calm": "#60A5FA",
+  "Reflective": "#A78BFA",
+  "Tired": "#94A3B8",
+  "Motivated": "#F59E0B",
 };
 
 export default function JournalInsightsPage() {
@@ -47,6 +67,14 @@ export default function JournalInsightsPage() {
     longestStreak: 0,
     moodDistribution: {},
     weeklyActivity: [],
+    morningStats: {
+      totalEntries: 0,
+      currentStreak: 0,
+      longestStreak: 0,
+      moodDistribution: {},
+      weeklyCompletion: [],
+      topCategories: [],
+    },
   });
   const [isLoading, setIsLoading] = useState(true);
 
@@ -68,7 +96,7 @@ export default function JournalInsightsPage() {
         .eq("user_id", user.id),
       supabase
         .from("reflections")
-        .select("id, mood, reflection_date, created_at, period")
+        .select("id, mood, reflection_date, created_at, period, tags")
         .eq("user_id", user.id)
         .order("reflection_date", { ascending: false }),
     ]);
@@ -76,17 +104,21 @@ export default function JournalInsightsPage() {
     const goals = goalsResult.data || [];
     const reflections = reflectionsResult.data || [];
 
+    // Separate morning reflections
+    const morningReflections = reflections.filter(r => r.period === "morning");
+    const otherReflections = reflections.filter(r => r.period !== "morning");
+
     // Calculate goal stats
     const totalGoals = goals.length;
     const completedGoals = goals.filter(g => g.status === "completed").length;
     const activeGoals = goals.filter(g => g.status === "active").length;
     const goalCompletionRate = totalGoals > 0 ? Math.round((completedGoals / totalGoals) * 100) : 0;
 
-    // Calculate reflection stats
-    const totalReflections = reflections.length;
+    // Calculate reflection stats (excluding morning)
+    const totalReflections = otherReflections.length;
     
     // Calculate reflection streak (consecutive days with daily reflections)
-    const dailyReflections = reflections
+    const dailyReflections = otherReflections
       .filter(r => r.period === "daily")
       .map(r => r.reflection_date)
       .sort((a, b) => new Date(b).getTime() - new Date(a).getTime());
@@ -99,7 +131,6 @@ export default function JournalInsightsPage() {
     if (dailyReflections.length > 0) {
       const uniqueDates = [...new Set(dailyReflections)];
       
-      // Check if there's a reflection for today or yesterday to start the streak
       const mostRecent = parseISO(uniqueDates[0]);
       const daysDiff = differenceInDays(today, startOfDay(mostRecent));
       
@@ -135,13 +166,87 @@ export default function JournalInsightsPage() {
       longestStreak = currentStreak;
     }
 
-    // Calculate mood distribution
+    // Calculate mood distribution (all reflections including morning)
     const moodDistribution: Record<string, number> = {};
     reflections.forEach(r => {
       if (r.mood) {
         moodDistribution[r.mood] = (moodDistribution[r.mood] || 0) + 1;
       }
     });
+
+    // Calculate morning mindset stats
+    const morningMoodDist: Record<string, number> = {};
+    const categoryCount: Record<string, number> = {};
+    
+    morningReflections.forEach(r => {
+      if (r.mood) {
+        morningMoodDist[r.mood] = (morningMoodDist[r.mood] || 0) + 1;
+      }
+      if (r.tags && Array.isArray(r.tags)) {
+        r.tags.forEach((tag: string) => {
+          categoryCount[tag] = (categoryCount[tag] || 0) + 1;
+        });
+      }
+    });
+
+    // Calculate morning streak
+    const morningDates = morningReflections
+      .map(r => r.reflection_date)
+      .sort((a, b) => new Date(b).getTime() - new Date(a).getTime());
+    
+    let morningCurrentStreak = 0;
+    let morningLongestStreak = 0;
+    let morningTempStreak = 0;
+    
+    if (morningDates.length > 0) {
+      const uniqueMorningDates = [...new Set(morningDates)];
+      const mostRecentMorning = parseISO(uniqueMorningDates[0]);
+      const morningDaysDiff = differenceInDays(today, startOfDay(mostRecentMorning));
+      
+      if (morningDaysDiff <= 1) {
+        morningCurrentStreak = 1;
+        morningTempStreak = 1;
+        
+        for (let i = 1; i < uniqueMorningDates.length; i++) {
+          const prevDate = parseISO(uniqueMorningDates[i - 1]);
+          const currDate = parseISO(uniqueMorningDates[i]);
+          const diff = differenceInDays(startOfDay(prevDate), startOfDay(currDate));
+          
+          if (diff === 1) {
+            morningTempStreak++;
+            morningCurrentStreak = morningTempStreak;
+          } else {
+            if (morningTempStreak > morningLongestStreak) {
+              morningLongestStreak = morningTempStreak;
+            }
+            morningTempStreak = 1;
+          }
+        }
+        
+        if (morningTempStreak > morningLongestStreak) {
+          morningLongestStreak = morningTempStreak;
+        }
+      }
+    }
+    
+    if (morningCurrentStreak > morningLongestStreak) {
+      morningLongestStreak = morningCurrentStreak;
+    }
+
+    // Weekly morning completion
+    const weeklyMorningCompletion: boolean[] = [];
+    for (let i = 6; i >= 0; i--) {
+      const date = subDays(new Date(), i);
+      const dateStr = format(date, "yyyy-MM-dd");
+      const hasMorning = morningReflections.some(r => r.reflection_date === dateStr);
+      weeklyMorningCompletion.push(hasMorning);
+    }
+
+    // Top categories
+    const topCategories = Object.entries(categoryCount)
+      .map(([category, count]) => ({ category, count }))
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 5);
 
     // Calculate weekly activity (last 7 days)
     const weeklyActivity = [];
@@ -151,12 +256,14 @@ export default function JournalInsightsPage() {
       const dayGoals = goals.filter(g => 
         g.completed_at && format(parseISO(g.completed_at), "yyyy-MM-dd") === dateStr
       ).length;
-      const dayReflections = reflections.filter(r => r.reflection_date === dateStr).length;
+      const dayReflections = otherReflections.filter(r => r.reflection_date === dateStr).length;
+      const dayMorning = morningReflections.filter(r => r.reflection_date === dateStr).length;
       
       weeklyActivity.push({
         date: format(date, "EEE"),
         goals: dayGoals,
         reflections: dayReflections,
+        morning: dayMorning,
       });
     }
 
@@ -170,6 +277,14 @@ export default function JournalInsightsPage() {
       longestStreak,
       moodDistribution,
       weeklyActivity,
+      morningStats: {
+        totalEntries: morningReflections.length,
+        currentStreak: morningCurrentStreak,
+        longestStreak: morningLongestStreak,
+        moodDistribution: morningMoodDist,
+        weeklyCompletion: weeklyMorningCompletion,
+        topCategories,
+      },
     });
     setIsLoading(false);
   };
@@ -273,6 +388,117 @@ export default function JournalInsightsPage() {
               <p className="text-xs text-muted-foreground">Total</p>
             </div>
           </div>
+        </motion.div>
+
+        {/* Morning Mindset Stats */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.25 }}
+          className="bg-[rgba(255,255,255,0.06)] rounded-2xl p-4 border border-[rgba(255,255,255,0.08)]"
+        >
+          <div className="flex items-center gap-2 mb-4">
+            <Sunrise className="w-4 h-4 text-amber-500" />
+            <h2 className="font-semibold text-foreground">Morning Mindset</h2>
+          </div>
+          
+          {stats.morningStats.totalEntries > 0 ? (
+            <>
+              {/* Weekly Morning Completion */}
+              <div className="mb-4">
+                <p className="text-xs text-muted-foreground mb-2">This Week</p>
+                <div className="flex justify-between gap-1">
+                  {["S", "M", "T", "W", "T", "F", "S"].map((day, index) => {
+                    // Calculate which day of the week each slot represents
+                    const today = new Date();
+                    const dayIndex = (today.getDay() - 6 + index + 7) % 7;
+                    const isCompleted = stats.morningStats.weeklyCompletion[index];
+                    
+                    return (
+                      <div key={index} className="flex flex-col items-center gap-1 flex-1">
+                        <div
+                          className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-medium ${
+                            isCompleted
+                              ? "bg-gradient-to-br from-amber-500 to-orange-500 text-white"
+                              : "bg-[rgba(255,255,255,0.1)] text-muted-foreground"
+                          }`}
+                        >
+                          {isCompleted ? "✓" : day}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Morning Stats Grid */}
+              <div className="grid grid-cols-3 gap-3 mb-4">
+                <div className="text-center bg-[rgba(255,255,255,0.04)] rounded-xl py-3">
+                  <p className="text-xl font-bold text-amber-500">{stats.morningStats.totalEntries}</p>
+                  <p className="text-xs text-muted-foreground">Total</p>
+                </div>
+                <div className="text-center bg-[rgba(255,255,255,0.04)] rounded-xl py-3">
+                  <p className="text-xl font-bold text-amber-500">{stats.morningStats.currentStreak}</p>
+                  <p className="text-xs text-muted-foreground">Streak</p>
+                </div>
+                <div className="text-center bg-[rgba(255,255,255,0.04)] rounded-xl py-3">
+                  <p className="text-xl font-bold text-foreground">{stats.morningStats.longestStreak}</p>
+                  <p className="text-xs text-muted-foreground">Best</p>
+                </div>
+              </div>
+
+              {/* Morning Mood Distribution */}
+              {Object.keys(stats.morningStats.moodDistribution).length > 0 && (
+                <div className="mb-4">
+                  <p className="text-xs text-muted-foreground mb-2">Morning Moods</p>
+                  <div className="flex flex-wrap gap-2">
+                    {Object.entries(stats.morningStats.moodDistribution)
+                      .sort((a, b) => b[1] - a[1])
+                      .slice(0, 4)
+                      .map(([mood, count]) => (
+                        <div
+                          key={mood}
+                          className="flex items-center gap-1 bg-[rgba(255,255,255,0.08)] rounded-full px-3 py-1"
+                        >
+                          <span>{moodEmojis[mood] || "😐"}</span>
+                          <span className="text-xs text-foreground">{mood}</span>
+                          <span className="text-xs text-muted-foreground">({count})</span>
+                        </div>
+                      ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Top Categories */}
+              {stats.morningStats.topCategories.length > 0 && (
+                <div>
+                  <p className="text-xs text-muted-foreground mb-2">Focus Areas</p>
+                  <div className="flex flex-wrap gap-2">
+                    {stats.morningStats.topCategories.map(({ category, count }) => (
+                      <div
+                        key={category}
+                        className="flex items-center gap-1 bg-amber-500/10 border border-amber-500/20 rounded-full px-3 py-1"
+                      >
+                        <span className="text-xs text-amber-400 capitalize">{category}</span>
+                        <span className="text-xs text-amber-500/60">×{count}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </>
+          ) : (
+            <div className="text-center py-4">
+              <Sunrise className="w-8 h-8 text-muted-foreground mx-auto mb-2" />
+              <p className="text-sm text-muted-foreground">No morning entries yet</p>
+              <button
+                onClick={() => navigate("/journal/morning-mindset")}
+                className="mt-2 text-xs text-amber-500 hover:underline"
+              >
+                Start your morning ritual →
+              </button>
+            </div>
+          )}
         </motion.div>
 
         {/* Mood Trends */}
