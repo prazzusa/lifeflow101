@@ -89,8 +89,7 @@ export default function MorningMindsetPage() {
 
     if (data) {
       setTodayEntry(data);
-      setContent(data.content || "");
-      setSelectedMood(data.mood);
+      // Don't pre-fill form - user wants fresh entry each time
     }
     setIsLoading(false);
   };
