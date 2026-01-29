@@ -140,7 +140,7 @@ export default function MorningMindsetPage() {
         toast.success("Morning mindset saved!");
       }
 
-      await fetchTodayEntry();
+      navigate("/journal");
     } catch (error: any) {
       console.error("Error saving morning mindset:", error);
       toast.error("Failed to save. Please try again.");
