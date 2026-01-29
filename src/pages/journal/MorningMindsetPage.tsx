@@ -72,8 +72,8 @@ export default function MorningMindsetPage() {
   }, []);
 
   const fetchTodayEntry = async () => {
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session?.user) {
       setIsLoading(false);
       return;
     }
@@ -82,7 +82,7 @@ export default function MorningMindsetPage() {
     const { data } = await supabase
       .from("reflections")
       .select("*")
-      .eq("user_id", user.id)
+      .eq("user_id", session.user.id)
       .eq("period", "morning")
       .eq("reflection_date", today)
       .maybeSingle();
@@ -102,9 +102,9 @@ export default function MorningMindsetPage() {
     }
 
     setIsSaving(true);
-    const { data: { user } } = await supabase.auth.getUser();
+    const { data: { session } } = await supabase.auth.getSession();
     
-    if (!user) {
+    if (!session?.user) {
       toast.error("Please sign in to save your mindset entry");
       setIsSaving(false);
       return;
@@ -112,7 +112,7 @@ export default function MorningMindsetPage() {
 
     const today = format(new Date(), "yyyy-MM-dd");
     const entryData = {
-      user_id: user.id,
+      user_id: session.user.id,
       content: content.trim(),
       mood: selectedMood,
       period: "morning",
