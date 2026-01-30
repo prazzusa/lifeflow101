@@ -8,6 +8,21 @@ const corsHeaders = {
     "authorization, x-client-info, apikey, content-type",
 };
 
+// Input validation
+const isValidUUID = (str: unknown): boolean => {
+  if (typeof str !== 'string') return false;
+  const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  return uuidRegex.test(str);
+};
+
+const isValidDate = (str: unknown): boolean => {
+  if (typeof str !== 'string') return false;
+  const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
+  if (!dateRegex.test(str)) return false;
+  const date = new Date(str);
+  return !isNaN(date.getTime());
+};
+
 const challenges = [
   { title: "2-min breathing", body: "Take 10 deep breaths to reset your focus." },
   { title: "Hydration boost", body: "Drink a glass of water right now." },
@@ -21,30 +36,56 @@ serve(async (req) => {
   }
 
   try {
-    const body = await req.json();
+    // Validate authorization header
+    const authHeader = req.headers.get("Authorization");
+    if (!authHeader?.startsWith("Bearer ")) {
+      return new Response(
+        JSON.stringify({ error: "Unauthorized" }),
+        { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
     const supabaseAnon = Deno.env.get("SUPABASE_ANON_KEY");
     if (!supabaseUrl || !supabaseAnon) {
-      throw new Error("Supabase env not configured.");
+      throw new Error("Server configuration error");
     }
 
     const supabase = createClient(supabaseUrl, supabaseAnon, {
-      global: { headers: { Authorization: req.headers.get("Authorization") || "" } },
+      global: { headers: { Authorization: authHeader } },
     });
 
-    const { data: authData } = await supabase.auth.getUser();
-    const userId = body.user_id || authData?.user?.id;
-    if (!userId) throw new Error("user_id is required.");
+    // Validate user token
+    const token = authHeader.replace("Bearer ", "");
+    const { data: claimsData, error: claimsError } = await supabase.auth.getClaims(token);
+    
+    if (claimsError || !claimsData?.claims) {
+      return new Response(
+        JSON.stringify({ error: "Unauthorized" }),
+        { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    const userId = claimsData.claims.sub;
+    if (!userId) {
+      return new Response(
+        JSON.stringify({ error: "Invalid user session" }),
+        { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    const body = await req.json();
+    const insertNotification = body.insert_notification !== false;
 
     const challenge = challenges[Math.floor(Math.random() * challenges.length)];
 
-    if (body.insert_notification !== false) {
+    if (insertNotification) {
       await supabase.from("notifications").insert({
         user_id: userId,
         type: "micro_challenge",
         title: challenge.title,
-        body: challenge.body,
-        data: { source: "daily-challenge" },
+        message: challenge.body,
+        metadata: { source: "daily-challenge" },
       });
     }
 
@@ -52,8 +93,9 @@ serve(async (req) => {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (error: any) {
+    console.error("Error in generate-micro-challenge:", error);
     return new Response(
-      JSON.stringify({ error: error.message || "Unknown error" }),
+      JSON.stringify({ error: "An error occurred" }),
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   }

@@ -13,30 +13,58 @@ serve(async (req) => {
   }
 
   try {
-    const body = await req.json();
+    // Validate authorization header
+    const authHeader = req.headers.get("Authorization");
+    if (!authHeader?.startsWith("Bearer ")) {
+      return new Response(
+        JSON.stringify({ error: "Unauthorized" }),
+        { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
     const supabaseAnon = Deno.env.get("SUPABASE_ANON_KEY");
     if (!supabaseUrl || !supabaseAnon) {
-      throw new Error("Supabase env not configured.");
+      throw new Error("Server configuration error");
     }
 
     const supabase = createClient(supabaseUrl, supabaseAnon, {
-      global: { headers: { Authorization: req.headers.get("Authorization") || "" } },
+      global: { headers: { Authorization: authHeader } },
     });
 
-    const { data: authData } = await supabase.auth.getUser();
-    const userId = body.user_id || authData?.user?.id;
-    if (!userId) throw new Error("user_id is required.");
+    // Validate user token
+    const token = authHeader.replace("Bearer ", "");
+    const { data: claimsData, error: claimsError } = await supabase.auth.getClaims(token);
+    
+    if (claimsError || !claimsData?.claims) {
+      return new Response(
+        JSON.stringify({ error: "Unauthorized" }),
+        { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    const userId = claimsData.claims.sub;
+    if (!userId) {
+      return new Response(
+        JSON.stringify({ error: "Invalid user session" }),
+        { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    const body = await req.json();
+    const notify = body.notify === true;
 
     const { data: habitEvents } = await supabase
       .from("habit_events")
       .select("habit_id, habit_title, event_type, weekday, time_of_day")
-      .eq("user_id", userId);
+      .eq("user_id", userId)
+      .limit(500);
 
     const { data: habits } = await supabase
       .from("habits")
       .select("id, title")
-      .eq("user_id", userId);
+      .eq("user_id", userId)
+      .limit(100);
 
     const insights: { habit: string; insight: string }[] = [];
 
@@ -58,15 +86,21 @@ serve(async (req) => {
         events
           .filter((e) => e.event_type === "missed")
           .forEach((e) => {
-            byWeekday[e.weekday] = (byWeekday[e.weekday] || 0) + 1;
+            if (typeof e.weekday === 'string' && e.weekday.length < 20) {
+              byWeekday[e.weekday] = (byWeekday[e.weekday] || 0) + 1;
+            }
           });
         const topWeekday = Object.entries(byWeekday).sort((a, b) => b[1] - a[1])[0]?.[0];
         const habitTitle =
           habits.find((h) => h.id === habitId)?.title ||
           events[0]?.habit_title ||
           "Habit";
+        
+        // Sanitize output
+        const sanitizedTitle = typeof habitTitle === 'string' ? habitTitle.slice(0, 100) : "Habit";
+        
         insights.push({
-          habit: habitTitle,
+          habit: sanitizedTitle,
           insight: topWeekday
             ? `Misses happen most often on ${topWeekday}. Try shifting the habit time.`
             : "Misses are frequent. Consider lowering the daily target.",
@@ -81,22 +115,23 @@ serve(async (req) => {
       });
     }
 
-    if (body.notify && insights.length > 0) {
+    if (notify && insights.length > 0) {
       await supabase.from("notifications").insert({
         user_id: userId,
         type: "insight",
         title: "Behavioural insight",
-        body: insights[0].insight,
-        data: { habit: insights[0].habit },
+        message: insights[0].insight.slice(0, 500),
+        metadata: { habit: insights[0].habit },
       });
     }
 
-    return new Response(JSON.stringify({ insights }), {
+    return new Response(JSON.stringify({ insights: insights.slice(0, 10) }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (error: any) {
+    console.error("Error in analyze-failure-patterns:", error);
     return new Response(
-      JSON.stringify({ error: error.message || "Unknown error" }),
+      JSON.stringify({ error: "An error occurred" }),
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   }

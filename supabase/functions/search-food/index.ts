@@ -26,6 +26,22 @@ interface FoodSearchResult {
   servingSizeUnit?: string;
 }
 
+// Input validation
+const sanitizeQuery = (query: unknown): string | null => {
+  if (typeof query !== 'string') return null;
+  // Only allow alphanumeric, spaces, and common food characters
+  const sanitized = query
+    .replace(/[^a-zA-Z0-9\s\-',]/g, '')
+    .trim()
+    .slice(0, 100);
+  return sanitized.length >= 2 ? sanitized : null;
+};
+
+const validatePageSize = (pageSize: unknown): number => {
+  if (typeof pageSize !== 'number') return 10;
+  return Math.min(Math.max(1, Math.floor(pageSize)), 25);
+};
+
 serve(async (req) => {
   // Handle CORS preflight
   if (req.method === 'OPTIONS') {
@@ -33,11 +49,13 @@ serve(async (req) => {
   }
 
   try {
-    const { query, pageSize = 10 } = await req.json();
+    const body = await req.json();
+    const query = sanitizeQuery(body.query);
+    const pageSize = validatePageSize(body.pageSize);
 
-    if (!query || query.trim().length < 2) {
+    if (!query) {
       return new Response(
-        JSON.stringify({ foods: [], error: 'Query must be at least 2 characters' }),
+        JSON.stringify({ foods: [], error: 'Query must be 2-100 alphanumeric characters' }),
         { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
@@ -55,7 +73,7 @@ serve(async (req) => {
         foods = (edamamData.hints || []).slice(0, pageSize).map((hint: any) => {
           const nutrients = hint.food?.nutrients || {};
           return {
-            name: hint.food?.label,
+            name: sanitizeOutput(hint.food?.label || "Unknown"),
             emoji: getFoodEmoji(hint.food?.label || ""),
             baseCalories: Math.round(nutrients.ENERC_KCAL || 0),
             baseServing: 100,
@@ -77,7 +95,7 @@ serve(async (req) => {
       const response = await fetch(searchUrl);
       
       if (!response.ok) {
-        throw new Error(`USDA API error: ${response.status}`);
+        throw new Error(`Food API error: ${response.status}`);
       }
 
       const data = await response.json();
@@ -99,16 +117,16 @@ serve(async (req) => {
 
         // Determine serving unit based on food type
         let servingUnit: 'g' | 'ml' | 'piece' = 'g';
-        const description = food.description.toLowerCase();
+        const description = (food.description || '').toLowerCase();
         if (description.includes('juice') || description.includes('milk') || description.includes('beverage') || description.includes('drink')) {
           servingUnit = 'ml';
         }
 
         return {
           fdcId: food.fdcId,
-          name: food.description,
-          brandOwner: food.brandOwner,
-          emoji: getFoodEmoji(food.description),
+          name: sanitizeOutput(food.description || "Unknown"),
+          brandOwner: sanitizeOutput(food.brandOwner || ""),
+          emoji: getFoodEmoji(food.description || ""),
           baseCalories: Math.round(calories),
           baseServing: food.servingSize || 100,
           servingUnit,
@@ -127,15 +145,24 @@ serve(async (req) => {
     );
   } catch (error) {
     console.error('Food search error:', error);
-    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
     return new Response(
-      JSON.stringify({ foods: [], error: errorMessage }),
+      JSON.stringify({ foods: [], error: 'An error occurred searching for foods' }),
       { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );
   }
 });
 
+// Sanitize output to prevent XSS
+function sanitizeOutput(str: string): string {
+  if (typeof str !== 'string') return '';
+  return str
+    .replace(/[<>]/g, '')
+    .slice(0, 200)
+    .trim();
+}
+
 function getFoodEmoji(name: string): string {
+  if (typeof name !== 'string') return '🍽️';
   const lower = name.toLowerCase();
   
   // Fruits

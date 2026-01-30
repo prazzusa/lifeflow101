@@ -32,22 +32,45 @@ serve(async (req) => {
   }
 
   try {
-    const body = await req.json();
+    // Validate authorization header
+    const authHeader = req.headers.get("Authorization");
+    if (!authHeader?.startsWith("Bearer ")) {
+      return new Response(
+        JSON.stringify({ error: "Unauthorized" }),
+        { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
     const supabaseAnon = Deno.env.get("SUPABASE_ANON_KEY");
     if (!supabaseUrl || !supabaseAnon) {
-      throw new Error("Supabase env not configured.");
+      throw new Error("Server configuration error");
     }
 
     const supabase = createClient(supabaseUrl, supabaseAnon, {
-      global: { headers: { Authorization: req.headers.get("Authorization") || "" } },
+      global: { headers: { Authorization: authHeader } },
     });
 
-    const { data: authData } = await supabase.auth.getUser();
-    const userId = body.user_id || authData?.user?.id;
-    if (!userId) throw new Error("user_id is required.");
+    // Validate user token
+    const token = authHeader.replace("Bearer ", "");
+    const { data: claimsData, error: claimsError } = await supabase.auth.getClaims(token);
+    
+    if (claimsError || !claimsData?.claims) {
+      return new Response(
+        JSON.stringify({ error: "Unauthorized" }),
+        { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
 
-    const { data: badges } = await supabase.from("badges").select("*");
+    const userId = claimsData.claims.sub;
+    if (!userId) {
+      return new Response(
+        JSON.stringify({ error: "Invalid user session" }),
+        { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    const { data: badges } = await supabase.from("badges").select("*").limit(50);
     if (!badges || badges.length === 0) {
       return new Response(JSON.stringify({ awarded: [] }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -57,19 +80,22 @@ serve(async (req) => {
     const { data: existing } = await supabase
       .from("user_badges")
       .select("badge_id")
-      .eq("user_id", userId);
+      .eq("user_id", userId)
+      .limit(100);
 
     const earnedIds = new Set((existing || []).map((b) => b.badge_id));
 
     const { data: workouts } = await supabase
       .from("workouts")
       .select("workout_date")
-      .eq("user_id", userId);
+      .eq("user_id", userId)
+      .limit(500);
 
     const { data: habits } = await supabase
       .from("habits")
       .select("completed_at, completed")
-      .eq("user_id", userId);
+      .eq("user_id", userId)
+      .limit(500);
 
     const completedDates = (habits || [])
       .filter((h) => h.completed && h.completed_at)
@@ -87,7 +113,7 @@ serve(async (req) => {
 
     const toAward = badges.filter((badge) => {
       if (earnedIds.has(badge.id)) return false;
-      const criteria = badge.criteria || {};
+      const criteria = (badge as any).criteria || {};
       if (criteria.type === "streak") {
         return streakDays >= (criteria.days || 0);
       }
@@ -102,20 +128,20 @@ serve(async (req) => {
 
     if (toAward.length > 0) {
       await supabase.from("user_badges").insert(
-        toAward.map((badge) => ({
+        toAward.slice(0, 10).map((badge) => ({
           user_id: userId,
           badge_id: badge.id,
-          metadata: { criteria: badge.criteria },
         }))
       );
     }
 
-    return new Response(JSON.stringify({ awarded: toAward.map((b) => b.slug) }), {
+    return new Response(JSON.stringify({ awarded: toAward.map((b) => (b as any).slug || b.name) }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (error: any) {
+    console.error("Error in award-badges:", error);
     return new Response(
-      JSON.stringify({ error: error.message || "Unknown error" }),
+      JSON.stringify({ error: "An error occurred" }),
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   }
