@@ -13,26 +13,50 @@ serve(async (req) => {
   }
 
   try {
-    const body = await req.json();
+    // Validate authorization header
+    const authHeader = req.headers.get("Authorization");
+    if (!authHeader?.startsWith("Bearer ")) {
+      return new Response(
+        JSON.stringify({ error: "Unauthorized" }),
+        { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
     const supabaseAnon = Deno.env.get("SUPABASE_ANON_KEY");
     if (!supabaseUrl || !supabaseAnon) {
-      throw new Error("Supabase env not configured.");
+      throw new Error("Server configuration error");
     }
 
     const supabase = createClient(supabaseUrl, supabaseAnon, {
-      global: { headers: { Authorization: req.headers.get("Authorization") || "" } },
+      global: { headers: { Authorization: authHeader } },
     });
 
-    const { data: authData } = await supabase.auth.getUser();
-    const userId = body.user_id || authData?.user?.id;
-    if (!userId) throw new Error("user_id is required.");
+    // Validate user token
+    const token = authHeader.replace("Bearer ", "");
+    const { data: claimsData, error: claimsError } = await supabase.auth.getClaims(token);
+    
+    if (claimsError || !claimsData?.claims) {
+      return new Response(
+        JSON.stringify({ error: "Unauthorized" }),
+        { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    const userId = claimsData.claims.sub;
+    if (!userId) {
+      return new Response(
+        JSON.stringify({ error: "Invalid user session" }),
+        { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
 
     const today = new Date().toISOString().split("T")[0];
     const { data: habits } = await supabase
       .from("habits")
       .select("completed, completed_at")
-      .eq("user_id", userId);
+      .eq("user_id", userId)
+      .limit(100);
 
     const completedToday = (habits || []).some(
       (habit) => habit.completed && habit.completed_at?.startsWith(today)
@@ -62,8 +86,9 @@ serve(async (req) => {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (error: any) {
+    console.error("Error in pet-update:", error);
     return new Response(
-      JSON.stringify({ error: error.message || "Unknown error" }),
+      JSON.stringify({ error: "An error occurred" }),
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   }

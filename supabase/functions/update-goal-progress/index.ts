@@ -13,26 +13,50 @@ serve(async (req) => {
   }
 
   try {
-    const body = await req.json();
+    // Validate authorization header
+    const authHeader = req.headers.get("Authorization");
+    if (!authHeader?.startsWith("Bearer ")) {
+      return new Response(
+        JSON.stringify({ error: "Unauthorized" }),
+        { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
     const supabaseAnon = Deno.env.get("SUPABASE_ANON_KEY");
     if (!supabaseUrl || !supabaseAnon) {
-      throw new Error("Supabase env not configured.");
+      throw new Error("Server configuration error");
     }
 
     const supabase = createClient(supabaseUrl, supabaseAnon, {
-      global: { headers: { Authorization: req.headers.get("Authorization") || "" } },
+      global: { headers: { Authorization: authHeader } },
     });
 
-    const { data: authData } = await supabase.auth.getUser();
-    const userId = body.user_id || authData?.user?.id;
-    if (!userId) throw new Error("user_id is required.");
+    // Validate user token
+    const token = authHeader.replace("Bearer ", "");
+    const { data: claimsData, error: claimsError } = await supabase.auth.getClaims(token);
+    
+    if (claimsError || !claimsData?.claims) {
+      return new Response(
+        JSON.stringify({ error: "Unauthorized" }),
+        { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    const userId = claimsData.claims.sub;
+    if (!userId) {
+      return new Response(
+        JSON.stringify({ error: "Invalid user session" }),
+        { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
 
     const { data: goals } = await supabase
       .from("goals")
       .select("*")
       .eq("user_id", userId)
-      .neq("status", "completed");
+      .neq("status", "completed")
+      .limit(50);
 
     if (!goals || goals.length === 0) {
       return new Response(JSON.stringify({ updated: 0 }), {
@@ -43,12 +67,14 @@ serve(async (req) => {
     const { data: workouts } = await supabase
       .from("workouts")
       .select("workout_date, duration_minutes, calories")
-      .eq("user_id", userId);
+      .eq("user_id", userId)
+      .limit(500);
 
     const { data: habits } = await supabase
       .from("habits")
       .select("completed_at, completed")
-      .eq("user_id", userId);
+      .eq("user_id", userId)
+      .limit(500);
 
     const updates = goals.map((goal) => {
       let currentValue = goal.current_value || 0;
@@ -84,14 +110,14 @@ serve(async (req) => {
     if (error) throw error;
 
     const atRiskGoals = updates.filter((u) => u.status === "at_risk");
-    if (atRiskGoals.length > 0) {
+    if (atRiskGoals.length > 0 && atRiskGoals.length <= 5) {
       await supabase.from("notifications").insert(
         atRiskGoals.map((goal) => ({
           user_id: userId,
           type: "insight",
           title: "Goal at risk",
-          body: "You're behind pace. Consider adjusting your plan.",
-          data: { goal_id: goal.id },
+          message: "You're behind pace. Consider adjusting your plan.",
+          metadata: { goal_id: goal.id },
         }))
       );
     }
@@ -100,8 +126,9 @@ serve(async (req) => {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (error: any) {
+    console.error("Error in update-goal-progress:", error);
     return new Response(
-      JSON.stringify({ error: error.message || "Unknown error" }),
+      JSON.stringify({ error: "An error occurred" }),
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   }

@@ -6,17 +6,33 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
 
+// Validate content type
+const validateType = (type: unknown): string | null => {
+  if (typeof type !== 'string') return null;
+  const validTypes = ['recipe', 'tip', 'motivation'];
+  return validTypes.includes(type) ? type : null;
+};
+
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response(null, { headers: corsHeaders });
   }
 
   try {
-    const { type } = await req.json();
+    const body = await req.json();
+    const type = validateType(body.type);
+    
+    if (!type) {
+      return new Response(
+        JSON.stringify({ success: false, error: 'Invalid content type. Must be: recipe, tip, or motivation' }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
     const apiKey = Deno.env.get('LOVABLE_API_KEY');
 
     if (!apiKey) {
-      throw new Error('LOVABLE_API_KEY not configured');
+      throw new Error('Server configuration error');
     }
 
     const currentHour = new Date().getHours();
@@ -74,9 +90,8 @@ Only return valid JSON, no markdown or extra text.`;
     });
 
     if (!response.ok) {
-      const errorText = await response.text();
-      console.error('AI Gateway error:', errorText);
-      throw new Error(`AI Gateway error: ${response.status}`);
+      console.error('AI Gateway error:', response.status);
+      throw new Error('Content generation temporarily unavailable');
     }
 
     const data = await response.json();
@@ -95,7 +110,7 @@ Only return valid JSON, no markdown or extra text.`;
     console.error('Error in generate-discover-content:', errorMessage);
     return new Response(JSON.stringify({ 
       success: false, 
-      error: errorMessage 
+      error: 'An error occurred generating content'
     }), {
       status: 500,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
