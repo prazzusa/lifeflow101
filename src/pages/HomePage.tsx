@@ -538,74 +538,44 @@ export default function HomePage() {
     <MobileLayout className="cosmic-bg">
       {/* Header / Hero */}
       <motion.header
-        initial={{ opacity: 0, y: -20 }}
+        initial={{ opacity: 0, y: -10 }}
         animate={{ opacity: 1, y: 0 }}
-        className="px-4 pt-safe-top pb-4 flex items-start justify-between relative z-10 rounded-b-3xl"
+        className="px-4 pt-safe-top pb-2 flex items-center justify-between relative z-10"
         style={{ background: "linear-gradient(180deg, #2A123D, #0B0F1A)" }}
       >
-        <div className="max-w-[75%]">
-          <motion.div
-            className="flex items-center gap-2 mb-1"
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.18 }}
-          >
-            <p className="text-[24px] font-semibold text-white tracking-[-0.03em]">
+        <div className="flex items-center gap-2 flex-1 min-w-0">
+          <div className="flex items-center gap-1.5">
+            <p className="text-lg font-semibold text-white tracking-tight">
               {getGreeting()} ✨
             </p>
             {todayMood && (
               <motion.div
-                initial={{ scale: 0, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-                transition={{ duration: 0.16 }}
-                className="w-3 h-3 rounded-full"
+                initial={{ scale: 0 }}
+                animate={{ scale: 1 }}
+                className="w-2.5 h-2.5 rounded-full flex-shrink-0"
                 style={{
                   backgroundColor: moodColors[todayMood] || "#4CAF8C",
-                  boxShadow: `0 0 8px ${moodColors[todayMood] || "#4CAF8C"}66`,
+                  boxShadow: `0 0 6px ${moodColors[todayMood] || "#4CAF8C"}66`,
                 }}
                 title={`Today's mood: ${todayMood}`}
               />
             )}
-          </motion.div>
-
-          <motion.p
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.18 }}
-            className="text-[15px] font-medium text-[#B8B3D6] max-w-[90%]"
-          >
-            {behaviorInsight}
-          </motion.p>
-
-          <motion.p
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.18 }}
-            className="text-[14px] font-normal text-[#8F8AA8] leading-relaxed mt-2"
-          >
-            Keep taking it one step at a time.
-          </motion.p>
-
-          <motion.p
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.18 }}
-            className="text-[14px] font-normal text-[#8F8AA8] leading-relaxed"
-          >
-            Small steps lead to big change.
-          </motion.p>
+          </div>
+          <span className="text-xs text-muted-foreground truncate hidden min-[380px]:inline">
+            · {behaviorInsight}
+          </span>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2 flex-shrink-0">
           {!profile.focusModeEnabled && (
             <motion.button
-              className="relative w-10 h-10 rounded-full bg-card/50 backdrop-blur-xl flex items-center justify-center border border-border/30"
+              className="relative w-9 h-9 rounded-full bg-card/50 backdrop-blur-xl flex items-center justify-center border border-border/30"
               whileTap={{ scale: 0.95 }}
               onClick={() => setShowNotifications(true)}
             >
-              <Bell className="w-5 h-5 text-foreground" />
+              <Bell className="w-4 h-4 text-foreground" />
               {unreadCount > 0 && (
                 <motion.div
-                  className="absolute -top-1 -right-1 min-w-[18px] h-[18px] rounded-full bg-destructive text-[10px] text-white flex items-center justify-center px-1"
+                  className="absolute -top-0.5 -right-0.5 min-w-[16px] h-[16px] rounded-full bg-destructive text-[9px] text-white flex items-center justify-center px-0.5"
                   animate={{ scale: [1, 1.1, 1] }}
                   transition={{ duration: 2, repeat: Infinity, repeatDelay: 6 }}
                 >
@@ -615,14 +585,14 @@ export default function HomePage() {
             </motion.button>
           )}
           <motion.div
-            className="w-11 h-11 rounded-full bg-gradient-to-br from-accent to-primary p-0.5"
+            className="w-9 h-9 rounded-full bg-gradient-to-br from-accent to-primary p-0.5"
             whileTap={{ scale: 0.95 }}
             onClick={() => setShowControlCenter(true)}
           >
-            <div className="relative w-full h-full rounded-full bg-card flex items-center justify-center text-lg font-semibold text-foreground">
+            <div className="relative w-full h-full rounded-full bg-card flex items-center justify-center text-sm font-semibold text-foreground">
               👤
               {newBadge && (
-                <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-amber-400 text-[10px] text-black flex items-center justify-center">
+                <span className="absolute -top-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-amber-400 text-[8px] text-black flex items-center justify-center">
                   ★
                 </span>
               )}
