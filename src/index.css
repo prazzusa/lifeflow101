@@ -165,6 +165,12 @@
 }
 
 @layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
   * {
     @apply border-border;
   }
@@ -174,6 +180,8 @@
     background: var(--gradient-cosmic);
     min-height: 100vh;
     font-feature-settings: "cv11", "ss01";
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
   }
 
   /* Cosmic background with stars effect */
