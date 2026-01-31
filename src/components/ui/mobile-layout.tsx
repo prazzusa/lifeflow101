@@ -45,7 +45,7 @@ export function MobileHeader({
 
 export function MobileContent({ children, className = "" }: { children: ReactNode; className?: string }) {
   return (
-    <div className={`px-5 pb-24 ${className}`}>
+    <div className={`px-4 pb-24 ${className}`}>
       {children}
     </div>
   );

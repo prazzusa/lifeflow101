@@ -631,7 +631,7 @@ export default function HomePage() {
         </div>
       </motion.header>
 
-      <MobileContent className="space-y-6 relative z-10">
+      <MobileContent className="space-y-4 relative z-10">
         {showBadgeBanner && newBadge && (
           <motion.div
             initial={{ opacity: 0, y: 10 }}
@@ -664,7 +664,7 @@ export default function HomePage() {
           initial={{ opacity: 0, scale: 0.9 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={{ duration: 0.2 }}
-          className="flex flex-col items-center py-6"
+          className="flex flex-col items-center py-4"
           data-tour="life-ring"
         >
           <div className="relative">
@@ -673,7 +673,7 @@ export default function HomePage() {
               habits={habitsProgress}
               fitness={fitnessProgress}
               focus={focusProgress}
-              size={220}
+              size={180}
             />
           </div>
           
@@ -681,7 +681,7 @@ export default function HomePage() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ delay: 0.4 }}
-            className="text-title font-semibold text-foreground mt-4"
+            className="text-sm font-semibold text-foreground mt-3"
           >
             Your Balance in Progress
           </motion.p>
@@ -694,7 +694,7 @@ export default function HomePage() {
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.22 }}
-          className="grid grid-cols-2 gap-3"
+          className="grid grid-cols-2 gap-2"
         >
           {quickActions.map((action, index) => (
             <motion.button
@@ -702,15 +702,15 @@ export default function HomePage() {
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.4 + index * 0.1 }}
-              className={`action-card ${action.gradient} text-left`}
+              className={`action-card ${action.gradient} text-left !p-3 !rounded-xl`}
               whileTap={{ scale: 0.97 }}
               onClick={() => navigate(action.path)}
             >
-              <action.icon className="w-7 h-7 text-white mb-2" />
-              <h3 className="text-body font-semibold text-white leading-tight">
+              <action.icon className="w-5 h-5 text-white mb-1.5" />
+              <h3 className="text-sm font-semibold text-white leading-tight">
                 {action.title}
               </h3>
-              <p className="text-micro text-white/70 mt-1 leading-snug">
+              <p className="text-[10px] text-white/70 mt-0.5 leading-snug line-clamp-2">
                 {action.description}
               </p>
             </motion.button>
@@ -723,21 +723,21 @@ export default function HomePage() {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.22 }}
-            className="rounded-3xl border border-border/60 bg-card/60 backdrop-blur p-4"
+            className="rounded-2xl border border-border/60 bg-card/60 backdrop-blur p-3"
           >
-            <div className="flex items-center justify-between mb-3">
-              <div className="flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-primary" />
-                <h3 className="text-sm font-semibold text-foreground">Adaptive Suggestions</h3>
+            <div className="flex items-center justify-between mb-2">
+              <div className="flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5 text-primary" />
+                <h3 className="text-xs font-semibold text-foreground">Adaptive Suggestions</h3>
               </div>
               <button
                 onClick={handleNeedHelpSettingHabits}
-                className="text-xs text-primary font-semibold"
+                className="text-[10px] text-primary font-semibold"
               >
                 See all
               </button>
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-2">
               {mergedSuggestions.map((suggestion) => (
                 <button
                   key={suggestion.id}
@@ -752,13 +752,13 @@ export default function HomePage() {
                     );
                     navigate("/add-habit");
                   }}
-                  className="rounded-2xl border border-border/50 bg-background/40 p-3 text-left"
+                  className="rounded-xl border border-border/50 bg-background/40 p-2 text-left"
                 >
-                  <div className="text-xl">{suggestion.icon}</div>
-                  <p className="text-sm font-semibold text-foreground mt-2 truncate">
+                  <div className="text-base">{suggestion.icon}</div>
+                  <p className="text-xs font-semibold text-foreground mt-1 truncate">
                     {suggestion.title}
                   </p>
-                  <p className="text-xs text-muted-foreground capitalize">{suggestion.category}</p>
+                  <p className="text-[10px] text-muted-foreground capitalize">{suggestion.category}</p>
                 </button>
               ))}
             </div>
