@@ -507,11 +507,14 @@ export type Database = {
           accent_color: string | null
           activity_level: string | null
           ai_tone: string | null
+          calorie_goal: number | null
+          carbs_goal: number | null
           commitment: string | null
           created_at: string
           current_weight_unit: string | null
           current_weight_value: number | null
           experience: string | null
+          fat_goal: number | null
           fitness_goal: string | null
           focus_areas: string[] | null
           focus_mode_enabled: boolean | null
@@ -525,6 +528,7 @@ export type Database = {
           persona_override: string | null
           personal_habits: string[] | null
           professional_habits: string[] | null
+          protein_goal: number | null
           subscription_status: string | null
           target_weight_unit: string | null
           target_weight_value: number | null
@@ -538,11 +542,14 @@ export type Database = {
           accent_color?: string | null
           activity_level?: string | null
           ai_tone?: string | null
+          calorie_goal?: number | null
+          carbs_goal?: number | null
           commitment?: string | null
           created_at?: string
           current_weight_unit?: string | null
           current_weight_value?: number | null
           experience?: string | null
+          fat_goal?: number | null
           fitness_goal?: string | null
           focus_areas?: string[] | null
           focus_mode_enabled?: boolean | null
@@ -556,6 +563,7 @@ export type Database = {
           persona_override?: string | null
           personal_habits?: string[] | null
           professional_habits?: string[] | null
+          protein_goal?: number | null
           subscription_status?: string | null
           target_weight_unit?: string | null
           target_weight_value?: number | null
@@ -569,11 +577,14 @@ export type Database = {
           accent_color?: string | null
           activity_level?: string | null
           ai_tone?: string | null
+          calorie_goal?: number | null
+          carbs_goal?: number | null
           commitment?: string | null
           created_at?: string
           current_weight_unit?: string | null
           current_weight_value?: number | null
           experience?: string | null
+          fat_goal?: number | null
           fitness_goal?: string | null
           focus_areas?: string[] | null
           focus_mode_enabled?: boolean | null
@@ -587,6 +598,7 @@ export type Database = {
           persona_override?: string | null
           personal_habits?: string[] | null
           professional_habits?: string[] | null
+          protein_goal?: number | null
           subscription_status?: string | null
           target_weight_unit?: string | null
           target_weight_value?: number | null
