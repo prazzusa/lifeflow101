@@ -11,9 +11,11 @@ import {
   TrendingDown,
   Check,
   Clock,
-  Award
+  Award,
+  Settings2
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { CalorieGoalsSheet } from "@/components/CalorieGoalsSheet";
 
 // Design system colors
 const COLORS = {
@@ -414,6 +416,35 @@ export function DailySnapshot(props: DailySnapshotProps) {
   const [unitToggle, setUnitToggle] = useState<'lbs' | 'kg'>(weightUnit === 'kg' ? 'kg' : 'lbs');
   const [importedSteps, setImportedSteps] = useState<number | null>(null);
   const [importedWeight, setImportedWeight] = useState<number | null>(null);
+  const [goalsSheetOpen, setGoalsSheetOpen] = useState(false);
+
+  // Fetch user's custom nutrition goals from profile
+  useEffect(() => {
+    const fetchNutritionGoals = async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select('calorie_goal, protein_goal, carbs_goal, fat_goal')
+        .eq('user_id', user.id)
+        .single();
+
+      if (profile) {
+        if (profile.calorie_goal) {
+          setCaloriesData(prev => ({ ...prev, goal: profile.calorie_goal }));
+        }
+        if (profile.protein_goal || profile.carbs_goal || profile.fat_goal) {
+          setMacros(prev => ({
+            protein: { ...prev.protein, goal: profile.protein_goal || prev.protein.goal },
+            carbs: { ...prev.carbs, goal: profile.carbs_goal || prev.carbs.goal },
+            fat: { ...prev.fat, goal: profile.fat_goal || prev.fat.goal }
+          }));
+        }
+      }
+    };
+    fetchNutritionGoals();
+  }, []);
 
   // Fetch nutrition data
   useEffect(() => {
@@ -670,13 +701,26 @@ export function DailySnapshot(props: DailySnapshotProps) {
           boxShadow: '0 8px 24px rgba(0,0,0,0.3)'
         }}
       >
+        {/* Header with Edit Button */}
+        <div className="flex items-center justify-between mb-3">
+          <p className="text-xs uppercase tracking-wider" style={{ color: COLORS.textMuted }}>
+            Daily Nutrition
+          </p>
+          <motion.button
+            whileTap={{ scale: 0.9 }}
+            onClick={() => setGoalsSheetOpen(true)}
+            className="flex items-center gap-1 px-2 py-1 rounded-lg transition-colors"
+            style={{ backgroundColor: COLORS.cardSurface }}
+          >
+            <Settings2 className="w-3.5 h-3.5" style={{ color: COLORS.textSecondary }} />
+            <span className="text-xs" style={{ color: COLORS.textSecondary }}>Goals</span>
+          </motion.button>
+        </div>
+
         <div className="flex items-start gap-5">
           {/* Left: Calories & Macros */}
           <div className="flex-1 space-y-4">
             <div>
-              <p className="text-xs uppercase tracking-wider mb-1" style={{ color: COLORS.textMuted }}>
-                Calories
-              </p>
               <div className="flex items-baseline gap-2">
                 <span className="text-3xl font-bold" style={{ color: COLORS.textPrimary }}>
                   <AnimatedNumber value={caloriesData.consumed} />
@@ -909,6 +953,26 @@ export function DailySnapshot(props: DailySnapshotProps) {
           <ChevronRight className="w-4 h-4" style={{ color: COLORS.textSecondary }} />
         </motion.div>
       </motion.button>
+
+      {/* Calorie Goals Editor Sheet */}
+      <CalorieGoalsSheet
+        open={goalsSheetOpen}
+        onOpenChange={setGoalsSheetOpen}
+        currentGoals={{
+          calories: caloriesData.goal,
+          protein: macros.protein.goal,
+          carbs: macros.carbs.goal,
+          fat: macros.fat.goal,
+        }}
+        onGoalsUpdated={(newGoals) => {
+          setCaloriesData(prev => ({ ...prev, goal: newGoals.calories }));
+          setMacros(prev => ({
+            protein: { ...prev.protein, goal: newGoals.protein },
+            carbs: { ...prev.carbs, goal: newGoals.carbs },
+            fat: { ...prev.fat, goal: newGoals.fat },
+          }));
+        }}
+      />
     </motion.section>
   );
 }
