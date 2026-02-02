@@ -701,21 +701,10 @@ export function DailySnapshot(props: DailySnapshotProps) {
           boxShadow: '0 8px 24px rgba(0,0,0,0.3)'
         }}
       >
-        {/* Header with Edit Button */}
-        <div className="flex items-center justify-between mb-3">
-          <p className="text-xs uppercase tracking-wider" style={{ color: COLORS.textMuted }}>
-            Daily Nutrition
-          </p>
-          <motion.button
-            whileTap={{ scale: 0.9 }}
-            onClick={() => setGoalsSheetOpen(true)}
-            className="flex items-center gap-1 px-2 py-1 rounded-lg transition-colors"
-            style={{ backgroundColor: COLORS.cardSurface }}
-          >
-            <Settings2 className="w-3.5 h-3.5" style={{ color: COLORS.textSecondary }} />
-            <span className="text-xs" style={{ color: COLORS.textSecondary }}>Goals</span>
-          </motion.button>
-        </div>
+        {/* Header */}
+        <p className="text-xs uppercase tracking-wider mb-3" style={{ color: COLORS.textMuted }}>
+          Daily Nutrition
+        </p>
 
         <div className="flex items-start gap-5">
           {/* Left: Calories & Macros */}
@@ -741,14 +730,25 @@ export function DailySnapshot(props: DailySnapshotProps) {
             </div>
           </div>
 
-          {/* Right: Circular Ring */}
-          <CaloriesRing
-            calories={caloriesData.consumed}
-            goal={caloriesData.goal}
-            protein={macros.protein}
-            carbs={macros.carbs}
-            fat={macros.fat}
-          />
+          {/* Right: Circular Ring with Goals Button */}
+          <div className="relative">
+            <CaloriesRing
+              calories={caloriesData.consumed}
+              goal={caloriesData.goal}
+              protein={macros.protein}
+              carbs={macros.carbs}
+              fat={macros.fat}
+            />
+            <motion.button
+              whileTap={{ scale: 0.9 }}
+              onClick={() => setGoalsSheetOpen(true)}
+              className="absolute -bottom-1 left-1/2 -translate-x-1/2 flex items-center gap-1 px-2 py-1 rounded-lg"
+              style={{ backgroundColor: 'rgba(0,0,0,0.6)', border: `1px solid ${COLORS.cardBorder}` }}
+            >
+              <Settings2 className="w-3 h-3" style={{ color: COLORS.calories }} />
+              <span className="text-[10px]" style={{ color: COLORS.textSecondary }}>Set goals</span>
+            </motion.button>
+          </div>
         </div>
       </motion.div>
 
