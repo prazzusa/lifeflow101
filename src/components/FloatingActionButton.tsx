@@ -2,18 +2,16 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Plus, X, Scale, GlassWater } from "lucide-react";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { toast } from "sonner";
+import { LogWaterSheet } from "./LogWaterSheet";
 
 export function FloatingActionButton() {
   const [isOpen, setIsOpen] = useState(false);
+  const [showWaterSheet, setShowWaterSheet] = useState(false);
   const navigate = useNavigate();
 
   const handleLogWater = () => {
-    // For now, show a toast - can be expanded to a full water tracking feature
-    toast.success("💧 Water logged!", {
-      description: "Keep up the hydration!",
-    });
     setIsOpen(false);
+    setShowWaterSheet(true);
   };
 
   const actions = [
@@ -86,6 +84,9 @@ export function FloatingActionButton() {
           </motion.div>
         </motion.button>
       </div>
+
+      {/* Water Log Sheet */}
+      <LogWaterSheet open={showWaterSheet} onOpenChange={setShowWaterSheet} />
     </>
   );
 }
