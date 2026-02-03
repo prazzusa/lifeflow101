@@ -512,7 +512,10 @@ export default function HomePage() {
     loadLatestBadge();
   }, []);
 
-  const isNewUser = habits.length === 0 && !isLoading && habitsInitialized;
+  // Only show welcome screen for truly new users who haven't completed onboarding
+  // Check: no habits, AND no profile focus areas selected (meaning they never completed onboarding)
+  const hasCompletedOnboarding = profile.focusAreas.length > 0 || localStorage.getItem("lifeflow_onboarded") === "true";
+  const isNewUser = habits.length === 0 && !isLoading && habitsInitialized && !hasCompletedOnboarding;
   
   const handleNeedHelpSettingHabits = () => {
     const suggestions = mergedSuggestions.length > 0 ? mergedSuggestions : personaSuggestions;
