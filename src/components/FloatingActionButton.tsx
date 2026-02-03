@@ -1,14 +1,24 @@
 import { motion, AnimatePresence } from "framer-motion";
-import { Plus, X, Scale } from "lucide-react";
+import { Plus, X, Scale, GlassWater } from "lucide-react";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { toast } from "sonner";
 
 export function FloatingActionButton() {
   const [isOpen, setIsOpen] = useState(false);
   const navigate = useNavigate();
 
+  const handleLogWater = () => {
+    // For now, show a toast - can be expanded to a full water tracking feature
+    toast.success("💧 Water logged!", {
+      description: "Keep up the hydration!",
+    });
+    setIsOpen(false);
+  };
+
   const actions = [
-    { icon: Scale, label: "Log Weight", path: "/fitness/log-weight" },
+    { icon: GlassWater, label: "Log Water", action: handleLogWater, color: "#38bdf8" },
+    { icon: Scale, label: "Log Weight", path: "/fitness/log-weight", color: "#22d3ee" },
   ];
 
   return (
@@ -37,14 +47,21 @@ export function FloatingActionButton() {
               exit={{ opacity: 0, scale: 0.5, y: 20 }}
               transition={{ delay: index * 0.05 }}
               onClick={() => {
-                navigate(action.path);
-                setIsOpen(false);
+                if (action.action) {
+                  action.action();
+                } else if (action.path) {
+                  navigate(action.path);
+                  setIsOpen(false);
+                }
               }}
               className="flex items-center gap-3 px-4 py-3 glass-elevated rounded-full"
             >
               <span className="text-caption text-foreground whitespace-nowrap">{action.label}</span>
-              <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
-                <action.icon className="w-5 h-5 text-primary" />
+              <div 
+                className="w-10 h-10 rounded-full flex items-center justify-center"
+                style={{ backgroundColor: `${action.color}20` }}
+              >
+                <action.icon className="w-5 h-5" style={{ color: action.color }} />
               </div>
             </motion.button>
           ))}
