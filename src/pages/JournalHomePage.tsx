@@ -6,6 +6,7 @@ import { MobileLayout, MobileContent } from "@/components/ui/mobile-layout";
 import { BottomNav } from "@/components/BottomNav";
 import { supabase } from "@/integrations/supabase/client";
 import { format } from "date-fns";
+import { JournalInsightsPanel } from "@/components/journal/JournalInsightsPanel";
 
 interface Goal {
   id: string;
@@ -175,6 +176,9 @@ export default function JournalHomePage() {
             );
           })}
         </div>
+
+        {/* Journal Insights Panel */}
+        <JournalInsightsPanel />
 
         {/* Recent Goals Section */}
         {recentGoals.length > 0 && (
