@@ -418,12 +418,12 @@ const CustomRangePicker = ({
 };
 
 // Today Summary Card Component
-const TodaySummaryCard = ({ logs }: { logs: FoodLog[] }) => {
+const TodaySummaryCard = ({ logs, calorieGoal }: { logs: FoodLog[]; calorieGoal: number }) => {
   const todayStr = format(new Date(), "yyyy-MM-dd");
   const todayLogs = logs.filter((l) => l.log_date === todayStr);
   
   const consumed = todayLogs.reduce((sum, l) => sum + (l.total_calories || 0), 0);
-  const goal = 2500;
+  const goal = calorieGoal;
   const remaining = Math.max(0, goal - consumed);
 
   return (
@@ -476,12 +476,12 @@ const TodaySummaryCard = ({ logs }: { logs: FoodLog[] }) => {
 };
 
 // Diary Summary Card Component
-const DiarySummaryCard = ({ logs, selectedDate }: { logs: FoodLog[]; selectedDate: Date }) => {
+const DiarySummaryCard = ({ logs, selectedDate, calorieGoal }: { logs: FoodLog[]; selectedDate: Date; calorieGoal: number }) => {
   const dateStr = format(selectedDate, "yyyy-MM-dd");
   const dayLogs = logs.filter((l) => l.log_date === dateStr);
   
   const consumed = dayLogs.reduce((sum, l) => sum + (l.total_calories || 0), 0);
-  const goal = 2500;
+  const goal = calorieGoal;
   const remaining = Math.max(0, goal - consumed);
 
   return (
@@ -551,8 +551,33 @@ export default function NutritionDetailPage() {
   const [allLogs, setAllLogs] = useState<FoodLog[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeMetric, setActiveMetric] = useState<"calories" | "protein" | "carbs" | "fat">("calories");
+  const [nutritionGoals, setNutritionGoals] = useState({ calories: 2000, protein: 120, carbs: 250, fat: 54 });
 
   const { start, end } = getDateRange(timeFilter, customRange);
+
+  // Fetch user's custom nutrition goals from profile
+  useEffect(() => {
+    const fetchGoals = async () => {
+      const { data: session } = await supabase.auth.getSession();
+      if (!session.session) return;
+
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("calorie_goal, protein_goal, carbs_goal, fat_goal")
+        .eq("user_id", session.session.user.id)
+        .single();
+
+      if (profile) {
+        setNutritionGoals({
+          calories: profile.calorie_goal || 2000,
+          protein: profile.protein_goal || 120,
+          carbs: profile.carbs_goal || 250,
+          fat: profile.fat_goal || 54,
+        });
+      }
+    };
+    fetchGoals();
+  }, []);
 
   // Fetch all logs for today summary
   useEffect(() => {
@@ -621,16 +646,16 @@ export default function NutritionDetailPage() {
       avgCalories: daysLogged > 0 ? Math.round(totalCalories / daysLogged) : 0,
       bestDay,
       daysLogged,
-      protein: { current: daysLogged > 0 ? Math.round(totalProtein / daysLogged) : 0, goal: 140 },
-      carbs: { current: daysLogged > 0 ? Math.round(totalCarbs / daysLogged) : 0, goal: 250 },
-      fat: { current: daysLogged > 0 ? Math.round(totalFat / daysLogged) : 0, goal: 70 },
+      protein: { current: daysLogged > 0 ? Math.round(totalProtein / daysLogged) : 0, goal: nutritionGoals.protein },
+      carbs: { current: daysLogged > 0 ? Math.round(totalCarbs / daysLogged) : 0, goal: nutritionGoals.carbs },
+      fat: { current: daysLogged > 0 ? Math.round(totalFat / daysLogged) : 0, goal: nutritionGoals.fat },
       macroDistribution: [
         { name: "Protein", value: totalProtein, color: COLORS.accent.protein },
         { name: "Carbs", value: totalCarbs, color: COLORS.accent.carbs },
         { name: "Fat", value: totalFat, color: COLORS.accent.fat },
       ],
     };
-  }, [logs]);
+  }, [logs, nutritionGoals]);
 
   // Diary: logs for selected date
   const diaryLogs = useMemo(() => {
@@ -732,7 +757,7 @@ export default function NutritionDetailPage() {
         </div>
 
         {/* Today Summary Card */}
-        <TodaySummaryCard logs={allLogs} />
+        <TodaySummaryCard logs={allLogs} calorieGoal={nutritionGoals.calories} />
 
         {/* View Mode Tabs */}
         <div className="px-4 mb-4">
@@ -946,7 +971,7 @@ export default function NutritionDetailPage() {
               </div>
 
               {/* Diary Summary */}
-              <DiarySummaryCard logs={allLogs} selectedDate={selectedDate} />
+              <DiarySummaryCard logs={allLogs} selectedDate={selectedDate} calorieGoal={nutritionGoals.calories} />
 
               {/* Meal Sections */}
               {Object.keys(mealGroups).length > 0 ? (
