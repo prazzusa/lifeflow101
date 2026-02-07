@@ -10,6 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { toast } from "sonner";
 import { format, startOfWeek, endOfWeek, startOfMonth, endOfMonth } from "date-fns";
+import { WeeklyGoalsSummary } from "@/components/journal/WeeklyGoalsSummary";
 
 interface Reflection {
   id: string;
@@ -347,6 +348,8 @@ export default function ReflectPeriodPage() {
       </motion.header>
 
       <MobileContent className="space-y-4 px-4">
+        {period === "weekly" && <WeeklyGoalsSummary />}
+
         {reflections.map((reflection, index) => (
           <motion.div
             key={reflection.id}
