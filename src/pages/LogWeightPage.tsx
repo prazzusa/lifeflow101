@@ -1,77 +1,95 @@
 import { motion, AnimatePresence } from "framer-motion";
 import { useState, useEffect } from "react";
-import { ArrowLeft, Scale, TrendingUp, TrendingDown, Minus, Check, Target } from "lucide-react";
+import { ArrowLeft, Check, Activity, Droplets, Percent, Dumbbell } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { MobileLayout, MobileContent } from "@/components/ui/mobile-layout";
 import { supabase } from "@/integrations/supabase/client";
 import { format } from "date-fns";
 import { toast } from "sonner";
 
+interface InBodyField {
+  key: "weight" | "smm" | "pbf" | "ecw";
+  label: string;
+  unit: string;
+  icon: React.ElementType;
+  color: string;
+  step: number;
+  min: number;
+  max: number;
+  description: string;
+}
+
+const fields: InBodyField[] = [
+  { key: "weight", label: "Weight", unit: "kg", icon: Activity, color: "from-cyan-500 to-blue-500", step: 0.1, min: 20, max: 300, description: "Total body weight" },
+  { key: "smm", label: "SMM", unit: "kg", icon: Dumbbell, color: "from-emerald-500 to-teal-500", step: 0.1, min: 5, max: 80, description: "Skeletal Muscle Mass" },
+  { key: "pbf", label: "PBF", unit: "%", icon: Percent, color: "from-amber-500 to-orange-500", step: 0.1, min: 1, max: 60, description: "Percent Body Fat" },
+  { key: "ecw", label: "ECW", unit: "ratio", icon: Droplets, color: "from-violet-500 to-purple-500", step: 0.001, min: 0.300, max: 0.500, description: "Extracellular Water Ratio" },
+];
+
 export default function LogWeightPage() {
   const navigate = useNavigate();
-  const [weight, setWeight] = useState(70);
+  const [values, setValues] = useState({ weight: 70, smm: 30, pbf: 20, ecw: 0.380 });
+  const [lastValues, setLastValues] = useState<{ weight: number | null; smm: number | null; pbf: number | null; ecw: number | null }>({ weight: null, smm: null, pbf: null, ecw: null });
   const [unit, setUnit] = useState<"kg" | "lbs">("kg");
-  const [goalWeight, setGoalWeight] = useState(65);
   const [showSuccess, setShowSuccess] = useState(false);
   const [note, setNote] = useState("");
-  const [lastLoggedWeight, setLastLoggedWeight] = useState<number | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
-  
-  // Load user's weight data from database
-  useEffect(() => {
-    const loadWeightData = async () => {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) {
-        setIsLoading(false);
-        return;
-      }
 
-      // Get user's profile for target weight
+  useEffect(() => {
+    const loadData = async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) { setIsLoading(false); return; }
+
       const { data: profile } = await supabase
         .from("profiles")
-        .select("current_weight_value, current_weight_unit, target_weight_value, target_weight_unit")
+        .select("current_weight_value, current_weight_unit, current_smm, current_pbf, current_ecw")
         .eq("user_id", user.id)
         .maybeSingle();
 
       if (profile) {
-        if (profile.current_weight_value) {
-          setWeight(profile.current_weight_value);
-        }
-        if (profile.current_weight_unit) {
-          setUnit(profile.current_weight_unit as "kg" | "lbs");
-        }
-        if (profile.target_weight_value) {
-          setGoalWeight(profile.target_weight_value);
-        }
+        setValues(prev => ({
+          weight: profile.current_weight_value ?? prev.weight,
+          smm: (profile as any).current_smm ?? prev.smm,
+          pbf: (profile as any).current_pbf ?? prev.pbf,
+          ecw: (profile as any).current_ecw ?? prev.ecw,
+        }));
+        if (profile.current_weight_unit) setUnit(profile.current_weight_unit as "kg" | "lbs");
       }
 
-      // Get last weight log
       const { data: logs } = await supabase
         .from("weight_logs")
-        .select("weight_value, weight_unit")
+        .select("weight_value, weight_unit, smm, pbf, ecw")
         .eq("user_id", user.id)
         .order("log_date", { ascending: false })
         .limit(1);
 
       if (logs && logs.length > 0) {
-        setLastLoggedWeight(logs[0].weight_value);
-        if (logs[0].weight_unit) {
-          setUnit(logs[0].weight_unit as "kg" | "lbs");
-        }
+        setLastValues({
+          weight: logs[0].weight_value,
+          smm: (logs[0] as any).smm,
+          pbf: (logs[0] as any).pbf,
+          ecw: (logs[0] as any).ecw,
+        });
+        if (logs[0].weight_unit) setUnit(logs[0].weight_unit as "kg" | "lbs");
       }
 
       setIsLoading(false);
     };
-
-    loadWeightData();
+    loadData();
   }, []);
 
-  const weightDiff = lastLoggedWeight ? weight - lastLoggedWeight : 0;
-  const toGoal = weight - goalWeight;
+  const adjust = (key: keyof typeof values, delta: number, min: number, max: number) => {
+    setValues(prev => ({
+      ...prev,
+      [key]: Math.max(min, Math.min(max, parseFloat((prev[key] + delta).toFixed(3)))),
+    }));
+  };
 
-  const adjustWeight = (delta: number) => {
-    setWeight(prev => Math.max(20, Math.min(300, parseFloat((prev + delta).toFixed(1)))));
+  const getDiff = (key: keyof typeof values) => {
+    const last = lastValues[key];
+    if (last == null) return null;
+    return parseFloat((values[key] - last).toFixed(3));
   };
 
   const handleSave = async () => {
@@ -80,40 +98,37 @@ export default function LogWeightPage() {
 
     try {
       const { data: { user } } = await supabase.auth.getUser();
-      
-      if (!user) {
-        toast.error("Please sign in to log weight");
-        setIsSaving(false);
-        return;
-      }
+      if (!user) { toast.error("Please sign in"); setIsSaving(false); return; }
 
-      // Insert weight log
-      const { error: logError } = await supabase.from("weight_logs").insert({
+      const { error } = await supabase.from("weight_logs").insert({
         user_id: user.id,
-        weight_value: weight,
+        weight_value: values.weight,
         weight_unit: unit,
+        smm: values.smm,
+        pbf: values.pbf,
+        ecw: values.ecw,
         log_date: format(new Date(), "yyyy-MM-dd"),
         notes: note.trim() || null,
-      });
+      } as any);
 
-      if (logError) throw logError;
+      if (error) throw error;
 
-      // Update profile with current and target weight
       await supabase
         .from("profiles")
         .update({
-          current_weight_value: weight,
+          current_weight_value: values.weight,
           current_weight_unit: unit,
-          target_weight_value: goalWeight,
-          target_weight_unit: unit,
-        })
+          current_smm: values.smm,
+          current_pbf: values.pbf,
+          current_ecw: values.ecw,
+        } as any)
         .eq("user_id", user.id);
 
       setShowSuccess(true);
       setTimeout(() => navigate("/"), 1500);
     } catch (error) {
-      console.error("Error saving weight:", error);
-      toast.error("Failed to save weight. Please try again.");
+      console.error("Error saving InBody result:", error);
+      toast.error("Failed to save. Please try again.");
       setIsSaving(false);
     }
   };
@@ -132,7 +147,7 @@ export default function LogWeightPage() {
     <MobileLayout>
       {/* Header */}
       <div className="px-6 pt-4 pb-4 flex items-center gap-4 relative">
-        <div className="absolute top-0 left-0 right-0 h-32 bg-gradient-to-b from-accent/20 to-transparent pointer-events-none" />
+        <div className="absolute top-0 left-0 right-0 h-32 bg-gradient-to-b from-cyan-500/10 to-transparent pointer-events-none" />
         <motion.button
           onClick={() => navigate(-1)}
           whileTap={{ scale: 0.95 }}
@@ -140,158 +155,119 @@ export default function LogWeightPage() {
         >
           <ArrowLeft className="w-5 h-5 text-foreground" />
         </motion.button>
-        <h1 className="text-xl font-bold bg-gradient-to-r from-accent to-primary bg-clip-text text-transparent z-10">
-          Log Weight
-        </h1>
+        <div className="z-10">
+          <h1 className="text-xl font-bold bg-gradient-to-r from-cyan-400 to-blue-400 bg-clip-text text-transparent">
+            InBody Result
+          </h1>
+          <p className="text-xs text-muted-foreground">Body composition analysis</p>
+        </div>
       </div>
 
-      <MobileContent className="space-y-6">
-        {/* Weight Display */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="bg-gradient-to-br from-card/90 to-muted/50 rounded-3xl p-6 border border-border/30 shadow-lg"
-        >
-          <div className="flex items-center justify-center gap-6 mb-6">
-            <motion.button
-              onClick={() => adjustWeight(-0.5)}
-              whileTap={{ scale: 0.9 }}
-              className="w-14 h-14 rounded-full bg-muted/50 border border-border/50 flex items-center justify-center text-2xl font-bold text-foreground hover:bg-muted transition-colors"
-            >
-              −
-            </motion.button>
-            
-            <div className="text-center">
-              <motion.div
-                key={weight}
-                initial={{ scale: 1.1 }}
-                animate={{ scale: 1 }}
-                className="text-5xl font-bold bg-gradient-to-r from-accent to-primary bg-clip-text text-transparent"
-              >
-                {weight.toFixed(1)}
-              </motion.div>
-              <p className="text-muted-foreground mt-1">{unit}</p>
-            </div>
-            
-            <motion.button
-              onClick={() => adjustWeight(0.5)}
-              whileTap={{ scale: 0.9 }}
-              className="w-14 h-14 rounded-full bg-muted/50 border border-border/50 flex items-center justify-center text-2xl font-bold text-foreground hover:bg-muted transition-colors"
-            >
-              +
-            </motion.button>
-          </div>
+      <MobileContent className="space-y-4 pb-8">
+        {/* InBody Metric Cards */}
+        {fields.map((field, i) => {
+          const diff = getDiff(field.key);
+          const displayStep = field.key === "ecw" ? 0.001 : 0.5;
+          const decimals = field.key === "ecw" ? 3 : 1;
+          const displayUnit = field.key === "weight" ? unit : field.unit;
 
-          {/* Unit Toggle */}
-          <div className="flex justify-center gap-2">
-            {(["kg", "lbs"] as const).map((u) => (
-              <motion.button
-                key={u}
-                onClick={() => setUnit(u)}
-                whileTap={{ scale: 0.95 }}
-                className={`px-6 py-2 rounded-full text-sm font-medium transition-all ${
-                  unit === u
-                    ? "bg-gradient-to-r from-accent to-primary text-white"
-                    : "bg-muted/50 text-muted-foreground hover:bg-muted"
-                }`}
-              >
-                {u}
-              </motion.button>
-            ))}
-          </div>
-        </motion.div>
+          return (
+            <motion.div
+              key={field.key}
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: i * 0.08 }}
+              className="bg-gradient-to-br from-card/90 to-muted/30 rounded-2xl p-4 border border-border/30"
+            >
+              {/* Label Row */}
+              <div className="flex items-center justify-between mb-3">
+                <div className="flex items-center gap-2.5">
+                  <div className={`w-9 h-9 rounded-xl bg-gradient-to-br ${field.color} flex items-center justify-center`}>
+                    <field.icon className="w-4.5 h-4.5 text-white" />
+                  </div>
+                  <div>
+                    <p className="text-sm font-semibold text-foreground">{field.label}</p>
+                    <p className="text-[10px] text-muted-foreground">{field.description}</p>
+                  </div>
+                </div>
+                {diff !== null && (
+                  <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${
+                    field.key === "smm"
+                      ? diff > 0 ? "bg-emerald-500/20 text-emerald-400" : diff < 0 ? "bg-rose-500/20 text-rose-400" : "bg-muted text-muted-foreground"
+                      : field.key === "pbf" || field.key === "ecw"
+                      ? diff < 0 ? "bg-emerald-500/20 text-emerald-400" : diff > 0 ? "bg-rose-500/20 text-rose-400" : "bg-muted text-muted-foreground"
+                      : diff < 0 ? "bg-emerald-500/20 text-emerald-400" : diff > 0 ? "bg-amber-500/20 text-amber-400" : "bg-muted text-muted-foreground"
+                  }`}>
+                    {diff > 0 ? "+" : ""}{diff.toFixed(decimals)}
+                  </span>
+                )}
+              </div>
 
-        {/* Stats Cards */}
-        <div className="grid grid-cols-2 gap-3">
-          {/* Change from last */}
-          <motion.div
-            initial={{ opacity: 0, x: -20 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ delay: 0.1 }}
-            className="bg-muted/50 rounded-2xl p-4 border border-border/30"
-          >
-            <div className="flex items-center gap-2 mb-2">
-              {weightDiff < 0 ? (
-                <TrendingDown className="w-5 h-5 text-success" />
-              ) : weightDiff > 0 ? (
-                <TrendingUp className="w-5 h-5 text-warning" />
-              ) : (
-                <Minus className="w-5 h-5 text-muted-foreground" />
+              {/* Value Stepper */}
+              <div className="flex items-center justify-center gap-5">
+                <motion.button
+                  onClick={() => adjust(field.key, -displayStep, field.min, field.max)}
+                  whileTap={{ scale: 0.9 }}
+                  className="w-12 h-12 rounded-full bg-muted/60 border border-border/50 flex items-center justify-center text-xl font-bold text-foreground active:bg-muted"
+                >
+                  −
+                </motion.button>
+                <div className="text-center min-w-[100px]">
+                  <motion.div
+                    key={values[field.key]}
+                    initial={{ scale: 1.05 }}
+                    animate={{ scale: 1 }}
+                    className={`text-3xl font-bold bg-gradient-to-r ${field.color} bg-clip-text text-transparent`}
+                  >
+                    {values[field.key].toFixed(decimals)}
+                  </motion.div>
+                  <p className="text-xs text-muted-foreground mt-0.5">{displayUnit}</p>
+                </div>
+                <motion.button
+                  onClick={() => adjust(field.key, displayStep, field.min, field.max)}
+                  whileTap={{ scale: 0.9 }}
+                  className="w-12 h-12 rounded-full bg-muted/60 border border-border/50 flex items-center justify-center text-xl font-bold text-foreground active:bg-muted"
+                >
+                  +
+                </motion.button>
+              </div>
+
+              {/* Unit toggle for weight only */}
+              {field.key === "weight" && (
+                <div className="flex justify-center gap-2 mt-3">
+                  {(["kg", "lbs"] as const).map((u) => (
+                    <motion.button
+                      key={u}
+                      onClick={() => setUnit(u)}
+                      whileTap={{ scale: 0.95 }}
+                      className={`px-5 py-1.5 rounded-full text-xs font-medium transition-all ${
+                        unit === u
+                          ? "bg-gradient-to-r from-cyan-500 to-blue-500 text-white"
+                          : "bg-muted/50 text-muted-foreground hover:bg-muted"
+                      }`}
+                    >
+                      {u}
+                    </motion.button>
+                  ))}
+                </div>
               )}
-              <span className="text-xs text-muted-foreground">vs. Last</span>
-            </div>
-            <p className={`text-lg font-bold ${
-              weightDiff < 0 ? 'text-success' : weightDiff > 0 ? 'text-warning' : 'text-foreground'
-            }`}>
-              {weightDiff > 0 ? '+' : ''}{weightDiff.toFixed(1)} {unit}
-            </p>
-          </motion.div>
-
-          {/* To Goal */}
-          <motion.div
-            initial={{ opacity: 0, x: 20 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ delay: 0.15 }}
-            className="bg-muted/50 rounded-2xl p-4 border border-border/30"
-          >
-            <div className="flex items-center gap-2 mb-2">
-              <Target className="w-5 h-5 text-primary" />
-              <span className="text-xs text-muted-foreground">To Goal</span>
-            </div>
-            <p className={`text-lg font-bold ${
-              toGoal <= 0 ? 'text-success' : 'text-primary'
-            }`}>
-              {toGoal > 0 ? '' : ''}{toGoal.toFixed(1)} {unit}
-            </p>
-          </motion.div>
-        </div>
-
-        {/* Goal Weight Setting */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.2 }}
-          className="bg-muted/50 rounded-2xl p-4 border border-border/30"
-        >
-          <label className="text-sm font-semibold text-foreground mb-3 flex items-center gap-2">
-            <Target className="w-4 h-4 text-primary" />
-            Goal Weight
-          </label>
-          <div className="flex items-center gap-4">
-            <motion.button
-              onClick={() => setGoalWeight(prev => Math.max(20, prev - 0.5))}
-              whileTap={{ scale: 0.9 }}
-              className="w-10 h-10 rounded-full bg-card border border-border/50 flex items-center justify-center text-lg font-bold text-foreground"
-            >
-              −
-            </motion.button>
-            <div className="flex-1 text-center">
-              <span className="text-2xl font-bold text-foreground">{goalWeight.toFixed(1)}</span>
-              <span className="text-muted-foreground ml-1">{unit}</span>
-            </div>
-            <motion.button
-              onClick={() => setGoalWeight(prev => Math.min(300, prev + 0.5))}
-              whileTap={{ scale: 0.9 }}
-              className="w-10 h-10 rounded-full bg-card border border-border/50 flex items-center justify-center text-lg font-bold text-foreground"
-            >
-              +
-            </motion.button>
-          </div>
-        </motion.div>
+            </motion.div>
+          );
+        })}
 
         {/* Note */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.25 }}
+          transition={{ delay: 0.35 }}
         >
           <label className="text-sm font-semibold text-foreground mb-2 block">Note (optional)</label>
           <textarea
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            placeholder="How are you feeling today?"
+            placeholder="Any observations from your InBody scan?"
             rows={2}
-            className="w-full px-4 py-3 rounded-2xl bg-muted/50 border border-border/50 text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-accent/50 transition-all resize-none"
+            className="w-full px-4 py-3 rounded-2xl bg-muted/50 border border-border/50 text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-cyan-500/50 transition-all resize-none text-sm"
           />
         </motion.div>
 
@@ -299,17 +275,17 @@ export default function LogWeightPage() {
         <motion.button
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.3 }}
+          transition={{ delay: 0.4 }}
           onClick={handleSave}
           disabled={isSaving}
           whileTap={{ scale: 0.98 }}
-          className="w-full py-4 rounded-2xl text-base font-bold flex items-center justify-center gap-2 bg-gradient-to-r from-accent to-primary text-white shadow-lg shadow-accent/30 disabled:opacity-50"
+          className="w-full py-4 rounded-2xl text-base font-bold flex items-center justify-center gap-2 bg-gradient-to-r from-cyan-500 to-blue-500 text-white shadow-lg shadow-cyan-500/20 disabled:opacity-50"
         >
-          <Scale className="w-5 h-5" />
-          {isSaving ? "Saving..." : "Save Weight"}
+          <Activity className="w-5 h-5" />
+          {isSaving ? "Saving..." : "Save InBody Result"}
         </motion.button>
 
-        <div className="h-8" />
+        <div className="h-4" />
       </MobileContent>
 
       {/* Success Overlay */}
@@ -325,13 +301,13 @@ export default function LogWeightPage() {
               initial={{ scale: 0.8, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.8, opacity: 0 }}
-              className="bg-accent/20 border border-accent/50 rounded-3xl p-8 flex flex-col items-center gap-4 mx-6"
+              className="bg-cyan-500/20 border border-cyan-500/50 rounded-3xl p-8 flex flex-col items-center gap-4 mx-6"
             >
-              <div className="w-16 h-16 rounded-full bg-accent flex items-center justify-center">
+              <div className="w-16 h-16 rounded-full bg-gradient-to-br from-cyan-500 to-blue-500 flex items-center justify-center">
                 <Check className="w-8 h-8 text-white" />
               </div>
-              <p className="text-lg font-semibold text-foreground">Weight logged!</p>
-              <p className="text-sm text-muted-foreground text-center">Keep tracking your progress.</p>
+              <p className="text-lg font-semibold text-foreground">InBody Result Saved!</p>
+              <p className="text-sm text-muted-foreground text-center">Your body composition has been recorded.</p>
             </motion.div>
           </motion.div>
         )}

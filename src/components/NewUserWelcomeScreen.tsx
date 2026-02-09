@@ -26,8 +26,8 @@ const featureCards = [
   },
   {
     icon: Scale,
-    title: "Record Your Weight",
-    description: "Keep track of your weight changes.",
+    title: "InBody Result",
+    description: "Track your body composition analysis.",
     iconColor: "text-accent",
     route: "/fitness/log-weight"
   },
