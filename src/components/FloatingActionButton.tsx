@@ -16,7 +16,7 @@ export function FloatingActionButton() {
 
   const actions = [
     { icon: GlassWater, label: "Log Water", action: handleLogWater, color: "#38bdf8" },
-    { icon: Scale, label: "Log Weight", path: "/fitness/log-weight", color: "#22d3ee" },
+    { icon: Scale, label: "InBody Result", path: "/fitness/log-weight", color: "#22d3ee" },
   ];
 
   return (

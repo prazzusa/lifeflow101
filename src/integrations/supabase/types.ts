@@ -511,6 +511,9 @@ export type Database = {
           carbs_goal: number | null
           commitment: string | null
           created_at: string
+          current_ecw: number | null
+          current_pbf: number | null
+          current_smm: number | null
           current_weight_unit: string | null
           current_weight_value: number | null
           experience: string | null
@@ -546,6 +549,9 @@ export type Database = {
           carbs_goal?: number | null
           commitment?: string | null
           created_at?: string
+          current_ecw?: number | null
+          current_pbf?: number | null
+          current_smm?: number | null
           current_weight_unit?: string | null
           current_weight_value?: number | null
           experience?: string | null
@@ -581,6 +587,9 @@ export type Database = {
           carbs_goal?: number | null
           commitment?: string | null
           created_at?: string
+          current_ecw?: number | null
+          current_pbf?: number | null
+          current_smm?: number | null
           current_weight_unit?: string | null
           current_weight_value?: number | null
           experience?: string | null
@@ -903,27 +912,36 @@ export type Database = {
       weight_logs: {
         Row: {
           created_at: string
+          ecw: number | null
           id: string
           log_date: string
           notes: string | null
+          pbf: number | null
+          smm: number | null
           user_id: string
           weight_unit: string
           weight_value: number
         }
         Insert: {
           created_at?: string
+          ecw?: number | null
           id?: string
           log_date?: string
           notes?: string | null
+          pbf?: number | null
+          smm?: number | null
           user_id: string
           weight_unit?: string
           weight_value: number
         }
         Update: {
           created_at?: string
+          ecw?: number | null
           id?: string
           log_date?: string
           notes?: string | null
+          pbf?: number | null
+          smm?: number | null
           user_id?: string
           weight_unit?: string
           weight_value?: number
