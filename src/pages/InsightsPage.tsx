@@ -432,7 +432,7 @@ function HabitsTile({ timeFilter, onTap }: { timeFilter: string; onTap: () => vo
           isDemo: false,
         });
       } else {
-        setData({ ...demoData.habits, isDemo: true });
+        setData({ completed: 0, total: 0, rate: 0, isDemo: false });
       }
     };
     fetchData();
@@ -466,7 +466,7 @@ function HabitsTile({ timeFilter, onTap }: { timeFilter: string; onTap: () => vo
             <AnimatedCounter value={data.rate} suffix="%" />
           </span>
           <span className="text-xs text-white/60">completion</span>
-          {data.isDemo && <span className="ml-1 text-[8px] text-white/40">(demo)</span>}
+          
         </div>
 
         <div className="mt-3">
