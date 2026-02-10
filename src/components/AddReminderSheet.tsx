@@ -84,6 +84,8 @@ interface ReminderData {
   customRepeatDays?: number[];
   category?: "health" | "work" | "finance" | "personal" | "reflection";
   priority?: "low" | "normal" | "high";
+  alertMinutesBefore?: string;
+  customAlertMinutes?: number;
 }
 
 interface AddReminderSheetProps {
@@ -147,6 +149,7 @@ export function AddReminderSheet({
         repeat: "never",
         category: undefined,
         priority: "normal",
+        alertMinutesBefore: "0",
       });
       // Focus title input after animation
       setTimeout(() => titleInputRef.current?.focus(), 300);
@@ -536,6 +539,81 @@ export function AddReminderSheet({
                     </motion.button>
                   </div>
 
+                   {/* Alert Before */}
+                  <div>
+                    <label className="block text-sm font-medium mb-2" style={{ color: COLORS.text.secondary }}>
+                      Alert
+                    </label>
+                    <div className="grid grid-cols-2 gap-2 mb-4">
+                      {[
+                        { label: "At time", value: "0" },
+                        { label: "15 min before", value: "15" },
+                        { label: "30 min before", value: "30" },
+                        { label: "1 hour before", value: "60" },
+                      ].map((option) => (
+                        <motion.button
+                          key={option.value}
+                          whileTap={{ scale: 0.96 }}
+                          onClick={async () => {
+                            await triggerHaptic();
+                            setFormData({ ...formData, alertMinutesBefore: option.value });
+                          }}
+                          className="px-4 py-2.5 rounded-xl text-sm font-medium"
+                          style={{
+                            background:
+                              formData.alertMinutesBefore === option.value
+                                ? `linear-gradient(135deg, ${COLORS.teal.primary}, ${COLORS.teal.deep})`
+                                : COLORS.surface.card,
+                            border: `1px solid ${COLORS.surface.border}`,
+                            color:
+                              formData.alertMinutesBefore === option.value ? COLORS.text.primary : COLORS.text.secondary,
+                          }}
+                        >
+                          {option.label}
+                        </motion.button>
+                      ))}
+                    </div>
+                    {/* Custom alert input */}
+                    <motion.button
+                      whileTap={{ scale: 0.96 }}
+                      onClick={async () => {
+                        await triggerHaptic();
+                        setFormData({ ...formData, alertMinutesBefore: "custom" });
+                      }}
+                      className="w-full px-4 py-2.5 rounded-xl text-sm font-medium mb-2"
+                      style={{
+                        background:
+                          formData.alertMinutesBefore === "custom"
+                            ? `linear-gradient(135deg, ${COLORS.teal.primary}, ${COLORS.teal.deep})`
+                            : COLORS.surface.card,
+                        border: `1px solid ${COLORS.surface.border}`,
+                        color:
+                          formData.alertMinutesBefore === "custom" ? COLORS.text.primary : COLORS.text.secondary,
+                      }}
+                    >
+                      Custom
+                    </motion.button>
+                    {formData.alertMinutesBefore === "custom" && (
+                      <div className="flex items-center gap-2 mt-2">
+                        <input
+                          type="number"
+                          min="1"
+                          max="1440"
+                          value={formData.customAlertMinutes || ""}
+                          onChange={(e) => setFormData({ ...formData, customAlertMinutes: parseInt(e.target.value) || undefined })}
+                          placeholder="Minutes"
+                          className="flex-1 px-4 py-2.5 rounded-xl text-sm"
+                          style={{
+                            background: COLORS.surface.card,
+                            border: `1px solid ${COLORS.surface.border}`,
+                            color: COLORS.text.primary,
+                          }}
+                        />
+                        <span className="text-sm" style={{ color: COLORS.text.secondary }}>min before</span>
+                      </div>
+                    )}
+                  </div>
+
                   {/* Repeat Schedule */}
                   <div>
                     <label className="block text-sm font-medium mb-2" style={{ color: COLORS.text.secondary }}>
@@ -865,16 +943,27 @@ function DatePickerModal({
         }}
       >
         <div className="flex items-center justify-between mb-4">
+          <button
+            onClick={() => setCurrentMonth(subMonths(currentMonth, 1))}
+            className="p-2 rounded-full"
+            style={{ background: COLORS.surface.card, color: COLORS.text.secondary }}
+          >
+            ‹
+          </button>
           <h3 className="text-lg font-semibold" style={{ color: COLORS.text.primary }}>
-            Select Date
+            {format(currentMonth, "MMMM yyyy")}
           </h3>
-          <button onClick={onClose} style={{ color: COLORS.text.secondary }}>
-            <X className="w-5 h-5" />
+          <button
+            onClick={() => setCurrentMonth(addMonths(currentMonth, 1))}
+            className="p-2 rounded-full"
+            style={{ background: COLORS.surface.card, color: COLORS.text.secondary }}
+          >
+            ›
           </button>
         </div>
         <div className="grid grid-cols-7 gap-1 mb-2">
-          {["S", "M", "T", "W", "T", "F", "S"].map((day) => (
-            <div key={day} className="text-center text-xs font-medium py-2" style={{ color: COLORS.text.muted }}>
+          {["S", "M", "T", "W", "T", "F", "S"].map((day, i) => (
+            <div key={`${day}-${i}`} className="text-center text-xs font-medium py-2" style={{ color: COLORS.text.muted }}>
               {day}
             </div>
           ))}
@@ -927,7 +1016,9 @@ function TimePickerModal({
 
   const handleConfirm = () => {
     const newTime = new Date();
-    newTime.setHours(isAM ? hours : hours + 12);
+    let h = hours % 12;
+    if (!isAM) h += 12;
+    newTime.setHours(h);
     newTime.setMinutes(minutes);
     newTime.setSeconds(0);
     onSelect(newTime);

@@ -179,7 +179,7 @@ export function WeightInsightTile() {
           <div className="flex items-center gap-2">
             <Scale className="w-4 h-4" style={{ color: COLORS.weightLine }} />
             <h3 className="font-semibold text-sm" style={{ color: COLORS.textPrimary }}>
-              Weight
+              InBody Result
             </h3>
           </div>
           

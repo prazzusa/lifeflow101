@@ -158,11 +158,7 @@ export default function HabitsDetailPage() {
   useEffect(() => {
     const dateStr = format(selectedDate, "yyyy-MM-dd");
     if (allHabits.length === 0) {
-      setHabits([
-        { id: "1", title: "Drink water", completed: true, completed_at: `${dateStr}T07:00:00`, created_at: dateStr, icon: "💧", category: "health" },
-        { id: "2", title: "Meditate", completed: true, completed_at: `${dateStr}T09:00:00`, created_at: dateStr, icon: "🧘", category: "mindfulness" },
-        { id: "3", title: "Journal", completed: false, completed_at: null, created_at: dateStr, icon: "📝", category: "reflection" },
-      ]);
+      setHabits([]);
       return;
     }
 
