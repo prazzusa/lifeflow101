@@ -24,6 +24,11 @@ export function RemindersCard() {
 
   useEffect(() => {
     loadReminders();
+
+    // Listen for reminder updates from AddReminderSheet
+    const handleReminderUpdated = () => loadReminders();
+    window.addEventListener("reminders-updated", handleReminderUpdated);
+    return () => window.removeEventListener("reminders-updated", handleReminderUpdated);
   }, []);
 
   const loadReminders = async () => {

@@ -262,6 +262,8 @@ export function AddReminderSheet({
         description: "Your reminder has been saved",
       });
 
+      // Notify listeners (e.g. RemindersCard on home page) to refresh
+      window.dispatchEvent(new Event("reminders-updated"));
       onSuccess?.();
       onOpenChange(false);
     } catch (error) {
@@ -298,6 +300,7 @@ export function AddReminderSheet({
             description: "Your reminder has been removed",
           });
 
+          window.dispatchEvent(new Event("reminders-updated"));
           onSuccess?.();
           onOpenChange(false);
         }
