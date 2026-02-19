@@ -143,8 +143,8 @@ export default function RemindersDetailPage() {
           .from("reminders")
           .select("*")
           .eq("user_id", session.session.user.id)
-          .gte("reminder_time", format(dateRange.start, "yyyy-MM-dd"))
-          .lte("reminder_time", format(dateRange.end, "yyyy-MM-dd"))
+          .gte("reminder_time", dateRange.start.toISOString())
+          .lte("reminder_time", dateRange.end.toISOString())
           .order("reminder_time", { ascending: true });
 
         if (data) {

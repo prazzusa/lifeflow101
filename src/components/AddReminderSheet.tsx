@@ -239,7 +239,6 @@ export function AddReminderSheet({
 
       const reminderData = {
         title: formData.title,
-        note: formData.description || null,
         reminder_time: reminderTime.toISOString(),
         icon: formData.category || "task",
         completed: false,
