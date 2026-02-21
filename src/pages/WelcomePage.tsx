@@ -138,13 +138,13 @@ export default function WelcomePage() {
         ))}
 
         {/* Content */}
-        <div className="relative z-10 flex flex-col flex-1 px-6 py-8">
+        <div className="relative z-10 flex flex-col flex-1 px-6 py-4">
           {/* Logo */}
           <motion.div
             initial={{ opacity: 0, y: -20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.2 }}
-            className="flex items-center gap-3 mb-8"
+            className="flex items-center gap-3 mb-4"
           >
             <div className="w-12 h-12 rounded-2xl gradient-primary flex items-center justify-center shadow-lg">
               <Sparkles className="w-6 h-6 text-primary-foreground" />
@@ -161,11 +161,11 @@ export default function WelcomePage() {
               transition={{ delay: 0.5 }}
               className="text-center mb-5"
             >
-              <h1 className="text-4xl font-bold text-foreground mb-4 leading-tight">
+              <h1 className="text-2xl font-bold text-foreground mb-2 leading-tight">
                 Balance Your Life,<br />
                 <span className="text-primary">One Habit at a Time</span>
               </h1>
-              <p className="text-muted-foreground text-lg leading-relaxed max-w-sm mx-auto">
+              <p className="text-muted-foreground text-sm leading-relaxed max-w-sm mx-auto">
                 A calm companion for personal, professional, and fitness growth
               </p>
             </motion.div>
