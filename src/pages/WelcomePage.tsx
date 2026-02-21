@@ -1,6 +1,6 @@
 import { motion, AnimatePresence } from "framer-motion";
 import { useState, useEffect } from "react";
-import { ArrowRight, Sparkles, Heart, Briefcase, Dumbbell, Wallet, Target, TrendingUp, Users, CheckCircle2, Zap, ChevronRight } from "lucide-react";
+import { ArrowRight, Sparkles, Heart, Briefcase, Dumbbell, Target, TrendingUp, Users, CheckCircle2, Zap, ChevronRight } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { MobileLayout } from "@/components/ui/mobile-layout";
 import { Capacitor } from "@capacitor/core";
@@ -32,14 +32,6 @@ const features = [
     color: "from-success/20 to-success/5",
     iconColor: "text-success",
     examples: ["Workout logging", "Progress tracking", "Nutrition monitoring"],
-  },
-  {
-    icon: Wallet,
-    title: "Financial Wellness",
-    description: "Manage spending, set savings goals, build financial habits",
-    color: "from-warning/20 to-warning/5",
-    iconColor: "text-warning",
-    examples: ["Expense tracking", "Savings goals", "Budget planning"],
   },
 ];
 
@@ -167,14 +159,14 @@ export default function WelcomePage() {
               initial={{ opacity: 0, y: 30 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.5 }}
-              className="text-center mb-8"
+              className="text-center mb-5"
             >
               <h1 className="text-4xl font-bold text-foreground mb-4 leading-tight">
                 Balance Your Life,<br />
                 <span className="text-primary">One Habit at a Time</span>
               </h1>
               <p className="text-muted-foreground text-lg leading-relaxed max-w-sm mx-auto">
-                A calm companion for personal, professional, fitness, and financial growth
+                A calm companion for personal, professional, and fitness growth
               </p>
             </motion.div>
 
@@ -186,33 +178,36 @@ export default function WelcomePage() {
                 animate={{ opacity: 1, x: 0 }}
                 exit={{ opacity: 0, x: -50 }}
                 transition={{ duration: 0.5 }}
-                className="mb-8"
+                className="mb-4"
               >
-              <div className={`relative rounded-3xl p-6 bg-gradient-to-br ${currentFeature.color} border border-border/50 backdrop-blur-sm`}>
-                <motion.div
-                  initial={{ scale: 0.8, rotate: -10 }}
-                  animate={{ scale: 1, rotate: 0 }}
-                  transition={{ delay: 0.2, type: "spring", stiffness: 200 }}
-                  className={`w-16 h-16 rounded-2xl bg-card/80 backdrop-blur-sm flex items-center justify-center mb-4 ${currentFeature.iconColor}`}
-                >
-                  <currentFeature.icon className="w-8 h-8" />
-                </motion.div>
+              <div className={`relative rounded-2xl p-4 bg-gradient-to-br ${currentFeature.color} border border-border/50 backdrop-blur-sm`}>
+                <div className="flex items-center gap-3 mb-3">
+                  <motion.div
+                    initial={{ scale: 0.8, rotate: -10 }}
+                    animate={{ scale: 1, rotate: 0 }}
+                    transition={{ delay: 0.2, type: "spring", stiffness: 200 }}
+                    className={`w-12 h-12 rounded-xl bg-card/80 backdrop-blur-sm flex items-center justify-center ${currentFeature.iconColor}`}
+                  >
+                    <currentFeature.icon className="w-6 h-6" />
+                  </motion.div>
+                  <div>
+                    <h3 className="text-lg font-bold text-foreground">
+                      {currentFeature.title}
+                    </h3>
+                    <p className="text-muted-foreground text-xs">
+                      {currentFeature.description}
+                    </p>
+                  </div>
+                </div>
                 
-                <h3 className="text-xl font-bold text-foreground mb-2">
-                  {currentFeature.title}
-                </h3>
-                <p className="text-muted-foreground mb-4 text-sm">
-                  {currentFeature.description}
-                </p>
-                
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap gap-1.5">
                   {currentFeature.examples.map((example, idx) => (
                     <motion.div
                       key={example}
                       initial={{ opacity: 0, scale: 0.8 }}
                       animate={{ opacity: 1, scale: 1 }}
                       transition={{ delay: 0.3 + idx * 0.1 }}
-                      className="px-3 py-1.5 rounded-full bg-card/60 backdrop-blur-sm text-xs text-foreground/80 flex items-center gap-1.5"
+                      className="px-2.5 py-1 rounded-full bg-card/60 backdrop-blur-sm text-xs text-foreground/80 flex items-center gap-1"
                     >
                       <CheckCircle2 className="w-3 h-3 text-success" />
                       {example}
@@ -221,15 +216,15 @@ export default function WelcomePage() {
                 </div>
 
                 {/* Feature indicator dots */}
-                <div className="flex justify-center gap-2 mt-6">
+                <div className="flex justify-center gap-2 mt-3">
                   {features.map((_, idx) => (
                     <motion.button
                       key={idx}
                       onClick={() => setCurrentFeatureIndex(idx)}
-                      className={`h-2 rounded-full transition-all ${
+                      className={`h-1.5 rounded-full transition-all ${
                         idx === currentFeatureIndex
-                          ? "w-6 bg-primary"
-                          : "w-2 bg-muted-foreground/30"
+                          ? "w-5 bg-primary"
+                          : "w-1.5 bg-muted-foreground/30"
                       }`}
                       whileHover={{ scale: 1.2 }}
                     />
@@ -244,7 +239,7 @@ export default function WelcomePage() {
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.8 }}
-              className="mb-8 space-y-3"
+              className="mb-4 space-y-2"
             >
               {[
                 { icon: Target, text: "Track progress across all life areas" },
