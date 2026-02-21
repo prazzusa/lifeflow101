@@ -138,7 +138,7 @@ export default function WelcomePage() {
         ))}
 
         {/* Content */}
-        <div className="relative z-10 flex flex-col flex-1 px-6 py-4">
+        <div className="relative z-10 flex flex-col flex-1 px-6 py-2">
           {/* Logo */}
           <motion.div
             initial={{ opacity: 0, y: -20 }}
@@ -159,15 +159,20 @@ export default function WelcomePage() {
               initial={{ opacity: 0, y: 30 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.5 }}
-              className="text-center mb-5"
+              className="text-center mb-3"
             >
               <h1 className="text-2xl font-bold text-foreground mb-2 leading-tight">
                 Balance Your Life,<br />
                 <span className="text-primary">One Habit at a Time</span>
               </h1>
-              <p className="text-muted-foreground text-sm leading-relaxed max-w-sm mx-auto">
+              <motion.p
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ delay: 0.8, duration: 0.6 }}
+                className="text-muted-foreground text-sm leading-snug max-w-[280px] mx-auto line-clamp-2"
+              >
                 A calm companion for personal, professional, and fitness growth
-              </p>
+              </motion.p>
             </motion.div>
 
             {/* Rotating Feature Showcase */}
@@ -239,7 +244,7 @@ export default function WelcomePage() {
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.8 }}
-              className="mb-4 space-y-2"
+              className="mb-3 space-y-1.5"
             >
               {[
                 { icon: Target, text: "Track progress across all life areas" },
