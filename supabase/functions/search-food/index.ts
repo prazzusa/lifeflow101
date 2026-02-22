@@ -115,20 +115,17 @@ serve(async (req) => {
         const carbs = getNutrient(['carbohydrate']);
         const fat = getNutrient(['total lipid', 'fat']);
 
-        // Determine serving unit based on food type
-        let servingUnit: 'g' | 'ml' | 'piece' = 'g';
+        // Determine serving unit and base serving based on food type
         const description = (food.description || '').toLowerCase();
-        if (description.includes('juice') || description.includes('milk') || description.includes('beverage') || description.includes('drink')) {
-          servingUnit = 'ml';
-        }
+        const { unit: servingUnit, serving: baseServing } = getSmartServingUnit(description, food.servingSize);
 
         return {
           fdcId: food.fdcId,
           name: sanitizeOutput(food.description || "Unknown"),
           brandOwner: sanitizeOutput(food.brandOwner || ""),
           emoji: getFoodEmoji(food.description || ""),
-          baseCalories: Math.round(calories),
-          baseServing: food.servingSize || 100,
+          baseCalories: Math.round(calories * (baseServing / 100)),
+          baseServing,
           servingUnit,
           macros: {
             protein: Math.round(protein * 10) / 10,
@@ -151,6 +148,40 @@ serve(async (req) => {
     );
   }
 });
+
+// Determine smart serving unit based on food description
+function getSmartServingUnit(description: string, apiServingSize?: number): { unit: 'g' | 'ml' | 'piece' | 'cup' | 'oz'; serving: number } {
+  const lower = description.toLowerCase();
+
+  // Drinks / liquids
+  if (lower.includes('juice') || lower.includes('milk') || lower.includes('beverage') || lower.includes('drink') ||
+      lower.includes('soda') || lower.includes('cola') || lower.includes('coffee') || lower.includes('tea') ||
+      lower.includes('smoothie') || lower.includes('shake') || lower.includes('water') || lower.includes('broth') ||
+      lower.includes('soup')) {
+    return { unit: 'ml', serving: apiServingSize || 250 };
+  }
+
+  // Items typically counted as pieces
+  const piecePatterns = [
+    'bread', 'slice', 'egg', 'banana', 'apple', 'orange', 'cookie', 'biscuit', 'muffin',
+    'donut', 'doughnut', 'bagel', 'tortilla', 'wrap', 'roll', 'croissant', 'waffle',
+    'pancake', 'taco', 'burrito', 'sandwich', 'burger', 'hot dog', 'sausage', 'bar',
+    'candy', 'piece', 'wing', 'drumstick', 'thigh', 'breast', 'fillet', 'steak',
+    'chop', 'patty', 'cake', 'pie', 'brownie', 'cupcake',
+  ];
+  if (piecePatterns.some(p => lower.includes(p))) {
+    return { unit: 'piece', serving: 1 };
+  }
+
+  // Cup-based items
+  if (lower.includes('cereal') || lower.includes('oat') || lower.includes('granola') ||
+      lower.includes('yogurt') || lower.includes('ice cream') || lower.includes('cottage cheese')) {
+    return { unit: 'cup', serving: 1 };
+  }
+
+  // Default to grams
+  return { unit: 'g', serving: apiServingSize || 100 };
+}
 
 // Sanitize output to prevent XSS
 function sanitizeOutput(str: string): string {

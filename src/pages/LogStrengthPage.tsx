@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { ChevronLeft, Dumbbell, RotateCcw, Hash, Weight, Flame, Check, Search, X, Plus } from "lucide-react";
 import { useNavigate } from "react-router-dom";
@@ -54,7 +54,7 @@ export default function LogStrengthPage() {
   const [sets, setSets] = useState(3);
   const [reps, setReps] = useState(10);
   const [weight, setWeight] = useState(45);
-  const [calories, setCalories] = useState(120);
+  const [caloriesManualOffset, setCaloriesManualOffset] = useState(0);
   const [showExercisePicker, setShowExercisePicker] = useState(false);
   const [showSuccess, setShowSuccess] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -75,6 +75,15 @@ export default function LogStrengthPage() {
   );
 
   const weekDates = generateWeekDates();
+
+  // Auto-calculate estimated calories for strength training
+  // Formula: ~0.05 cal per lb per rep across all sets (rough estimate)
+  const autoCalories = useMemo(() => {
+    const calPerRep = weight > 0 ? 0.05 * weight : 3;
+    return Math.round(sets * reps * calPerRep);
+  }, [sets, reps, weight]);
+
+  const calories = Math.max(0, autoCalories + caloriesManualOffset);
 
   // Load saved custom exercises on mount
   useEffect(() => {
@@ -282,18 +291,18 @@ export default function LogStrengthPage() {
           </div>
         </div>
 
-        {/* Calories Card */}
+        {/* Calories Card - Auto-calculated */}
         <div className="w-full mb-4 p-4 rounded-2xl bg-card border border-border/50 border-l-4 border-l-warning">
           <div className="flex items-center gap-4">
             <div className="w-12 h-12 rounded-xl bg-warning/20 flex items-center justify-center">
               <Flame className="w-6 h-6 text-warning" />
             </div>
             <div className="flex-1">
-              <p className="text-sm text-muted-foreground">Calories (optional)</p>
+              <p className="text-sm text-muted-foreground">Estimated Calories</p>
               <div className="flex items-center gap-3 mt-1">
                 <motion.button
                   whileTap={{ scale: 0.9 }}
-                  onClick={() => setCalories(Math.max(0, calories - 10))}
+                  onClick={() => setCaloriesManualOffset(caloriesManualOffset - 10)}
                   className="w-9 h-9 rounded-full bg-warning/20 text-warning font-bold text-lg"
                 >
                   −
@@ -303,12 +312,13 @@ export default function LogStrengthPage() {
                 </span>
                 <motion.button
                   whileTap={{ scale: 0.9 }}
-                  onClick={() => setCalories(calories + 10)}
+                  onClick={() => setCaloriesManualOffset(caloriesManualOffset + 10)}
                   className="w-9 h-9 rounded-full bg-warning/20 text-warning font-bold text-lg"
                 >
                   +
                 </motion.button>
               </div>
+              <p className="text-xs text-muted-foreground/60 mt-1">Auto-estimated • adjust with +/−</p>
             </div>
           </div>
         </div>
