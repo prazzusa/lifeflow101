@@ -117,20 +117,33 @@ serve(async (req) => {
 
         // Determine serving unit and base serving based on food type
         const description = (food.description || '').toLowerCase();
-        const { unit: servingUnit, serving: baseServing } = getSmartServingUnit(description, food.servingSize);
+        const servingInfo = getSmartServingUnit(description, food.servingSize);
+        const { unit: servingUnit, serving: baseServing } = servingInfo;
+
+        // Calculate calories: USDA nutrients are per 100g
+        // For piece items, use the gram weight per piece to get accurate calories
+        let calorieMultiplier: number;
+        if (servingInfo.gramsPerPiece) {
+          calorieMultiplier = servingInfo.gramsPerPiece / 100;
+        } else if (servingUnit === 'cup') {
+          // Approximate: 1 cup ≈ 240ml ≈ varying grams, use apiServingSize or 240
+          calorieMultiplier = (food.servingSize || 240) / 100;
+        } else {
+          calorieMultiplier = baseServing / 100;
+        }
 
         return {
           fdcId: food.fdcId,
           name: sanitizeOutput(food.description || "Unknown"),
           brandOwner: sanitizeOutput(food.brandOwner || ""),
           emoji: getFoodEmoji(food.description || ""),
-          baseCalories: Math.round(calories * (baseServing / 100)),
+          baseCalories: Math.round(calories * calorieMultiplier),
           baseServing,
           servingUnit,
           macros: {
-            protein: Math.round(protein * 10) / 10,
-            carbs: Math.round(carbs * 10) / 10,
-            fat: Math.round(fat * 10) / 10,
+            protein: Math.round(protein * calorieMultiplier * 10) / 10,
+            carbs: Math.round(carbs * calorieMultiplier * 10) / 10,
+            fat: Math.round(fat * calorieMultiplier * 10) / 10,
           },
         };
       });
@@ -150,7 +163,7 @@ serve(async (req) => {
 });
 
 // Determine smart serving unit based on food description
-function getSmartServingUnit(description: string, apiServingSize?: number): { unit: 'g' | 'ml' | 'piece' | 'cup' | 'oz'; serving: number } {
+function getSmartServingUnit(description: string, apiServingSize?: number): { unit: 'g' | 'ml' | 'piece' | 'cup' | 'oz'; serving: number; gramsPerPiece?: number } {
   const lower = description.toLowerCase();
 
   // Drinks / liquids
@@ -161,16 +174,23 @@ function getSmartServingUnit(description: string, apiServingSize?: number): { un
     return { unit: 'ml', serving: apiServingSize || 250 };
   }
 
-  // Items typically counted as pieces
-  const piecePatterns = [
-    'bread', 'slice', 'egg', 'banana', 'apple', 'orange', 'cookie', 'biscuit', 'muffin',
-    'donut', 'doughnut', 'bagel', 'tortilla', 'wrap', 'roll', 'croissant', 'waffle',
-    'pancake', 'taco', 'burrito', 'sandwich', 'burger', 'hot dog', 'sausage', 'bar',
-    'candy', 'piece', 'wing', 'drumstick', 'thigh', 'breast', 'fillet', 'steak',
-    'chop', 'patty', 'cake', 'pie', 'brownie', 'cupcake',
-  ];
-  if (piecePatterns.some(p => lower.includes(p))) {
-    return { unit: 'piece', serving: 1 };
+  // Items typically counted as pieces – map to typical gram weight per piece
+  const pieceWeights: Record<string, number> = {
+    'bread': 30, 'slice': 30, 'egg': 50, 'banana': 120, 'apple': 180,
+    'orange': 150, 'cookie': 30, 'biscuit': 25, 'muffin': 115,
+    'donut': 60, 'doughnut': 60, 'bagel': 100, 'tortilla': 45,
+    'wrap': 60, 'roll': 50, 'croissant': 60, 'waffle': 75,
+    'pancake': 75, 'taco': 55, 'burrito': 200, 'sandwich': 150,
+    'burger': 200, 'hot dog': 100, 'sausage': 75, 'bar': 40,
+    'candy': 15, 'piece': 50, 'wing': 45, 'drumstick': 75,
+    'thigh': 115, 'breast': 175, 'fillet': 170, 'steak': 225,
+    'chop': 150, 'patty': 115, 'cake': 80, 'pie': 125,
+    'brownie': 60, 'cupcake': 65,
+  };
+  for (const [pattern, grams] of Object.entries(pieceWeights)) {
+    if (lower.includes(pattern)) {
+      return { unit: 'piece', serving: 1, gramsPerPiece: grams };
+    }
   }
 
   // Cup-based items
