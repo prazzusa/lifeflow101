@@ -1,42 +1,16 @@
 import { useState, useEffect, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { ChevronLeft, Dumbbell, RotateCcw, Hash, Weight, Flame, Check, Search, X, Plus } from "lucide-react";
+import { ChevronLeft, Dumbbell, RotateCcw, Hash, Weight, Flame, Check, Search, X, Plus, Filter } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { MobileLayout, MobileContent } from "@/components/ui/mobile-layout";
 import { format, addDays, subDays, isSameDay } from "date-fns";
 import { supabase } from "@/integrations/supabase/client";
+import { getExerciseNames, searchExercises, getStrengthExercises, getMuscleGroupsForExercises, type Exercise } from "@/lib/exerciseDatabase";
 
-const defaultStrengthExercises = [
-  // Upper Body - Chest
-  "Bench Press", "Incline Bench Press", "Decline Bench Press", "Dumbbell Press", "Chest Fly",
-  "Push-ups", "Dips", "Cable Crossover",
-  
-  // Upper Body - Back
-  "Deadlift", "Lat Pulldown", "Pull-ups", "Bent Over Row", "T-Bar Row",
-  "Seated Row", "Cable Row", "Face Pull", "Shrugs",
-  
-  // Upper Body - Shoulders
-  "Shoulder Press", "Overhead Press", "Lateral Raise", "Front Raise", "Rear Delt Fly",
-  "Arnold Press", "Upright Row",
-  
-  // Upper Body - Arms
-  "Bicep Curl", "Hammer Curl", "Preacher Curl", "Concentration Curl", "Tricep Extension",
-  "Tricep Dips", "Overhead Tricep Extension", "Tricep Pushdown", "Close Grip Bench Press",
-  
-  // Lower Body - Legs
-  "Squat", "Leg Press", "Lunges", "Leg Curl", "Leg Extension", "Romanian Deadlift",
-  "Bulgarian Split Squat", "Calf Raise", "Hip Thrust", "Step-ups",
-  
-  // Core
-  "Plank", "Crunches", "Russian Twist", "Leg Raises", "Mountain Climbers",
-  "Dead Bug", "Bicycle Crunches", "Side Plank",
-  
-  // Full Body
-  "Burpees", "Kettlebell Swing", "Clean and Press", "Thruster",
-  
-  // Other
-  "Farmer's Walk", "Turkish Get-up", "Pallof Press"
-];
+// Get all strength exercise names from database (200+ exercises)
+const defaultStrengthExercises = getExerciseNames("strength");
+const strengthExerciseData = getStrengthExercises();
+const availableMuscleGroups = getMuscleGroupsForExercises(strengthExerciseData);
 
 const generateWeekDates = () => {
   const today = new Date();
@@ -65,14 +39,26 @@ export default function LogStrengthPage() {
     const saved = localStorage.getItem("goals360_custom_exercises");
     return saved ? JSON.parse(saved) : [];
   });
+  const [selectedMuscleGroup, setSelectedMuscleGroup] = useState<string | null>(null);
 
   // Combine default and custom exercises
-  const allExercises = [...defaultStrengthExercises, ...customExercises].sort();
+  const allExercises = [...new Set([...defaultStrengthExercises, ...customExercises])].sort();
 
-  // Filter exercises based on search
-  const filteredExercises = allExercises.filter(exercise =>
-    exercise.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  // Filter exercises based on search and muscle group
+  const filteredExercises = useMemo(() => {
+    if (selectedMuscleGroup || searchQuery.trim()) {
+      const dbResults = searchExercises(searchQuery, {
+        type: "strength",
+        muscleGroup: selectedMuscleGroup || undefined,
+      }).map(e => e.name);
+      // Also include matching custom exercises
+      const matchingCustom = customExercises.filter(e =>
+        e.toLowerCase().includes(searchQuery.toLowerCase())
+      );
+      return [...new Set([...dbResults, ...matchingCustom])].sort();
+    }
+    return allExercises;
+  }, [searchQuery, selectedMuscleGroup, allExercises, customExercises]);
 
   const weekDates = generateWeekDates();
 
@@ -346,6 +332,7 @@ export default function LogStrengthPage() {
                 setSearchQuery("");
                 setShowCreateExercise(false);
                 setNewExerciseName("");
+                setSelectedMuscleGroup(null);
               }}
             >
               <motion.div
@@ -369,6 +356,7 @@ export default function LogStrengthPage() {
                       setSearchQuery("");
                       setShowCreateExercise(false);
                       setNewExerciseName("");
+                      setSelectedMuscleGroup(null);
                     }}
                     className="w-8 h-8 rounded-full bg-muted/50 flex items-center justify-center"
                   >
@@ -400,7 +388,35 @@ export default function LogStrengthPage() {
                   )}
                 </div>
 
-                {/* Create New Exercise Button */}
+                {/* Muscle Group Filter */}
+                <div className="flex gap-2 overflow-x-auto pb-3 mb-3 -mx-1 px-1 scrollbar-hide">
+                  <motion.button
+                    whileTap={{ scale: 0.95 }}
+                    onClick={() => setSelectedMuscleGroup(null)}
+                    className={`whitespace-nowrap px-3 py-1.5 rounded-full text-xs font-medium transition-all ${
+                      !selectedMuscleGroup
+                        ? "bg-accent text-white"
+                        : "bg-muted/50 text-muted-foreground border border-border/50"
+                    }`}
+                  >
+                    All
+                  </motion.button>
+                  {availableMuscleGroups.map((group) => (
+                    <motion.button
+                      key={group}
+                      whileTap={{ scale: 0.95 }}
+                      onClick={() => setSelectedMuscleGroup(selectedMuscleGroup === group ? null : group)}
+                      className={`whitespace-nowrap px-3 py-1.5 rounded-full text-xs font-medium capitalize transition-all ${
+                        selectedMuscleGroup === group
+                          ? "bg-accent text-white"
+                          : "bg-muted/50 text-muted-foreground border border-border/50"
+                      }`}
+                    >
+                      {group}
+                    </motion.button>
+                  ))}
+                </div>
+
                 {!showCreateExercise && (
                   <motion.button
                     initial={{ opacity: 0, y: -10 }}
@@ -491,6 +507,7 @@ export default function LogStrengthPage() {
                             setSearchQuery("");
                             setShowCreateExercise(false);
                             setNewExerciseName("");
+                            setSelectedMuscleGroup(null);
                           }}
                           className={`w-full p-4 rounded-xl text-left transition-colors flex items-center justify-between ${
                             selectedExercise === exercise

@@ -5,22 +5,13 @@ import { useNavigate } from "react-router-dom";
 import { MobileLayout, MobileContent } from "@/components/ui/mobile-layout";
 import { format, addDays, subDays, isSameDay } from "date-fns";
 import { supabase } from "@/integrations/supabase/client";
+import { getExerciseNames, caloriesPerMinuteMap, searchExercises } from "@/lib/exerciseDatabase";
 
-const cardioExercises = [
-  "Running", "Walking", "Cycling", "Swimming", "Jump Rope", "Elliptical", "Rowing", "Hiking",
-  "Stair Climbing", "Dancing", "Kickboxing", "Aerobics", "Skating", "Skiing", "Tennis",
-  "Basketball", "Soccer", "Badminton", "Boxing", "Martial Arts", "Yoga", "Pilates",
-  "HIIT", "Treadmill", "Stationary Bike", "Zumba",
-];
+// Get all cardio exercise names from database (45+ exercises)
+const cardioExercises = getExerciseNames("cardio");
 
-// Calories burned per minute (approximate) for each exercise at moderate intensity
-const caloriesPerMinute: Record<string, number> = {
-  "Running": 11, "Walking": 4.5, "Cycling": 8, "Swimming": 10, "Jump Rope": 12,
-  "Elliptical": 8, "Rowing": 9, "Hiking": 7, "Stair Climbing": 9, "Dancing": 6,
-  "Kickboxing": 10, "Aerobics": 7, "Skating": 7, "Skiing": 8, "Tennis": 8,
-  "Basketball": 8, "Soccer": 9, "Badminton": 6, "Boxing": 10, "Martial Arts": 9,
-  "Yoga": 3, "Pilates": 4, "HIIT": 12, "Treadmill": 10, "Stationary Bike": 7, "Zumba": 8,
-};
+// Use the shared calorie map
+const caloriesPerMinute = caloriesPerMinuteMap;
 
 const generateWeekDates = () => {
   const today = new Date();
@@ -69,9 +60,9 @@ export default function LogCardioPage() {
     setCaloriesManualOffset(0);
   };
 
-  const filteredExercises = cardioExercises.filter(e =>
-    e.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  const filteredExercises = searchQuery.trim()
+    ? searchExercises(searchQuery, { type: "cardio" }).map(e => e.name)
+    : cardioExercises;
 
   const handleCreateExercise = () => {
     if (customExercise.trim()) {
