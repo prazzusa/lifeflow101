@@ -534,7 +534,23 @@ export default function HomePage() {
   }
 
   if (!habitsInitialized || isLoading) {
-    return null;
+    return (
+      <MobileLayout className="cosmic-bg">
+        <div className="px-4 pt-safe-top pb-2 flex items-center justify-between"
+          style={{ background: "linear-gradient(180deg, #2A123D, #0B0F1A)" }}>
+          <div className="h-7 w-32 rounded bg-muted/20 animate-pulse" />
+          <div className="flex gap-2">
+            <div className="w-9 h-9 rounded-full bg-muted/20 animate-pulse" />
+            <div className="w-9 h-9 rounded-full bg-muted/20 animate-pulse" />
+          </div>
+        </div>
+        <div className="px-4 pt-6 space-y-4">
+          <div className="h-40 rounded-3xl bg-muted/10 animate-pulse" />
+          <div className="h-24 rounded-3xl bg-muted/10 animate-pulse" />
+          <div className="h-32 rounded-3xl bg-muted/10 animate-pulse" />
+        </div>
+      </MobileLayout>
+    );
   }
 
   return (

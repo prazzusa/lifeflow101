@@ -1,5 +1,4 @@
 import { ReactNode } from "react";
-import { motion } from "framer-motion";
 
 interface MobileLayoutProps {
   children: ReactNode;
@@ -10,13 +9,9 @@ interface MobileLayoutProps {
 export function MobileLayout({ children, className = "" }: MobileLayoutProps) {
   return (
     <div className={`min-h-screen max-w-[430px] mx-auto relative ${className}`}>
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        className="min-h-screen"
-      >
+      <div className="min-h-screen">
         {children}
-      </motion.div>
+      </div>
     </div>
   );
 }
