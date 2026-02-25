@@ -102,18 +102,33 @@ serve(async (req) => {
       
       // Transform results to our format
       foods = (data.foods || []).map((food: FoodSearchResult) => {
-        // Extract key nutrients
-        const getNutrient = (names: string[]) => {
+        // Extract key nutrients with precise matching to avoid false positives
+        const getNutrient = (names: string[], preferredUnit?: string) => {
+          // First try exact-ish match with preferred unit (e.g. KCAL not kJ for energy)
+          if (preferredUnit) {
+            const exact = food.foodNutrients?.find(n =>
+              names.some(name => n.nutrientName?.toLowerCase().includes(name.toLowerCase())) &&
+              n.unitName?.toLowerCase() === preferredUnit.toLowerCase()
+            );
+            if (exact) return exact.value || 0;
+          }
           const nutrient = food.foodNutrients?.find(n => 
             names.some(name => n.nutrientName?.toLowerCase().includes(name.toLowerCase()))
           );
           return nutrient?.value || 0;
         };
 
-        const calories = getNutrient(['energy', 'calories']);
+        // Energy: prefer KCAL unit to avoid grabbing kJ (which is ~4.2x higher)
+        const calories = getNutrient(['energy'], 'kcal');
+        // Protein: "Protein" is unambiguous
         const protein = getNutrient(['protein']);
+        // Carbs: "Carbohydrate, by difference" – unambiguous with 'carbohydrate'
         const carbs = getNutrient(['carbohydrate']);
-        const fat = getNutrient(['total lipid', 'fat']);
+        // Fat: use 'total lipid' first to avoid matching "Fatty acids, total saturated"
+        const fatNutrient = food.foodNutrients?.find(n =>
+          n.nutrientName?.toLowerCase().includes('total lipid')
+        );
+        const fat = fatNutrient?.value || getNutrient(['total fat']);
 
         // Determine serving unit and base serving based on food type
         const description = (food.description || '').toLowerCase();
