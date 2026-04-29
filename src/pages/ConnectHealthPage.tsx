@@ -57,7 +57,7 @@ export default function ConnectHealthPage() {
         token_type: "Bearer",
         scope: "read",
         metadata: { source: "demo-connect" },
-      }, { onConflict: "user_id,provider" });
+      } as any, { onConflict: "user_id,provider" });
 
     if (error) {
       toast({ title: "Could not connect provider", description: error.message });

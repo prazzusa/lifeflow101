@@ -135,7 +135,7 @@ export function useUserSettings() {
       .upsert({
         user_id: userId,
         [dbKey]: value,
-      }, { onConflict: "user_id" });
+      } as any, { onConflict: "user_id" });
   }, [userId]);
 
   const updateMultipleSettings = useCallback(async (updates: Partial<UserSettings>) => {
@@ -166,7 +166,7 @@ export function useUserSettings() {
 
     await supabase
       .from("user_settings")
-      .update(dbUpdates)
+      .update(dbUpdates as any)
       .eq("user_id", userId);
   }, [userId]);
 
