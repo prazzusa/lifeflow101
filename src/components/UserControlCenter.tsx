@@ -96,7 +96,7 @@ export function UserControlCenter({ isOpen, onClose, profile }: UserControlCente
   const updateProfile = async (patch: Record<string, any>) => {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return;
-    await supabase.from("profiles").update(patch).eq("user_id", user.id);
+    await supabase.from("profiles").update(patch as any).eq("user_id", user.id);
     setSettings((prev) => ({ ...prev, ...patch }));
     localStorage.setItem("goals360_profile_prefs", JSON.stringify({ ...settings, ...patch }));
   };
