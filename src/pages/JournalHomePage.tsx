@@ -7,6 +7,7 @@ import { BottomNav } from "@/components/BottomNav";
 import { supabase } from "@/integrations/supabase/client";
 import { format } from "date-fns";
 import { JournalInsightsPanel } from "@/components/journal/JournalInsightsPanel";
+import { PullToRefresh } from "@/components/PullToRefresh";
 
 interface Goal {
   id: string;
@@ -130,6 +131,7 @@ export default function JournalHomePage() {
 
   return (
     <MobileLayout>
+     <PullToRefresh onRefresh={fetchRecentData}>
       <motion.header
         initial={{ opacity: 0, y: -20 }}
         animate={{ opacity: 1, y: 0 }}
@@ -148,6 +150,17 @@ export default function JournalHomePage() {
       </motion.header>
 
       <MobileContent className="space-y-6 px-4">
+        {/* Loading skeletons */}
+        {isLoading && (
+          <div className="space-y-3">
+            {[1, 2, 3, 4].map((i) => (
+              <div key={i} className="h-20 rounded-3xl bg-white/5 animate-pulse" />
+            ))}
+          </div>
+        )}
+
+        {!isLoading && (
+        <>
         {/* Navigation Cards */}
         <div className="space-y-4">
           {journalOptions.map((option, index) => {
@@ -288,7 +301,10 @@ export default function JournalHomePage() {
         )}
 
         <div className="h-24" />
+        </>
+        )}
       </MobileContent>
+     </PullToRefresh>
 
       <BottomNav />
     </MobileLayout>

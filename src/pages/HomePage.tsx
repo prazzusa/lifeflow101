@@ -13,6 +13,7 @@ import { BottomNav } from "@/components/BottomNav";
 import { FloatingActionButton } from "@/components/FloatingActionButton";
 import { NewUserWelcomeScreen } from "@/components/NewUserWelcomeScreen";
 import { InteractiveTour } from "@/components/InteractiveTour";
+import { MemoryLaneCard } from "@/components/MemoryLaneCard";
 import { Bell, Sparkles, CheckSquare, Dumbbell, Apple, Heart } from "lucide-react";
 import { useUserProfile } from "@/hooks/useUserProfile";
 import { useAdaptiveSuggestions } from "@/hooks/useAdaptiveSuggestions";
@@ -780,6 +781,9 @@ export default function HomePage() {
             onAdjust={goalMetrics.status === "at_risk" ? handleAdjustGoal : undefined}
           />
         )}
+
+        {/* Memory Lane — "A month ago today" */}
+        <MemoryLaneCard />
 
         {/* Completed Today */}
         <motion.div

@@ -35,6 +35,7 @@ import {
 } from "recharts";
 import { supabase } from "@/integrations/supabase/client";
 import { format, subDays, startOfYear, differenceInDays } from "date-fns";
+import { PullToRefresh } from "@/components/PullToRefresh";
 
 // Time filters including YTD
 const timeFilters = [
@@ -589,12 +590,20 @@ export default function InsightsPage() {
   const navigate = useNavigate();
   const [timeFilter, setTimeFilter] = useState("30D");
   const [showFilterMenu, setShowFilterMenu] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
 
   const currentFilterLabel = timeFilters.find((f) => f.id === timeFilter)?.label || "Last 30 Days";
+
+  const handleRefresh = async () => {
+    setRefreshKey((k) => k + 1);
+    // Small calm delay so the spinner is visible
+    await new Promise((r) => setTimeout(r, 350));
+  };
 
   return (
     <MobileLayout>
       <div className="min-h-screen bg-gradient-to-b from-[#141822] to-[#0E1117] overflow-y-auto pb-24">
+       <PullToRefresh onRefresh={handleRefresh}>
         {/* Header */}
         <motion.div initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }} className="px-5 pt-6 pb-4">
           <div className="flex items-center justify-between mb-4">
@@ -659,7 +668,7 @@ export default function InsightsPage() {
         <div className="px-4 pb-6">
           <AnimatePresence mode="wait">
             <motion.div
-              key={timeFilter}
+              key={`${timeFilter}-${refreshKey}`}
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
@@ -675,8 +684,8 @@ export default function InsightsPage() {
 
         {/* Weight & HappySpark Tiles - Full width */}
         <div className="px-4 pb-6 space-y-3">
-          <WeightInsightTile />
-          <HappySparkTile />
+          <WeightInsightTile key={`w-${refreshKey}`} />
+          <HappySparkTile key={`h-${refreshKey}`} />
         </div>
 
         {/* Behavioural Analysis */}
@@ -697,6 +706,7 @@ export default function InsightsPage() {
           </motion.button>
         </div>
 
+       </PullToRefresh>
       </div>
 
       <BottomNav />

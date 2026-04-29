@@ -2,6 +2,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Bell, Phone, Calendar, CheckCircle2, Clock, Circle, CheckCircle } from "lucide-react";
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
 
 interface Reminder {
   id: string;
@@ -65,27 +66,49 @@ export function RemindersCard() {
     const reminder = reminders.find(r => r.id === id);
     if (!reminder) return;
 
+    const wasCompleted = reminder.completed;
+    const nextCompleted = !wasCompleted;
+
     // Optimistic update
-    setReminders(prev => prev.map(r => 
-      r.id === id ? { ...r, completed: !r.completed } : r
+    setReminders(prev => prev.map(r =>
+      r.id === id ? { ...r, completed: nextCompleted } : r
     ));
 
-    try {
+    const persist = async (completed: boolean) => {
       const { data: { user } } = await supabase.auth.getUser();
-      if (user) {
-        await supabase
-          .from('reminders')
-          .update({ 
-            completed: !reminder.completed,
-            completed_at: !reminder.completed ? new Date().toISOString() : null
-          })
-          .eq('id', id)
-          .eq('user_id', user.id);
+      if (!user) return;
+      await supabase
+        .from('reminders')
+        .update({
+          completed,
+          completed_at: completed ? new Date().toISOString() : null
+        })
+        .eq('id', id)
+        .eq('user_id', user.id);
+    };
+
+    try {
+      await persist(nextCompleted);
+
+      // Calm undo toast (only when marking complete — undo a misclick)
+      if (nextCompleted) {
+        toast(`Marked complete · ${reminder.title}`, {
+          action: {
+            label: "Undo",
+            onClick: () => {
+              setReminders(prev => prev.map(r =>
+                r.id === id ? { ...r, completed: false } : r
+              ));
+              persist(false).catch(() => {});
+            },
+          },
+          duration: 4000,
+        });
       }
     } catch (error) {
       // Revert on error
-      setReminders(prev => prev.map(r => 
-        r.id === id ? { ...r, completed: reminder.completed } : r
+      setReminders(prev => prev.map(r =>
+        r.id === id ? { ...r, completed: wasCompleted } : r
       ));
     }
   };
