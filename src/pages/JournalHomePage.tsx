@@ -301,7 +301,10 @@ export default function JournalHomePage() {
         )}
 
         <div className="h-24" />
+        </>
+        )}
       </MobileContent>
+     </PullToRefresh>
 
       <BottomNav />
     </MobileLayout>
