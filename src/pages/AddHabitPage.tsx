@@ -312,6 +312,12 @@ export default function AddHabitPage() {
 
         <div className="h-8" />
       </MobileContent>
+      <PaywallSheet
+        open={paywallOpen}
+        onClose={() => setPaywallOpen(false)}
+        feature="unlimited_habits"
+        currentPlan={plan}
+      />
     </MobileLayout>
   );
 }
