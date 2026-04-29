@@ -418,21 +418,33 @@ export default function OnboardingPage() {
     return () => subscription.unsubscribe();
   }, [navigate]);
 
-  // Check for saved progress on mount
+  // Check for saved progress on mount (only after we know the auth state)
   useEffect(() => {
-    const progress = loadProgress();
+    purgeLegacyProgress();
+  }, []);
+
+  // When auth state is known, load progress scoped to that user
+  useEffect(() => {
+    // If signed in, drop any anonymous draft to prevent cross-account leakage
+    if (authUserId) {
+      localStorage.removeItem(ANON_STORAGE_KEY);
+    }
+    const progress = loadProgress(authUserId);
     if (progress && progress.stepIndex > 0) {
       setSavedProgress(progress);
       setShowResumePrompt(true);
+    } else {
+      setSavedProgress(null);
+      setShowResumePrompt(false);
     }
-  }, []);
+  }, [authUserId]);
 
   // Save progress on state/step change
   useEffect(() => {
     if (stepIndex > 0) {
-      saveProgress(stepIndex, state);
+      saveProgress(stepIndex, state, authUserId);
     }
-  }, [stepIndex, state]);
+  }, [stepIndex, state, authUserId]);
 
   // Handle resume
   const handleResume = () => {
@@ -445,7 +457,7 @@ export default function OnboardingPage() {
 
   // Handle start fresh
   const handleStartFresh = () => {
-    clearProgress();
+    clearProgress(authUserId);
     setShowResumePrompt(false);
   };
 
