@@ -36,6 +36,8 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { format, subDays, startOfYear, differenceInDays } from "date-fns";
 import { PullToRefresh } from "@/components/PullToRefresh";
+import { WeeklyDigestCard } from "@/components/insights/WeeklyDigestCard";
+import { MoodCorrelationsCard } from "@/components/insights/MoodCorrelationsCard";
 
 // Time filters including YTD
 const timeFilters = [
@@ -686,6 +688,12 @@ export default function InsightsPage() {
         <div className="px-4 pb-6 space-y-3">
           <WeightInsightTile key={`w-${refreshKey}`} />
           <HappySparkTile key={`h-${refreshKey}`} />
+        </div>
+
+        {/* AI-powered insights */}
+        <div className="px-4 pb-6 space-y-3">
+          <WeeklyDigestCard key={`wd-${refreshKey}`} />
+          <MoodCorrelationsCard key={`mc-${refreshKey}`} />
         </div>
 
         {/* Behavioural Analysis */}
