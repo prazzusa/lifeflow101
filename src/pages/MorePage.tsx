@@ -89,7 +89,42 @@ export default function MorePage() {
         </div>
       </motion.header>
 
+      <TrialBanner />
+
       <MobileContent className="space-y-6 px-4">
+        {/* Subscription card */}
+        <motion.button
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.05 }}
+          onClick={() => navigate("/upgrade")}
+          whileTap={{ scale: 0.98 }}
+          className={`w-full rounded-3xl p-5 border text-left ${
+            plan === "premium"
+              ? "border-amber-500/30 bg-gradient-to-br from-amber-500/15 to-amber-500/5"
+              : plan === "standard"
+              ? "border-teal-500/30 bg-gradient-to-br from-teal-500/15 to-teal-500/5"
+              : "border-white/10 bg-white/5"
+          }`}
+        >
+          <div className="flex items-center gap-4">
+            <div className={`w-12 h-12 rounded-2xl flex items-center justify-center ${
+              plan === "premium"
+                ? "bg-amber-500/20 text-amber-300"
+                : plan === "standard"
+                ? "bg-teal-500/20 text-teal-300"
+                : "bg-white/10 text-white/70"
+            }`}>
+              <Sparkles className="w-6 h-6" />
+            </div>
+            <div className="flex-1 min-w-0">
+              <h3 className="text-base font-semibold text-foreground">{planLabel} plan</h3>
+              <p className="text-xs text-[#B8B3D6] truncate">{subStatusText}</p>
+            </div>
+            <ChevronRight className="w-5 h-5 text-[#8B87A6]" />
+          </div>
+        </motion.button>
+
         {/* Profile Card */}
         <motion.button
           initial={{ opacity: 0, y: 20 }}
