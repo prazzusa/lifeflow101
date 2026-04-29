@@ -654,7 +654,7 @@ export default function OnboardingPage() {
   useEffect(() => {
     if (!oauthFlow || !isAuthenticated || !authUserId || hasCompletedOAuthRef.current) return;
     hasCompletedOAuthRef.current = true;
-    const progress = loadProgress();
+    const progress = loadProgress(authUserId);
     const profileState = progress?.state || state;
     completeOnboarding(authUserId, profileState).catch(() => {
       hasCompletedOAuthRef.current = false;
