@@ -75,7 +75,17 @@ const SKIPPABLE_STEPS: StepType[] = [
   "energyPattern",
 ];
 
-const STORAGE_KEY = "goals360_onboarding_progress";
+const STORAGE_KEY_BASE = "goals360_onboarding_progress";
+const ANON_STORAGE_KEY = `${STORAGE_KEY_BASE}__anon`;
+const getStorageKey = (userId: string | null) =>
+  userId ? `${STORAGE_KEY_BASE}__${userId}` : ANON_STORAGE_KEY;
+
+// Remove any legacy global key from older versions to prevent cross-user leakage
+function purgeLegacyProgress() {
+  try {
+    localStorage.removeItem(STORAGE_KEY_BASE);
+  } catch {}
+}
 
 // Persona Types
 type PersonaType = "balanced" | "fitness-focused" | "professional-driven" | "wellness-seeker" | "holistic-achiever" | "getting-started";
