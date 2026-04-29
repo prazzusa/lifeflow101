@@ -35,6 +35,7 @@ import {
 } from "recharts";
 import { supabase } from "@/integrations/supabase/client";
 import { format, subDays, startOfYear, differenceInDays } from "date-fns";
+import { PullToRefresh } from "@/components/PullToRefresh";
 
 // Time filters including YTD
 const timeFilters = [
