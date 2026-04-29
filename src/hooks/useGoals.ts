@@ -27,50 +27,57 @@ export function useGoals() {
 
   useEffect(() => {
     let isMounted = true;
+    let channel: ReturnType<typeof supabase.channel> | null = null;
 
-    const fetchGoals = async () => {
+    const fetchGoals = async (userId: string) => {
+      const { data, error } = await supabase
+        .from("goals")
+        .select(
+          "id, title, description, category, goal_type, target_value, current_value, unit, status, start_date, end_date, completed, completed_at, adjusted_target_value, adjustment_reason, parent_goal_id"
+        )
+        .eq("user_id", userId)
+        .order("created_at", { ascending: false });
+
+      if (error) throw error;
+      if (isMounted) setGoals(data || []);
+    };
+
+    const init = async () => {
       setIsLoading(true);
       setError(null);
 
       try {
         const { data: session } = await supabase.auth.getSession();
-        if (!session.session?.user) {
-          if (isMounted) {
-            setGoals([]);
-          }
+        const userId = session.session?.user?.id;
+        if (!userId) {
+          if (isMounted) setGoals([]);
           return;
         }
 
-        const { data, error } = await supabase
-          .from("goals")
-          .select(
-            "id, title, description, category, goal_type, target_value, current_value, unit, status, start_date, end_date, completed, completed_at, adjusted_target_value, adjustment_reason, parent_goal_id"
+        await fetchGoals(userId);
+
+        channel = supabase
+          .channel(`goals-${userId}`)
+          .on(
+            "postgres_changes",
+            { event: "*", schema: "public", table: "goals", filter: `user_id=eq.${userId}` },
+            () => {
+              fetchGoals(userId).catch(() => {});
+            }
           )
-          .eq("user_id", session.session.user.id)
-          .order("created_at", { ascending: false });
-
-        if (error) {
-          throw error;
-        }
-
-        if (isMounted) {
-          setGoals(data || []);
-        }
+          .subscribe();
       } catch (err: any) {
-        if (isMounted) {
-          setError(err?.message || "Unable to load goals.");
-        }
+        if (isMounted) setError(err?.message || "Unable to load goals.");
       } finally {
-        if (isMounted) {
-          setIsLoading(false);
-        }
+        if (isMounted) setIsLoading(false);
       }
     };
 
-    fetchGoals();
+    init();
 
     return () => {
       isMounted = false;
+      if (channel) supabase.removeChannel(channel);
     };
   }, []);
 
