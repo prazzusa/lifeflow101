@@ -706,6 +706,7 @@ export default function InsightsPage() {
           </motion.button>
         </div>
 
+       </PullToRefresh>
       </div>
 
       <BottomNav />
