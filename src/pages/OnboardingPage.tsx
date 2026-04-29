@@ -276,18 +276,27 @@ const pageVariants = {
   }),
 };
 
-// Save progress to localStorage
-function saveProgress(stepIndex: number, state: OnboardingState) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify({ stepIndex, state, savedAt: Date.now() }));
+// Save progress to localStorage (scoped per user, or anon)
+function saveProgress(stepIndex: number, state: OnboardingState, userId: string | null) {
+  localStorage.setItem(
+    getStorageKey(userId),
+    JSON.stringify({ stepIndex, state, savedAt: Date.now(), userId: userId ?? null })
+  );
 }
 
-// Load progress from localStorage
-function loadProgress(): { stepIndex: number; state: OnboardingState } | null {
-  const saved = localStorage.getItem(STORAGE_KEY);
+// Load progress from localStorage (scoped per user, or anon)
+function loadProgress(userId: string | null): { stepIndex: number; state: OnboardingState } | null {
+  const key = getStorageKey(userId);
+  const saved = localStorage.getItem(key);
   if (!saved) return null;
-  
+
   try {
     const parsed = JSON.parse(saved);
+    // Guard: if a userId is encoded, it must match the requesting user
+    if (parsed.userId && parsed.userId !== userId) {
+      localStorage.removeItem(key);
+      return null;
+    }
     // Only restore if saved within last 24 hours
     if (Date.now() - parsed.savedAt < 24 * 60 * 60 * 1000) {
       return { stepIndex: parsed.stepIndex, state: parsed.state };
@@ -299,8 +308,8 @@ function loadProgress(): { stepIndex: number; state: OnboardingState } | null {
 }
 
 // Clear progress from localStorage
-function clearProgress() {
-  localStorage.removeItem(STORAGE_KEY);
+function clearProgress(userId: string | null) {
+  localStorage.removeItem(getStorageKey(userId));
 }
 
 export default function OnboardingPage() {
