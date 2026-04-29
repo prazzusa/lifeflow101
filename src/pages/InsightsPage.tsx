@@ -668,7 +668,7 @@ export default function InsightsPage() {
         <div className="px-4 pb-6">
           <AnimatePresence mode="wait">
             <motion.div
-              key={timeFilter}
+              key={`${timeFilter}-${refreshKey}`}
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
@@ -684,8 +684,8 @@ export default function InsightsPage() {
 
         {/* Weight & HappySpark Tiles - Full width */}
         <div className="px-4 pb-6 space-y-3">
-          <WeightInsightTile />
-          <HappySparkTile />
+          <WeightInsightTile key={`w-${refreshKey}`} />
+          <HappySparkTile key={`h-${refreshKey}`} />
         </div>
 
         {/* Behavioural Analysis */}
