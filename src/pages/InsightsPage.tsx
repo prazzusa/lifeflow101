@@ -589,8 +589,15 @@ export default function InsightsPage() {
   const navigate = useNavigate();
   const [timeFilter, setTimeFilter] = useState("30D");
   const [showFilterMenu, setShowFilterMenu] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
 
   const currentFilterLabel = timeFilters.find((f) => f.id === timeFilter)?.label || "Last 30 Days";
+
+  const handleRefresh = async () => {
+    setRefreshKey((k) => k + 1);
+    // Small calm delay so the spinner is visible
+    await new Promise((r) => setTimeout(r, 350));
+  };
 
   return (
     <MobileLayout>
