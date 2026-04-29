@@ -26,6 +26,7 @@ import ReflectPage from "./pages/ReflectPage";
 import AddHabitPage from "./pages/AddHabitPage";
 import SettingsPage from "./pages/SettingsPage";
 import MorePage from "./pages/MorePage";
+import UpgradePage from "./pages/UpgradePage";
 import JournalHomePage from "./pages/JournalHomePage";
 import JournalGoalsPage from "./pages/JournalGoalsPage";
 import JournalReflectPage from "./pages/JournalReflectPage";
@@ -175,6 +176,7 @@ const App = () => {
             <Route path="/fitness/log-food" element={<LogFoodPage />} />
             <Route path="/fitness/log-weight" element={<LogWeightPage />} />
             <Route path="/tools/alcohol-tracker" element={<AlcoholTrackerPage />} />
+            <Route path="/upgrade" element={<UpgradePage />} />
             <Route path="/app-preview" element={<AppStorePreviewPage />} />
             <Route path="*" element={<NotFound />} />
           </Routes>

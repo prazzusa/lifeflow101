@@ -1,157 +1,98 @@
+# Free vs Paid Feature Plan
 
-# Goals360 — Deep-Dive Enhancement Plan
+Today the `subscriptions` table exists and memory references Standard/Premium tiers, but **no code actually gates anything** — every feature is open. This plan defines the tiers, then wires gating into the app.
 
-After reviewing the architecture (Home, Insights, Journal, Fitness, Nutrition, Check-In, Discover, More, Alcohol, Virtual Pet, Badges, Narratives, Reminders, Notifications, Auth, Subscriptions) and supporting infra (Supabase tables, edge functions, FCM, Capacitor), here are prioritized enhancements grouped by impact.
+## 1. Proposed tier map
 
----
+The app already has ~3 natural tiers based on cost (AI calls, depth) and habit-forming value (logging). Recommendation:
 
-## 1. Data Integrity & Architecture (highest leverage)
+### Free (forever — hook users in)
+Core daily loop so the app feels useful without paying.
+- Daily Check-In (mood + 1 reflection/day)
+- Home dashboard, Daily Snapshot, streaks
+- Up to **3 active habits** + habit completion
+- Up to **3 active goals** at a time
+- Water tracking
+- Manual food logging (no USDA search) — **10 entries/day**
+- Manual workout logging — basic exercises only
+- Reminders — **up to 5 active**
+- Basic Insights tiles (Mood, Habits) — current week only
+- Journal — daily reflections only
+- 1 device, no export
 
-**1.1 Unify habits source of truth**
-HomePage still reads/writes `localStorage.goals360_habits` while a `habits` table exists with RLS. This causes drift, multi-device desync, and skews Insights/Journal counts.
-→ Migrate HomePage to `useHabits` + Supabase mutations; keep localStorage only as an offline cache hydrated from cloud.
+### Standard ($3.99/mo, $2.99/mo annual)
+Removes friction limits + unlocks richer logging.
+- **Unlimited** habits, goals, reminders
+- **USDA food search** + barcode (when added) + favorites + custom foods
+- Full **exercise database** (250+) + cardio/strength logging
+- **InBody / weight composition** logging
+- **Alcohol tracker**
+- **Memory Lane** + Memory Lane card on Home
+- Insights — **30-day** history on all tiles
+- Morning Mindset prompts
+- Weekly Goals Summary
+- Data export (CSV)
 
-**1.2 Eliminate residual purple in Insights detail surfaces**
-`InsightsPage` Weight tile uses `from-violet-500/20 ... #8B5CF6 / #A78BFA`, violating the no-purple-for-details memory.
-→ Replace with the unified slate/teal palette already used on Mood/Workout details.
+### Premium ($6.99/mo, $5.99/mo annual)
+AI + advanced analytics. The expensive stuff.
+- **Weekly AI Digest** (insights-ai edge function)
+- **Mood Correlations** panel
+- **Adaptive habit suggestions** (generate-adaptive-habit-suggestions)
+- **Behavioral analysis** page + failure pattern detection
+- **AI narratives** (monthly story generation)
+- **Discover** AI-personalized tips (vs. generic)
+- **Voice reflection** + auto mood tagging
+- **Micro-challenges**
+- Insights history — **unlimited** + custom date ranges
+- Health integrations (Apple Health, Google Fit) sync
+- Priority "Contact Support"
+- Virtual Pet evolution + advanced personalization (AI tone, persona override, accent color)
 
-**1.3 Add a `user_roles` table + `has_role()` SECURITY DEFINER**
-There is no admin/role separation today. Future admin tools (badge curation, content moderation for Discover, support tooling) need this from day one to avoid privilege-escalation refactors later.
+### 7-day free trial
+Every new user gets full **Premium** access for 7 days post-onboarding (already in `profiles.trial_start`). On expiry → downgrade to Free, preserve data, show a one-time "what changed" sheet.
 
-**1.4 Foreign keys on user-scoped tables**
-None of `habits`, `goals`, `food_logs`, `workouts`, etc. declare `user_id` FK to `auth.users`. Add `ON DELETE CASCADE` so account deletion (Privacy screen) is reliable and atomic.
+## 2. Implementation
 
-**1.5 Add `updated_at` triggers consistently**
-Several tables have `updated_at` columns but no trigger using `update_updated_at_column()`. Wire them up so realtime/sync logic works.
+### Phase A — Plan resolution layer
+1. **`src/hooks/usePlan.ts`** — single source of truth. Returns `{ plan: 'free'|'standard'|'premium', isTrialing, trialDaysLeft, isLoading }`. Reads `subscriptions` table for the current user, falls back to `profiles.trial_start` + `subscription_status` for trial computation, caches in memory.
+2. **`src/lib/featureGate.ts`** — `FEATURES` map (key → minimum plan) and `canUse(plan, feature)` helper. Single place to change gating.
+3. **`src/lib/planLimits.ts`** — numeric caps for Free (e.g. `MAX_HABITS_FREE = 3`).
 
----
+### Phase B — UI primitives
+4. **`src/components/paywall/PaywallSheet.tsx`** — bottom sheet (vaul) showing the locked feature, the tier required, the 3-tier comparison, and CTA. Accepts `feature` prop so copy is contextual ("Unlock USDA food search with Standard").
+5. **`src/components/paywall/LockBadge.tsx`** — small lock chip ("Premium") used on tiles/buttons.
+6. **`src/components/paywall/Locked.tsx`** — wrapper that renders children blurred + opens PaywallSheet on tap. Used for whole sections (Weekly Digest, Mood Correlations).
+7. **`src/pages/UpgradePage.tsx`** — full upgrade screen with tier comparison, monthly/annual toggle, FAQ, restore purchases. Linked from PaywallSheet and from More → Subscription.
 
-## 2. Insights & Analytics
+### Phase C — Wire gating into the app
+8. **Insights** — Wrap `WeeklyDigestCard` and `MoodCorrelationsCard` in `<Locked feature="ai_insights">`. Limit other insight tiles to last 7 days for Free.
+9. **Home / Habits / Goals / Reminders** — On create, check `planLimits` and open PaywallSheet if Free user is at cap. Show "X of 3 used · Upgrade for unlimited" footer.
+10. **Logging** — `LogFoodPage` USDA search button → gated for Free. Custom foods + favorites → Standard. Voice reflection button → Premium.
+11. **Discover, Behavioral Analysis, Morning Mindset, Memory Lane, Alcohol Tracker, InBody** — Add gates per tier map.
+12. **More page** — New "Subscription" row showing current plan, trial countdown (if trialing), "Manage" → UpgradePage.
+13. **UserControlCenter** — Persona / AI tone / accent color → Premium gate.
 
-**2.1 Cross-domain correlations panel**
-You already have mood + workouts + nutrition + sleep-adjacent data. Add a "What moves your mood?" panel: correlate mood score with workout days, calorie variance, alcohol, and reflection completion (last 30/90d).
+### Phase D — Trial & downgrade UX
+14. **Trial banner** — small dismissible chip at top of Home during trial: "Premium trial · 4 days left".
+15. **Edge function `subscription-status-check`** (cron daily) — flips `subscriptions.status` to `expired` when `end_date` passed, inserts a one-time notification.
+16. **First-load-after-expiry sheet** — explains downgrade, what they keep, what's locked, with upgrade CTA.
 
-**2.2 Weekly digest narrative**
-Extend the existing `narratives` system + `generate-narrative` edge function to push a Sunday-evening AI summary as a `notifications` row with `type='insight'` and a deep link to a new `/insights/weekly` route.
+### Phase E — Payments (separate ask)
+Not in this plan. When ready, recommend Stripe via `recommend_payment_provider` and wire products to the gates above.
 
-**2.3 Streak quality, not just length**
-Today's streak counters are raw consecutive days. Add "consistency score" (e.g., 5 of last 7 days) to reduce streak anxiety — aligns with the calm-and-supportive product memory.
+## 3. Files
 
-**2.4 Goal forecasting on Home**
-`goalMetrics` already computes probability. Surface a tiny sparkline of expected vs actual progress on the GoalReminderCard.
+**New:** `src/hooks/usePlan.ts`, `src/lib/featureGate.ts`, `src/lib/planLimits.ts`, `src/components/paywall/PaywallSheet.tsx`, `src/components/paywall/LockBadge.tsx`, `src/components/paywall/Locked.tsx`, `src/pages/UpgradePage.tsx`, `src/components/TrialBanner.tsx`, `supabase/functions/subscription-status-check/index.ts`.
 
----
+**Edited (gating calls):** `InsightsPage`, `HomePage`, `AddHabitPage`, `JournalGoalsPage`, `AddReminderSheet`, `LogFoodPage`, `LogWorkoutPage`, `DiscoverPage`, `MorePage`, `UserControlCenter`, `App.tsx` (route).
 
-## 3. AI & Personalization
+**DB migration:** add `cancelled_at` to `subscriptions`, add `subscription_status_check` cron.
 
-**3.1 Voice-first reflections**
-Voice reflection exists. Extend with: live transcription preview, 60s cap, auto mood-tag confidence indicator, and store waveform thumbnail so Memory Lane shows audio entries distinctly.
+## 4. Open questions for you
 
-**3.2 Adaptive notification timing**
-`useAdaptiveSuggestions` + `habit_events` (with `time_of_day`) have enough signal. Schedule reminders at the user's historically most-completed time-of-day instead of fixed times.
+1. Are the **3 tiers** (Free / Standard / Premium) right, or do you want just **Free / Premium**? Two tiers is simpler to communicate.
+2. The proposed **Free limits** (3 habits, 3 goals, 5 reminders, 10 food entries/day, no USDA, 7-day insight history) — too tight, about right, or too loose?
+3. Should AI features (Weekly Digest, Correlations, Discover, Adaptive Suggestions) all be **Premium-only**, or move some to Standard?
+4. After trial expires, should users land on **Free** (with limits) or **read-only** until they pay?
 
-**3.3 Smart food logging**
-- Add "log similar to yesterday" one-tap on LogFoodPage.
-- AI portion estimation from a photo via `google/gemini-3-flash-preview` (already in supported models).
-- Cache last 50 USDA lookups per user in a new `food_search_cache` table to cut Edamam/USDA latency.
-
-**3.4 Failure-pattern coaching**
-`analyze-failure-patterns` edge function exists but isn't surfaced. Add a "Why I missed this week" card in Journal Insights that calls it on demand.
-
----
-
-## 4. UX / Mobile Polish
-
-**4.1 Skeleton parity across pages**
-HomePage now has skeleton loading. Apply the same pattern to InsightsPage, JournalHomePage, FitnessPage, MorePage to remove the residual flash.
-
-**4.2 Pull-to-refresh on key lists**
-Insights, Journal Reflect, Notifications. Use a lightweight Capacitor-aware implementation; falls back to a swipe gesture on web.
-
-**4.3 Empty-state CTAs**
-Several tiles show "(demo)" data instead of inviting action. Replace with a single primary action (e.g., "Log first workout") matching the calm/supportive tone.
-
-**4.4 Undo everywhere, never destructive dialogs**
-Habit complete already has Undo. Extend to: deleting a reminder, removing a food entry, dismissing a notification — instead of confirm dialogs. Matches calm-minimal memory.
-
-**4.5 Quick-log palette (cmd-k style)**
-A bottom sheet triggered from FAB long-press: "Log water · Log meal · Log workout · Quick reflect · Check-in". Reduces 2-tap flows to 1-tap.
-
----
-
-## 5. Engagement & Retention
-
-**5.1 Memory Lane resurfacing**
-Auto-surface a "1 month ago today" card on Home once per day, sourced from `reflections` and `check_ins`. Cheap, emotionally resonant, retention-positive.
-
-**5.2 Badge taxonomy expansion**
-Current badges are mostly count-based. Add quality badges (e.g., "Honest Week" for 7 consecutive check-ins regardless of mood, "Comeback" for resuming after a 7+ day gap). Aligns with "no aggressive streaks" memory.
-
-**5.3 Shareable story cards**
-StoriesPage exists. Add an export-to-image (1080×1920) for a weekly recap users can share — drives organic growth.
-
-**5.4 Onboarding to first value in <60s**
-Today onboarding collects a lot before any payoff. Reorder: pick 1 focus area → see a personalized Home immediately → defer the rest into "complete your profile" prompts.
-
----
-
-## 6. Platform / Infrastructure
-
-**6.1 Offline queue**
-Wrap Supabase writes (habits, water, food, reflections) in a local outbox; flush on reconnect. The app is mobile-first and currently fails silently when offline.
-
-**6.2 Realtime for cross-device sync**
-Enable `supabase_realtime` on `habits`, `reminders`, `goals`, `notifications`. Subscribe in the relevant hooks.
-
-**6.3 Storage bucket for avatars and voice notes**
-No storage buckets exist. Create `avatars` (public) and `voice-notes` (private, RLS by user_id prefix).
-
-**6.4 Edge function hygiene**
-- Add structured logging + error capture to `search-food`, `generate-discover-content`, `generate-narrative`.
-- Rate-limit per user_id (Postgres counter table) to protect Lovable AI quota.
-
-**6.5 PWA / manifest polish**
-`manifest.json` exists but icons/README suggest it's incomplete. Audit icons, add maskable variants, set `display: standalone`, register `sw.js` for asset caching only (avoid stale data).
-
----
-
-## 7. Monetization
-
-**7.1 Trial-end soft paywall**
-`subscriptions` table + `get_user_subscription_status` are in place. Add a calm "Your trial ends in N days" banner on Home and a Premium-only badge on AI-powered features (Discover refresh, Weekly Narrative, AI portion estimate).
-
-**7.2 Stripe checkout integration**
-Currently no payments wired. Use the Stripe connector to actually charge. Annual plan default selection (industry conversion lift).
-
----
-
-## 8. Security & Privacy (incremental on top of recent fixes)
-
-- Move `LOVABLE_API_KEY` calls strictly server-side (verify no client edge invocation passes it through).
-- Add Supabase Auth rate limits via Auth config for password reset.
-- Audit `localStorage` keys; ensure any user-identifying data is namespaced by user_id (per existing memory) — HomePage's `goals360_habits` is the main violator.
-- Sanitize reflection content render paths (any `dangerouslySetInnerHTML`? grep before shipping).
-
----
-
-## Suggested Sequencing (if you want to execute incrementally)
-
-```text
-Phase 1 (data correctness):     1.1, 1.2, 1.4, 6.2, 8 audits
-Phase 2 (delight):              4.1, 4.2, 4.4, 5.1, 2.3
-Phase 3 (AI value):             2.1, 2.2, 3.2, 3.4
-Phase 4 (growth + revenue):     5.3, 5.4, 7.1, 7.2
-Phase 5 (platform):             6.1, 6.3, 6.4, 6.5, 1.3, 1.5
-```
-
----
-
-## What I'd start with this week
-
-Three changes with the highest ROI and lowest risk:
-
-1. **1.1 Unify habits to Supabase** — fixes the most user-visible inconsistency.
-2. **1.2 Remove violet from Weight tile** — one-file cleanup, restores design-system consistency.
-3. **5.1 "1 month ago today" Memory Lane card on Home** — pure additive feature, high emotional payoff, uses existing data.
-
-Reply with which phase (or specific items) you want me to implement first and I'll switch to build mode.
+Once you answer these I'll lock the tier map and implement Phase A → D in order.

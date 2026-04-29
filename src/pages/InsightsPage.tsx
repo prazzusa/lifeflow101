@@ -38,6 +38,7 @@ import { format, subDays, startOfYear, differenceInDays } from "date-fns";
 import { PullToRefresh } from "@/components/PullToRefresh";
 import { WeeklyDigestCard } from "@/components/insights/WeeklyDigestCard";
 import { MoodCorrelationsCard } from "@/components/insights/MoodCorrelationsCard";
+import { Locked } from "@/components/paywall/Locked";
 
 // Time filters including YTD
 const timeFilters = [
@@ -692,8 +693,12 @@ export default function InsightsPage() {
 
         {/* AI-powered insights */}
         <div className="px-4 pb-6 space-y-3">
-          <WeeklyDigestCard key={`wd-${refreshKey}`} />
-          <MoodCorrelationsCard key={`mc-${refreshKey}`} />
+          <Locked feature="ai_weekly_digest">
+            <WeeklyDigestCard key={`wd-${refreshKey}`} />
+          </Locked>
+          <Locked feature="ai_mood_correlations">
+            <MoodCorrelationsCard key={`mc-${refreshKey}`} />
+          </Locked>
         </div>
 
         {/* Behavioural Analysis */}
