@@ -594,7 +594,9 @@ export default function OnboardingPage() {
     await saveProfileToDatabase(userId, profileState);
     localStorage.setItem("goals360_preferences", JSON.stringify(profileState));
     localStorage.setItem("goals360_onboarded", "true");
-    clearProgress();
+    clearProgress(userId);
+    // Also clear any anon draft now that this user has finished onboarding
+    localStorage.removeItem(ANON_STORAGE_KEY);
     toast.success("Welcome to GOALS360!");
     navigate("/");
   };
