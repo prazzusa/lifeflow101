@@ -75,7 +75,17 @@ const SKIPPABLE_STEPS: StepType[] = [
   "energyPattern",
 ];
 
-const STORAGE_KEY = "goals360_onboarding_progress";
+const STORAGE_KEY_BASE = "goals360_onboarding_progress";
+const ANON_STORAGE_KEY = `${STORAGE_KEY_BASE}__anon`;
+const getStorageKey = (userId: string | null) =>
+  userId ? `${STORAGE_KEY_BASE}__${userId}` : ANON_STORAGE_KEY;
+
+// Remove any legacy global key from older versions to prevent cross-user leakage
+function purgeLegacyProgress() {
+  try {
+    localStorage.removeItem(STORAGE_KEY_BASE);
+  } catch {}
+}
 
 // Persona Types
 type PersonaType = "balanced" | "fitness-focused" | "professional-driven" | "wellness-seeker" | "holistic-achiever" | "getting-started";
@@ -266,18 +276,27 @@ const pageVariants = {
   }),
 };
 
-// Save progress to localStorage
-function saveProgress(stepIndex: number, state: OnboardingState) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify({ stepIndex, state, savedAt: Date.now() }));
+// Save progress to localStorage (scoped per user, or anon)
+function saveProgress(stepIndex: number, state: OnboardingState, userId: string | null) {
+  localStorage.setItem(
+    getStorageKey(userId),
+    JSON.stringify({ stepIndex, state, savedAt: Date.now(), userId: userId ?? null })
+  );
 }
 
-// Load progress from localStorage
-function loadProgress(): { stepIndex: number; state: OnboardingState } | null {
-  const saved = localStorage.getItem(STORAGE_KEY);
+// Load progress from localStorage (scoped per user, or anon)
+function loadProgress(userId: string | null): { stepIndex: number; state: OnboardingState } | null {
+  const key = getStorageKey(userId);
+  const saved = localStorage.getItem(key);
   if (!saved) return null;
-  
+
   try {
     const parsed = JSON.parse(saved);
+    // Guard: if a userId is encoded, it must match the requesting user
+    if (parsed.userId && parsed.userId !== userId) {
+      localStorage.removeItem(key);
+      return null;
+    }
     // Only restore if saved within last 24 hours
     if (Date.now() - parsed.savedAt < 24 * 60 * 60 * 1000) {
       return { stepIndex: parsed.stepIndex, state: parsed.state };
@@ -289,8 +308,8 @@ function loadProgress(): { stepIndex: number; state: OnboardingState } | null {
 }
 
 // Clear progress from localStorage
-function clearProgress() {
-  localStorage.removeItem(STORAGE_KEY);
+function clearProgress(userId: string | null) {
+  localStorage.removeItem(getStorageKey(userId));
 }
 
 export default function OnboardingPage() {
@@ -347,7 +366,7 @@ export default function OnboardingPage() {
           if (profile) {
             // User has a profile, they might have started onboarding before
             // Load their saved progress if any
-            const progress = loadProgress();
+            const progress = loadProgress(session.user.id);
             if (progress && progress.stepIndex > 0) {
               setSavedProgress(progress);
               setShowResumePrompt(true);
@@ -399,21 +418,33 @@ export default function OnboardingPage() {
     return () => subscription.unsubscribe();
   }, [navigate]);
 
-  // Check for saved progress on mount
+  // Check for saved progress on mount (only after we know the auth state)
   useEffect(() => {
-    const progress = loadProgress();
+    purgeLegacyProgress();
+  }, []);
+
+  // When auth state is known, load progress scoped to that user
+  useEffect(() => {
+    // If signed in, drop any anonymous draft to prevent cross-account leakage
+    if (authUserId) {
+      localStorage.removeItem(ANON_STORAGE_KEY);
+    }
+    const progress = loadProgress(authUserId);
     if (progress && progress.stepIndex > 0) {
       setSavedProgress(progress);
       setShowResumePrompt(true);
+    } else {
+      setSavedProgress(null);
+      setShowResumePrompt(false);
     }
-  }, []);
+  }, [authUserId]);
 
   // Save progress on state/step change
   useEffect(() => {
     if (stepIndex > 0) {
-      saveProgress(stepIndex, state);
+      saveProgress(stepIndex, state, authUserId);
     }
-  }, [stepIndex, state]);
+  }, [stepIndex, state, authUserId]);
 
   // Handle resume
   const handleResume = () => {
@@ -426,7 +457,7 @@ export default function OnboardingPage() {
 
   // Handle start fresh
   const handleStartFresh = () => {
-    clearProgress();
+    clearProgress(authUserId);
     setShowResumePrompt(false);
   };
 
@@ -563,7 +594,9 @@ export default function OnboardingPage() {
     await saveProfileToDatabase(userId, profileState);
     localStorage.setItem("goals360_preferences", JSON.stringify(profileState));
     localStorage.setItem("goals360_onboarded", "true");
-    clearProgress();
+    clearProgress(userId);
+    // Also clear any anon draft now that this user has finished onboarding
+    localStorage.removeItem(ANON_STORAGE_KEY);
     toast.success("Welcome to GOALS360!");
     navigate("/");
   };
@@ -621,7 +654,7 @@ export default function OnboardingPage() {
   useEffect(() => {
     if (!oauthFlow || !isAuthenticated || !authUserId || hasCompletedOAuthRef.current) return;
     hasCompletedOAuthRef.current = true;
-    const progress = loadProgress();
+    const progress = loadProgress(authUserId);
     const profileState = progress?.state || state;
     completeOnboarding(authUserId, profileState).catch(() => {
       hasCompletedOAuthRef.current = false;
