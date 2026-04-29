@@ -36,8 +36,18 @@ export function useNotifications() {
 
   useEffect(() => {
     let isMounted = true;
+    let channel: ReturnType<typeof supabase.channel> | null = null;
 
-    const fetchNotifications = async () => {
+    const fetchAll = async (userId: string) => {
+      const { data } = await supabase
+        .from("notifications")
+        .select("*")
+        .eq("user_id", userId)
+        .order("created_at", { ascending: false });
+      if (isMounted) setNotifications((data || []).map(mapNotification));
+    };
+
+    const init = async () => {
       setIsLoading(true);
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) {
@@ -48,22 +58,26 @@ export function useNotifications() {
         return;
       }
 
-      const { data } = await supabase
-        .from("notifications")
-        .select("*")
-        .eq("user_id", user.id)
-        .order("created_at", { ascending: false });
+      await fetchAll(user.id);
+      if (isMounted) setIsLoading(false);
 
-      if (isMounted) {
-        setNotifications((data || []).map(mapNotification));
-        setIsLoading(false);
-      }
+      channel = supabase
+        .channel(`notifications-${user.id}`)
+        .on(
+          "postgres_changes",
+          { event: "*", schema: "public", table: "notifications", filter: `user_id=eq.${user.id}` },
+          () => {
+            fetchAll(user.id).catch(() => {});
+          }
+        )
+        .subscribe();
     };
 
-    fetchNotifications();
+    init();
 
     return () => {
       isMounted = false;
+      if (channel) supabase.removeChannel(channel);
     };
   }, []);
 
