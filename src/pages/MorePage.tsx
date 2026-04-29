@@ -8,6 +8,8 @@ import { useNavigate } from "react-router-dom";
 import { MobileLayout, MobileContent } from "@/components/ui/mobile-layout";
 import { BottomNav } from "@/components/BottomNav";
 import { supabase } from "@/integrations/supabase/client";
+import { usePlan } from "@/hooks/usePlan";
+import { TrialBanner } from "@/components/TrialBanner";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -48,7 +50,16 @@ const menuSections = [
 
 export default function MorePage() {
   const navigate = useNavigate();
+  const { plan, isTrialing, trialDaysLeft } = usePlan();
   const [showSignOutDialog, setShowSignOutDialog] = useState(false);
+
+  const planLabel =
+    plan === "premium" ? "Premium" : plan === "standard" ? "Standard" : "Free";
+  const subStatusText = isTrialing
+    ? `Premium trial · ${trialDaysLeft} day${trialDaysLeft === 1 ? "" : "s"} left`
+    : plan === "free"
+    ? "Free plan · Tap to see Premium"
+    : `${planLabel} plan · Manage`;
 
   const handleSignOut = async () => {
     // Clear all localStorage keys for this app
