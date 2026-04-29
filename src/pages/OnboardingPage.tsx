@@ -366,7 +366,7 @@ export default function OnboardingPage() {
           if (profile) {
             // User has a profile, they might have started onboarding before
             // Load their saved progress if any
-            const progress = loadProgress();
+            const progress = loadProgress(session.user.id);
             if (progress && progress.stepIndex > 0) {
               setSavedProgress(progress);
               setShowResumePrompt(true);
