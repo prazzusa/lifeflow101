@@ -988,13 +988,19 @@ function AccountCreationStep({
       if (error) throw error;
       setShowVerifyScreen(true);
     } catch (error: any) {
-      if (error?.message?.toLowerCase().includes("already registered")) {
+      const rawMsg = (error?.message || "").toString();
+      const lower = rawMsg.toLowerCase();
+      if (lower.includes("already registered") || lower.includes("user already")) {
         setErrorMessage("Email already registered. Try signing in.");
         setMode("signin");
-      } else if (error?.message?.toLowerCase().includes("password")) {
-        setErrorMessage("Your password needs to meet the requirements below.");
+      } else if (lower.includes("pwned") || lower.includes("breach") || lower.includes("compromised")) {
+        setErrorMessage("This password has appeared in a known data breach. Please choose a different one.");
+      } else if (lower.includes("weak") || lower.includes("should contain") || lower.includes("at least")) {
+        setErrorMessage(rawMsg);
+      } else if (lower.includes("password")) {
+        setErrorMessage(rawMsg || "There was a problem with your password. Please try a different one.");
       } else {
-        setErrorMessage(error.message || "Authentication failed");
+        setErrorMessage(rawMsg || "Authentication failed");
       }
       setIsSubmitting(false);
     }
