@@ -621,6 +621,8 @@ export default function HomePage() {
         </div>
       </motion.header>
 
+      <TrialBanner />
+
       <MobileContent className="space-y-4 relative z-10">
         {showBadgeBanner && newBadge && (
           <motion.div
