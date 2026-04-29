@@ -4,6 +4,9 @@ import { ArrowLeft, Check, FileText } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { MobileLayout, MobileContent } from "@/components/ui/mobile-layout";
 import { supabase } from "@/integrations/supabase/client";
+import { usePlan } from "@/hooks/usePlan";
+import { FREE_LIMITS, isAtLimit } from "@/lib/planLimits";
+import { PaywallSheet } from "@/components/paywall/PaywallSheet";
 
 type Category = "personal" | "professional" | "fitness" | "financial";
 
@@ -32,6 +35,8 @@ export default function AddHabitPage() {
   const [frequency, setFrequency] = useState<"daily" | "weekly">("daily");
   const [dynamicSuggestions, setDynamicSuggestions] = useState(suggestedHabits);
   const [isSaving, setIsSaving] = useState(false);
+  const { plan } = usePlan();
+  const [paywallOpen, setPaywallOpen] = useState(false);
 
   const icons = ["✨", "🎯", "📚", "💪", "🧘", "💰", "📋", "🌟", "🎨", "🏃", "💧", "🌙"];
 
@@ -51,6 +56,26 @@ export default function AddHabitPage() {
   const handleSave = async () => {
     if (isSaving || !title.trim()) return;
     setIsSaving(true);
+
+    // Free plan habit cap
+    if (plan === "free") {
+      try {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (user) {
+          const { count } = await supabase
+            .from("habits")
+            .select("id", { count: "exact", head: true })
+            .eq("user_id", user.id);
+          if (count !== null && isAtLimit("free", "activeHabits", count)) {
+            setIsSaving(false);
+            setPaywallOpen(true);
+            return;
+          }
+        }
+      } catch {
+        // fall through; the insert will still respect RLS
+      }
+    }
 
     const newHabit = {
       id: Date.now().toString(),
