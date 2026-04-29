@@ -24,6 +24,7 @@ import { ToastAction } from "@/components/ui/toast";
 import { Haptics, ImpactStyle } from "@capacitor/haptics";
 import { Capacitor } from "@capacitor/core";
 import { supabase } from "@/integrations/supabase/client";
+import { TrialBanner } from "@/components/TrialBanner";
 
 const moodColors: Record<string, string> = {
   drained: "#6A6D9E",
