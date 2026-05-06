@@ -1,0 +1,9 @@
+# Context
+We are converting a React (Vite/Tailwind/Shadcn/Supabase) web app to a React Native (Expo/TypeScript/NativeWind) mobile app.
+
+# Global Rules
+1. NEVER output web-based DOM elements (div, span, p, etc.). Always use React Native elements (View, Text, ScrollView, TouchableOpacity).
+2. ALWAYS default layouts to Flexbox column, as is standard in React Native.
+3. USE `@react-native-async-storage/async-storage` for all local storage, replacing `window.localStorage`.
+4. RETAIN all Supabase backend logic and TanStack React Query hooks exactly as they are written in the web app, only modifying the presentation layer.
+5. DO NOT remove existing comments or modify backend database schemas unless explicitly requested.
